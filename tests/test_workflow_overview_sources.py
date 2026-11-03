@@ -17,6 +17,8 @@ class OverviewSourcesTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "project"
         shutil.copytree(FIXTURE, self.root)
+        # Windows TEMP may use an 8.3 alias; bind the fixture's canonical root.
+        self.root = self.root.resolve(strict=True)
         self.adapter = OverviewSources(self.root / "game-workflow/workspace.yaml", self.root / "deliveries")
 
     def test_sources_and_original_text(self):

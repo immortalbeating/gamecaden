@@ -29,6 +29,8 @@ The frozen 0.4.0 source ran `python -B -X utf8 scripts/check.py --suite all` wit
 
 The separate `python -B -X utf8 -m unittest discover -s tests -p test_review_browser.py -v` run passed all ten isolated Chromium cases in 13.516 seconds. The unchanged raster implementation retains the bounded GPU observations below; these DOM checks do not add GPU or user-acceptance coverage. An independent read-only release review checked the public content, compatibility statements, current invocation references and review timing. Private project trials, detailed measurements and local detector settings remain outside the public history. Native host updates and project adoption require their own verification after publication.
 
+The first remote Windows run found eight overview-source cases failing in fixture setup: the fixture passed a noncanonical temporary-root path to the existing canonical-path boundary. The fixture now resolves its root after copying, matching the other source fixtures; production path guards and escape assertions were retained. All eight focused cases passed locally in 4.633 seconds. The full checks on the eventual release commit are linked from the release notes.
+
 Earlier candidate checks below retain their original source versions and test scope.
 
 ## Unreleased workflow structure and AR — 2026-11-04
