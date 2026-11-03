@@ -3,7 +3,7 @@
 
 Asset production in assets, integration in develop, and later review/verification share this convention. See [common records](records.md) for each record's sole responsibility; this page details update timing and handoff judgments without establishing a parallel asset-state system.
 
-When new native ledgers/decisions are actually needed, use the [format contract](formats-v1.md) and [on-demand templates](../templates/catalog.md). [Local I/O tools](local-io.md) provide corresponding operations according to interface contracts; tool documentation defines current version checks, decision-maker binding, and recovery capabilities. Panel bridges and actual host user input still require separate integration validation.
+When new native ledgers/decisions are actually needed, use the [format contract](formats-v1.md) and [on-demand templates](../templates/catalog.md). [Local I/O tools](local-io.md) provide corresponding operations according to interface contracts; tool documentation defines current version checks, decision-maker binding, and recovery capabilities. Host integration and actual user input require separate validation.
 
 <a id="1-用身份和用途连接记录"></a>
 ## 1. Connect Records by Identity and Use
@@ -34,7 +34,7 @@ Technical facts such as dimensions, frame counts, encoding, and per-file digests
 | User/authorized executor selects, accepts, rejects, or requests revision | Decision or original records save the decision-maker, exact object/version/aspect and use scope; ledger references the effective decision |
 | A use is explicitly selected or replaced | Update designated relationships in the ledger; retain necessary history and the disposition of replaced objects |
 | Actual resource references/scenes/configuration are changed and checked | Engineering consumers own actual wiring; Evidence records results for this baseline, Task summarizes, and ledger links their grounds |
-| Only a panel, progress, or overview is refreshed | Derive from original sources; create no new acceptance or passing facts |
+| Only a review entry, progress, or overview is refreshed | Derive from original sources; create no new acceptance or passing facts |
 
 Save only candidate identities meaningful for use; do not enter every random temporary artifact into the master ledger. Tools may manage complete task membership through inventories. Update original entries for existing objects; moving back and forth between Skills does not create new asset or task identities.
 
@@ -65,7 +65,7 @@ Before submitting decisions, check current objects, reviewed versions, member sc
 
 Browser-local selections, localStorage, and exported feedback packages prove only that data was saved there. Claim decisions are saved only after supported import/writeback reaches authoritative sources and is read back; without writeback capability, provide an inspectable feedback package and specific next steps rather than fabricating synchronization.
 
-When writeback partially succeeds, explain saved and unsaved items individually; query original records before retrying to avoid duplicates or overwriting others' decisions. Do not assume an unavailable general panel bridge exists.
+When writeback partially succeeds, explain saved and unsaved items individually; query original records before retrying to avoid duplicates or overwriting others' decisions.
 
 Rejection concerns the reviewed object and scope and retains reasons usable for revision; replacement decisions retain old records and new references. Withdrawing acceptance/changing designated selection and reverting runtime modifications already performed are different actions, handled separately under actual authorization. Merely reverting the ledger to an old version does not automatically revert engine resources.
 

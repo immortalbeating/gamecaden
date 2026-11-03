@@ -20,6 +20,8 @@ Before an expensive batch, calibrate a new or changed measurement method only wh
 
 When a method produces repeated screenshots, decoded media, traces or frozen builds, arrange finite outputs and retained evidence under [Asset storage](asset-storage.md#bound-a-batch-without-capping-the-goal). Check configured limits against this method's required coverage and report any shortfall; a resource cap is not an acceptance result.
 
+For repeated checks, collect only observations needed to judge the agreed scope. Use assertions or measurements where they support the claim, and capture visuals where judgment needs them. Put bulk captures, detailed traces, and resume checkpoints in the agreed scratch area by default. Give disposable browser profiles and other test environments an isolated run directory with an owning executor.
+
 The existence of required data/diagrams/frame slots supports only the corresponding material facts. To claim rules are active, visuals are reproduced, or actions are complete, check reading/wiring and corresponding observations along real consumers; after implementation or measurement changes, check whether this round's evidence covers the final baseline. Static checks that fulfill the original commitment remain valid; do not uniformly require all work to run the game for additional verification.
 
 <a id="2-判断已有证据是否仍适用"></a>
@@ -54,6 +56,14 @@ When evidence scope is unclear, first inspect original artifacts, commands, and 
 These report check facts, not new Task state enums. Express technical passes, user acceptance, adoption decisions, engineering integration, and release separately. Judge overall conclusions against all necessary conditions; passing counts or averages cannot substitute for missing conditions.
 
 Record preexisting failures separately from new regressions in this work. Unrelated old issues need not block local delivery, but if an issue prevents the current commitment from being fulfilled, it remains an obstacle even if longstanding. For example, “This change introduced no startup errors” does not prove that a release package required to start is ready.
+
+### Settle batch outputs
+
+When a batch finishes, save one sufficient result in the original Task or report under [record retention](records.md#retention-indexing-and-versions). A compact summary of the tested baseline, method, coverage, results, and exceptions suffices where it supports the claim. Keep only the raw observations needed for a specific result, active review, open failure reproduction, or agreed replay scope. Preserve the required payload where exact replay was committed.
+
+Keep each needed raw payload once per run and version. Have persistent reports and review readers reference that stable copy. Treat checkpoints used only for resume as scratch once the run settles and needed results are extracted. If an in-scope producer writes the same trace into both its checkpoint and its final report, stop copying the trace into the report. Retain a stable reference there only when the trace has a continuing use.
+
+Before cleanup, verify that persistent references resolve without relying on the scratch scheduled for removal. After all run-owned writers have stopped and necessary results are secured, have the owning executor settle its temporary outputs under [storage retention](asset-storage.md#review-retention-at-actual-boundaries). For failures or timeouts, extract the smallest useful diagnostic set. Keep a whole profile only while an identified reproduction or recovery depends on it. Scope disposal to the run's own outputs, keeping user profiles, saves, and other runs outside it.
 
 <a id="4-自检与独立核验"></a>
 ## 4. Self-checks and Independent Verification

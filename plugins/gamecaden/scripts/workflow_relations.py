@@ -2,7 +2,7 @@
 import hashlib
 from pathlib import Path
 from workflow_formats import canonical, WorkflowError
-from workflow_panel_data import PanelDataError
+from workflow_read_model import WorkflowReadError
 
 
 def combine(kind, states):
@@ -33,7 +33,7 @@ def build_relations(gov):
     def resolve(ref, base, source):
         try:
             return gov.resolve(ref, base)
-        except (WorkflowError, PanelDataError) as exc:
+        except (WorkflowError, WorkflowReadError) as exc:
             gov.diagnostic('unresolved_relation', str(exc), source)
             return None
 

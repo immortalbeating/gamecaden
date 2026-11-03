@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from workflow_formats import SCHEMA, WorkflowError, canonical, json_load, revision
-from workflow_panel_data import PanelData, PanelDataError
+from workflow_read_model import WorkflowReadModel, WorkflowReadError
 
 BUNDLE = Path(__file__).resolve().parents[1]
 GOV_SCHEMA = json_load((BUNDLE/"schemas/governance-v1.schema.json").read_text(encoding="utf-8"))
@@ -32,7 +32,7 @@ def annotation_blocks(body):
             while end<len(lines) and lines[end].strip()!="<!-- workflow:endgovernance -->": end+=1
             chunk="\n".join(lines[i:end+1])
             match=BLOCK.fullmatch(chunk)
-            if not match: raise PanelDataError("invalid_governance","Governance block is not properly closed")
+            if not match: raise WorkflowReadError("invalid_governance","Governance block is not properly closed")
             result.append(match[1]); i=end
         else:
             opening=re.match(r"^(`{3,}|~{3,})",line)
@@ -140,7 +140,7 @@ class Governance:
             key = self.resolve(ref,base)
             self.edge(start,key,relation)
             return key
-        except (WorkflowError,PanelDataError) as exc:
+        except (WorkflowError,WorkflowReadError) as exc:
             self.diagnostic("unresolved_relation",str(exc),start)
             return None
 
@@ -257,26 +257,26 @@ class Governance:
                 blocks=annotation_blocks(body)
                 # Embedded EV/Decision bodies are parsed only in their own record.
                 if len(blocks)>1:
-                    raise PanelDataError("invalid_governance","Each source record may contain at most one governance block")
+                    raise WorkflowReadError("invalid_governance","Each source record may contain at most one governance block")
                 if blocks:
                     model=json_load(blocks[0])
                     errors=list(VALIDATOR.iter_errors({k:v for k,v in model.items() if k!="navigation"}))
                     if errors:
-                        raise PanelDataError("invalid_governance",errors[0].message)
+                        raise WorkflowReadError("invalid_governance",errors[0].message)
                     ids=[e["id"] for group in ("outcomes","rules","materials","conditions","flows","relationships") for e in model.get(group,[])]
                     if len(ids)!=len(set(ids)) or any((row["path"],local_id) in self.local_ids for local_id in ids):
-                        raise PanelDataError("invalid_governance","Duplicate local governance IDs in the same file")
+                        raise WorkflowReadError("invalid_governance","Duplicate local governance IDs in the same file")
                     for flow in model.get("flows",[]):
                         step_ids=[step["id"] for step in flow["steps"]]
                         if len(step_ids)!=len(set(step_ids)):
-                            raise PanelDataError("invalid_governance","Duplicate step IDs within a flow")
+                            raise WorkflowReadError("invalid_governance","Duplicate step IDs within a flow")
                     self.local_ids.update((row["path"],local_id) for local_id in ids)
                     self.extensions.append((model,row))
                     for group,kind in (("outcomes","outcome"),("rules","rule"),("materials","material"),("conditions","condition")):
                         for entry in model.get(group,[]):
                             local=(row["path"],entry["id"])
                             if local in self.locals:
-                                raise PanelDataError("invalid_governance","Duplicate local governance IDs in the same file")
+                                raise WorkflowReadError("invalid_governance","Duplicate local governance IDs in the same file")
                             node_key="local:"+hashlib.sha256(canonical(local).encode()).hexdigest()
                             self.locals[local]=node_key
                             node={"key":node_key,"kind":entry.get("kind",kind) if group=="outcomes" else kind,
@@ -285,7 +285,7 @@ class Governance:
                             self.add(node)
                             self.edge(node_key,key,"defined_in")
                             self.entries.append((group,node_key,entry,row))
-            except (WorkflowError,PanelDataError,ValueError,TypeError) as exc:
+            except (WorkflowError,WorkflowReadError,ValueError,TypeError) as exc:
                 self.invalid_paths.add(row["path"])
                 self.diagnostic("invalid_governance",str(exc),key)
         for row in self.rows:
@@ -390,7 +390,7 @@ class Governance:
             result.update(records=page["records"], record_diagnostics=page["diagnostics"], records_complete=page["complete"])
         # Bound derived output separately from the number of registered source files.
         if len(canonical(result).encode("utf-8")) > 64 * 1024 * 1024:
-            raise PanelDataError("output_too_large", "Governance output exceeds the request limit", 413)
+            raise WorkflowReadError("output_too_large", "Governance output exceeds the request limit", 413)
         self.panel.check_snapshot()
         return result
 
@@ -401,8 +401,8 @@ def main():
     parser.add_argument("--focus")
     args=parser.parse_args()
     try:
-        print(json.dumps(Governance(PanelData(args.project_root,workspace=args.workspace)).build(args.focus),ensure_ascii=False,indent=2))
-    except (WorkflowError,PanelDataError,OSError) as exc:
+        print(json.dumps(Governance(WorkflowReadModel(args.project_root,workspace=args.workspace)).build(args.focus),ensure_ascii=False,indent=2))
+    except (WorkflowError,WorkflowReadError,OSError) as exc:
         print(json.dumps({"error":{"code":getattr(exc,"code","read_failed"),"message":str(exc)}},ensure_ascii=False))
         return 2
     return 0

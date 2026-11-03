@@ -4,7 +4,7 @@ Describe the problem, reproduction, and expected behavior in an Issue. Small fix
 
 ## Local checks
 
-Python 3.12+ and Node.js are required. Prepare panel/I/O dependencies in a separate virtual environment:
+Python 3.12+ and Node.js are required. Prepare I/O and governance dependencies in a separate virtual environment:
 
 ```sh
 python -m venv .venv

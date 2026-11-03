@@ -1,6 +1,36 @@
 # Changelog
 
-Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages include the full MIT license and retain third-party EPL notices. Earlier release notes below remain in their original Chinese wording.
+Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
+
+## v0.4.0 — 2026-11-04
+
+Compatibility: the former live panel, HTTP host and bridge are retired; prepare overview/review entries for projects using those launchers. Upgrade all workspace readers before adopting collection `exclude`. Existing record identities, Task paths, schema v1 and operation receipt formats retain their supported readers. Installation updates the package; project entry preparation and runtime verification remain separate adoption work.
+
+- Add user-selected autonomous execution with consolidated review (`autonomous-review`), with AR as its chat shorthand. Restore saved selections on continuation, decide delegated tradeoffs within scope, and prepare one consolidated review at the selected delivery point, including a candidate ready for reserved acceptance. Preserve original decision ownership and save user-facing materials under project-root deliveries/.
+- Allow straightforward delivery and closure in the current responsibility with sufficient evidence. Use Task plans for single deliveries, trigger PDP for shared orchestration, reuse established asset pipelines, and align Git delivery with closure-record synchronization. Read material references only for the relevant information gaps.
+- Settle bulk production and verification outputs at batch boundaries. Keep sufficient result summaries and specifically needed evidence, reclaim run-owned scratch under the adopted policy, and reference necessary raw payloads once per run and version.
+
+- Collect overview sources once and validate the completed candidate once before publication. Reuse one pending-operation observation during collection, preserve the last successful snapshot after refresh failures, and check the bound project before collecting refreshed sources. Document measured source-scope preparation for large legacy collections.
+
+- Add an optional local project overview with registered source pages, retained delivery records, platform launchers, and explicit play, review and Lens targets. Bind play feedback drafts and review deep links to the selected targets and versions. Preflight each delivery's report, build dependencies, Web identity and review candidate before sharing its entry.
+
+- Use the selected collapsible-row layout for raster review controls. Basic viewing controls have their own row; display-aid and comparison buttons share a stable function row with titles above full status summaries, stacking in narrow viewers. Detailed settings expand independently and retain active effects when closed. Remember layout preferences separately from decisions and keep the reference distinct when switching candidates.
+- Retire the former live panel, `run panel`, its `/api/projects/<id>/...` HTTP endpoints and bridge. Preserve source reading, revision guards, governance and navigation in neutral modules. Old host configurations, deep links and browser drafts have no automatic migration to the new entries.
+- Bind review decisions to interpretation, criteria, visible context and actual dependencies; keep pending, failed and live/unbound previews explicit. Fix font-version isolation, rich-text overflow, PCM source sample metrics and nested map opacity; label current/reference candidates and simplify inspection/export controls.
+- Add an optional project review-entry helper and anonymous adapter example. Delivery prepares manifests and target-platform launchers; opening reuses/starts a loopback service without rebuilding or watching sources. Read-only feedback preflight checks current local baselines without authenticating reviewers or writing decisions.
+
+- Add an optional static review kit under `panels/review-kit/`: projects generate a `gamecaden.review-manifest.v1` from their own records and get a queue/viewer/inspector page with integer-zoom sprite playback, alpha and off-palette views, tile/half-offset/normal-lighting/nine-slice/target-size image views, comparison, frame-bound region annotations, in-game backdrops, waveform/spectrogram audio review with BS.1770 loudness and loop-seam checks, frame-stepped video review, Tiled map rendering, same-origin embedded previews for project-licensed runtimes (Spine, Live2D, DragonBones), rich-text layout in the game font, a glTF/FBX/OBJ viewer (bundling unmodified MIT three.js 0.180.0 and fflate, loaded only for models) and in-browser digest/pixel/audio/text/model/map checks. Decisions remain a browser draft exported as `gamecaden.review-feedback.v1` for write-back to original sources.
+
+- Select version-control inclusion before Git/LFS configuration, separate Git and asset hosting choices, and connect output exclusions, scoped staging checks and independent recovery. Reuse original rules and batch-retention arrangements without new ledgers, global scans or automatic history migration.
+
+- Establish one project directory arrangement in existing architecture/Spec/rules, reuse it for real producer outputs, and connect record, asset and delivery locations. Add engine layout examples while preserving suitable existing paths and native resource identities.
+
+- Preflight ordinary attachment names, explain filename recognition and version/membership conflicts, and provide delayed stderr progress without extra source reads. Reuse request discovery and support read-only CLI batches for in-process receipt-cache reuse.
+- Allow explicit collection output-directory exclusions with raw read-only direct access. Mappings using exclude require updated readers; existing mappings and operation receipt formats remain unchanged.
+
+- Trigger persistence checks only for saved data or save/load changes. Reuse sufficient original Task sections or existing reports; create a separate report for explicit requests, separate delivery or needed cross-work reuse.
+
+- Retain persistent brainstorm in one same-topic Task and a compact `brainstorm.md` attachment. Preserve choice grounds, rejected key alternatives and unresolved assumptions; route adopted conclusions to their responsible documents without a mandatory disposition table. Reuse original work through later design, leaving Epic and implementation organization to the corresponding responsibilities. Existing Task fields and lifecycle remain unchanged.
 
 ## v0.3.2 — 2026-10-25
 

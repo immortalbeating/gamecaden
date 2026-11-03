@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import fnmatch
 import json
 import os
 from pathlib import Path
@@ -20,7 +21,8 @@ DEFAULTS = {"vision": ("file", "vision.md"), "spec": ("collection", "spec"),
 
 
 class Project:
-    def __init__(self, root, context):
+    def __init__(self, root, context, progress=None):
+        self.progress = progress
         self.root = Path(root).resolve(strict=True)
         require(filesystem_path(self.root).is_dir(), "invalid_scope", "Project root must be a directory")
         require(Path(context["project_root"]).is_absolute(), "invalid_scope", "project_root must be absolute")
@@ -34,6 +36,8 @@ class Project:
         self.workspace_revision = None
         self.inventory = None
         self._source_locations = {}
+        self._scan_ready = False
+        self._scan_retains_payloads = True
         if filesystem_path(self.workspace).exists():
             self.mapping = yaml_load(self.read_bytes(self.workspace).decode("utf-8-sig"))
             self.workspace_revision = self.observed[str(self.workspace)]
@@ -66,7 +70,9 @@ class Project:
         data = physical.read_bytes()
         observed = revision(data)
         require(str(path) not in self.observed or self.observed[str(path)] == observed,
-                "revision_conflict", "Source changed while reading", {"path": str(path)})
+                "revision_conflict", "Source changed while reading", {"path": str(path)},
+                details={"conflict_kind": "source_content", "expected_revision": self.observed.get(str(path)),
+                         "actual_revision": observed})
         self.observed[str(path)] = observed
         return data
 
@@ -83,6 +89,20 @@ class Project:
                     "invalid_record", f"{field} does not name a {role} source")
         for row in value["sources"]:
             path = self.path(row["path"], self.home)
+            patterns = row.get("exclude", [])
+            require(not patterns or row["kind"] == "collection", "invalid_scope", "Only collections can exclude output directories")
+            for pattern in patterns:
+                parts = pattern.split("/")
+                require(not any(part in ("", ".", "..") for part in parts) and "\\" not in pattern and ":" not in pattern
+                        and any(not any(char in part for char in "*?[") for part in parts),
+                        "invalid_scope", "Exclusions must name relative output directories, with optional component globs",
+                        {"path": pattern})
+            if check_files and patterns:
+                for record in self.records + self.forwards:
+                    require(not record.id or not record.path.is_relative_to(path) or
+                            not self.excluded_output(record.path, row), "invalid_scope",
+                            "Exclusions cannot hide discovered workflow identities; keep formal records indexed",
+                            {"path": str(record.path)})
             if check_files and row["kind"] == "file":
                 require(filesystem_path(path).is_file(), "not_found", "Mapped file does not exist", {"path": str(path)})
         for row in value["runtime_roots"]:
@@ -109,6 +129,36 @@ class Project:
 
     def collection_root(self, source):
         return self.mapped_location(source) if source and source["kind"] == "collection" else None
+
+    @staticmethod
+    def directory_matches(parts, pattern):
+        if not pattern:
+            return not parts
+        if pattern[0] == "**":
+            return Project.directory_matches(parts, pattern[1:]) or bool(
+                parts and Project.directory_matches(parts[1:], pattern))
+        return bool(parts and fnmatch.fnmatchcase(parts[0], pattern[0]) and
+                    Project.directory_matches(parts[1:], pattern[1:]))
+
+    def excluded_directory(self, source, parts):
+        return any(self.directory_matches(parts, tuple(pattern.split("/"))) for pattern in source.get("exclude", []))
+
+    def excluded_output(self, path, source=None):
+        source = source or self.source_for(path)
+        if not source or source["kind"] != "collection" or not source.get("exclude"):
+            return False
+        root = self.mapped_location(source)
+        if not path.is_relative_to(root):
+            return False
+        parts = path.relative_to(root).parts[:-1]
+        return any(self.excluded_directory(source, parts[:end]) for end in range(1, len(parts) + 1))
+
+    def report_progress(self, stage):
+        if self.progress is not None:
+            try:
+                self.progress(stage)
+            except Exception:
+                pass  # Presentation callbacks cannot change I/O outcomes.
 
     def work_directory(self, record):
         require(record.kind in ("task", "epic") and record.id, "invalid_scope", "Attachment owner must be a real Task or Epic")
@@ -162,6 +212,9 @@ class Project:
                     doc.main.body = None
                 self.documents[path] = doc
                 return doc
+            if self.excluded_output(path, source):
+                self.documents[path] = Document(path, data, False, "attachment", source["id"], self.collection_root(source))
+                return self.documents[path]
             if source and not source.get("format") and source.get("owner") in ("flow", "project"):
                 # Detect only a valid typed header/ledger, never infer old-system ownership from a filename.
                 try:
@@ -191,10 +244,11 @@ class Project:
                             raise WorkflowError("read_failed", "Registered collection could not be scanned",
                                                 {"path": str(path)}) from error
                         for directory, folders, names in os.walk(physical, followlinks=False, onerror=walk_error):
+                            relative = Path(directory).relative_to(physical)
                             folders[:] = [name for name in folders if name not in (".git", STATE_NAME)
+                                          and not self.excluded_directory(source, relative.parts + (name,))
                                           and not (Path(directory) / name).is_symlink()
                                           and not (Path(directory) / name).is_junction()]
-                            relative = Path(directory).relative_to(physical)
                             entry["files"].extend(str(path / relative / name) for name in names
                                                   if Path(name).suffix.lower() in (".md", ".json", ".yaml", ".yml"))
                 elif self.mapping is not None or physical.exists():
@@ -207,16 +261,42 @@ class Project:
         return result
 
     def check_snapshot(self):
-        require(file_revision(self.path(self.workspace)) == self.workspace_revision, "revision_conflict",
-                "Source mapping changed during reading", {"path": str(self.workspace)})
+        self.report_progress("Checking source versions")
+        actual = file_revision(self.path(self.workspace))
+        require(actual == self.workspace_revision, "revision_conflict",
+                "Source mapping changed during reading", {"path": str(self.workspace)},
+                details={"conflict_kind": "source_mapping", "expected_revision": self.workspace_revision, "actual_revision": actual})
         for name, expected in self.observed.items():
-            require(file_revision(self.path(name)) == expected, "revision_conflict",
-                    "Source changed during planning/read", {"path": name})
+            if name == str(self.workspace):
+                continue
+            actual = file_revision(self.path(name))
+            require(actual == expected, "revision_conflict",
+                    "Source changed during planning/read", {"path": name},
+                    details={"conflict_kind": "source_content", "expected_revision": expected, "actual_revision": actual})
         if self.inventory is not None:
-            require(self.source_inventory() == self.inventory, "revision_conflict",
-                    "Registered source membership changed during reading")
+            current = self.source_inventory()
+            if current != self.inventory:
+                before = {(row["source_id"], name) for row in self.inventory for name in row["files"]}
+                after = {(row["source_id"], name) for row in current for name in row["files"]}
+                added, removed = sorted(after - before), sorted(before - after)
+                old_rows = {row["source_id"]: row for row in self.inventory}
+                changed = [row["source_id"] for row in current if row != old_rows.get(row["source_id"])]
+                raise WorkflowError("revision_conflict", "Registered source membership changed during reading",
+                    details={"conflict_kind": "source_membership", "changed_sources": changed,
+                             "added_count": len(added), "removed_count": len(removed),
+                             "added": [{"source": source, "path": path} for source, path in added[:20]],
+                             "removed": [{"source": source, "path": path} for source, path in removed[:20]]})
+
+    def ensure_scan(self, *, retain_payloads=True):
+        if not self._scan_ready or retain_payloads and not self._scan_retains_payloads:
+            if self._scan_ready:
+                self.documents = {path: doc for path, doc in self.documents.items() if doc.data}
+            return self.scan(retain_payloads=retain_payloads)
+        return self.records
 
     def scan(self, *, retain_payloads=True):
+        self.report_progress("Discovering records")
+        self._scan_ready = False
         self.records, self.forwards, self.diagnostics = [], [], []
         self.scan_complete = True
         seen = set()
@@ -258,6 +338,8 @@ class Project:
         for records in groups.values():
             if len(records) > 1:
                 self.diagnostics.append({"code": "duplicate_id", "message": "Multiple active bodies share an identity", "target": {"id": records[0].id}})
+        self._scan_ready = True
+        self._scan_retains_payloads = retain_payloads
         return self.records
 
     def resolve(self, ref, base=None, chain=()):
@@ -274,7 +356,7 @@ class Project:
             record = options[0] if len(options) == 1 else doc.main
         else:
             if not self.records:
-                self.scan()
+                self.ensure_scan()
             options = [r for r in self.records if r.id and normalized_id(r.id) == normalized_id(ref["id"])
                        and (not ref.get("source") or r.source == ref["source"])]
             if not options:
@@ -302,6 +384,8 @@ class Project:
         return record
 
     def ensure_writable(self, record):
+        require(not self.excluded_output(record.path), "unsupported_write", "Excluded output directories are read-only through workflow I/O",
+                {"path": str(record.path)})
         require(record.format.startswith("native-"), "unsupported_write", "Source has no native write adapter", {"path": str(record.path)})
         source = self.source_for(record.path, record.source)
         require(source is not None and source.get("format", "").startswith("native-") or

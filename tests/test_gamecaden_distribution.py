@@ -91,7 +91,8 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual((package / "LICENSE").read_bytes(), expected)
         with zipfile.ZipFile(self.release1["archive"]) as archive:
             self.assertEqual(archive.read("gamecaden/LICENSE"), expected)
-            self.assertIn("gamecaden/panels/night/vendor/ELK-LICENSE.md", archive.namelist())
+            self.assertIn("gamecaden/panels/review-kit/vendor/three/LICENSE", archive.namelist())
+            self.assertIn("gamecaden/panels/review-kit/vendor/fflate/LICENSE", archive.namelist())
         self.command("verify", "--package", package)
 
     def test_three_host_manifests_and_catalogs_share_package(self):

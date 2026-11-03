@@ -1,7 +1,7 @@
 <a id="读写接口-v1来源预期版本与回读"></a>
 # Read/write interface v1: sources, expected versions, and read-back
 
-Status: the local interface contract accompanying formats-v1. All 14 operations are implemented by the Python library/CLI. See the [local read/write tools](local-io.md) for invocation, capabilities, and recovery. These names are JSON operations, not evidence that the current host has installed MCP tools of the same names; panel/host integration is validated separately.
+Status: the local interface contract accompanying formats-v1. All 14 operations are implemented by the Python library/CLI. See the [local read/write tools](local-io.md) for invocation, capabilities, and recovery. These names are JSON operations, not evidence that the current host has installed MCP tools of the same names; host integration is validated separately.
 
 <a id="1-同一来源不同读取表面"></a>
 ## 1. One source, different reading surfaces
@@ -12,9 +12,9 @@ Read results should state actual location, record ID/source, recognized format, 
 
 Successful record.read/resolve data contains ref/path/reference_base/format/interpretation/revision/metadata/body/capabilities/diagnostics. interpretation distinguishes native, adapted, and raw-text-only reading. ref returns canonical identity; external raw text without a resolvable ID uses the resolved absolute path rather than echoing a relative path of unclear base. path is the actual carrier file; reference_base is the base for structured references in returned metadata/body, or null when it cannot be determined for external formats. capabilities describes operations actually implemented, not current authorization. List-item metadata also declares reference_base. Lists return items, next_cursor, complete, source_revisions, and diagnostics. complete indicates whether source scanning is complete; a next_cursor means results are still unread. Source changes during pagination return stale_cursor or an explicit new snapshot rather than silently omitting records.
 
-When the carrier is known, a path-based read/resolve checks that file, its mapped source, followed references and pending writes without scanning unrelated collections. Its revision checks cover the workspace and files actually read, not a project-wide audit. ID-only lookup still enumerates the identity set to detect ambiguous bodies/forwards; record.list, workspace.inspect and numbering checks retain full discovery. A located read does not establish that other records are valid.
+When the carrier is known, a path-based read/resolve checks that file, its mapped source, followed references and pending writes without scanning unrelated collections. Its revision checks cover the workspace and files actually read, not a project-wide audit. Keep a known carrier path for subsequent located operations instead of rediscovering its ID. ID-only lookup still enumerates the indexed identity set to detect ambiguous bodies/forwards; record.list, workspace.inspect and numbering checks retain full discovery. A located read does not establish that other records are valid.
 
-Located record.update/transition operations bind the workspace, target, supplied preconditions and actual semantic dependencies. Parent-Epic or other ID references may still require complete identity discovery. Unrelated producer files do not become dependencies merely because they are registered. Complete discovery also checks source membership as well as bytes, so an added or removed source during reading cannot silently preserve the old snapshot.
+Located record.update/transition operations bind the workspace, target, supplied preconditions and actual semantic dependencies. Parent-Epic or other ID references may still require complete identity discovery. Unrelated producer files do not become dependencies merely because they are registered. A request reuses its discovery snapshot for subsequent resolution/allocation and still checks source membership and observed bytes before completion. Explicit collection exclude patterns omit only declared producer-output directories from discovery, not explicit read/version dependencies; direct access is raw and read-only. Added or removed indexed sources cannot silently preserve the old snapshot.
 
 Invocation targets are always existing sources or locations authorized for creation. Check context project_root/workspace/base_dir against the actual current authorized target before resolving references. User-supplied path, source, or actor fields do not expand permissions.
 
@@ -27,7 +27,7 @@ complete indicates whether structural enumeration of records in declared sources
 <a id="2-请求与结果信封"></a>
 ## 2. Request and response envelopes
 
-The Request schema contains protocol_version=1, request_id, operation, context, payload. Writes must also explicitly provide preconditions and, when needed, expected_subjects.
+The Request schema contains protocol_version=1, request_id, operation, context, payload. Writes must also explicitly provide preconditions and, when needed, expected_subjects. Errors may include `details`: content conflicts identify expected/actual revisions; membership conflicts identify changed sources, added/removed totals and up to 20 paths of each kind. Existing per-file writes describe what actually happened. These details reuse existing comparisons, without another scan.
 
 request_id also serves as the retry key for the same logical write. Retry the same request with the same ID; different content using the same ID returns a conflict rather than overwriting the original operation. After a confirmed failure, use a new ID for an intentional request change. When the outcome is unknown, query the original operation before retrying under another ID.
 
@@ -81,7 +81,7 @@ Before modifying any authoritative source file, all writes re-resolve actual tar
 
 After creating documents/ledgers at new locations not occupied by existing sources, mark source_registration_required if their sources remain unregistered, returning source_proposal when needed. init then saves mappings through workspace.configure. Creation does not implicitly change default sources; do not claim new IDs resolve in existing sources before registration.
 
-decision.record targets/subjects must match the actual current decision. Recording time follows write facts; retain unknown actual decision time as unknown. Actual hosts must verify panel identity and user input; client actor:user does not establish human approval. Directly recording an existing decision does not require the user to approve the same choice again.
+decision.record targets/subjects must match the actual current decision. Recording time follows write facts; retain unknown actual decision time as unknown. Actual hosts must verify user input; client actor:user does not establish human approval. Directly recording an existing decision does not require the user to approve the same choice again.
 
 asset.upsert create may omit id, which tools allocate and return; supplied IDs must be unused and new selected_uses must be empty. update must specify an existing id, and selected_uses must match existing values; only asset.select maintains designated relationships within its scope. Candidate IDs are not reused for different substantive content; old versions retain their references. Actual generation, processing, engine wiring, and Git actions use dedicated capabilities, writing results back to these existing sources rather than pretending to execute them through this interface.
 
@@ -91,7 +91,7 @@ Before Task transitions, the calling Skill checks original scope, valid evidence
 
 view.build may use empty preconditions when only returning data; saving must protect the actual output target. Without reliable body parsing/engine observation, retain original text or unknown/needs_review. Do not infer Epic completion from closed counts or quality from asset counts.
 
-Actual read-model coverage and saving follow [derived outputs](derived-outputs.md#views-and-views): current progress summarizes only Task/Epic; timeline summarizes Task/Epic/Decision/Evidence; assets summarizes asset identity. The panel reads sources live; saving JSON is not a startup prerequisite. Full milestone/Stage judgment returns to the original Roadmap/PDP and basis. Current view.build generates neither Markdown nor complete static panel HTML.
+Actual read-model coverage and saving follow [derived outputs](derived-outputs.md#views-and-views): current progress summarizes only Task/Epic; timeline summarizes Task/Epic/Decision/Evidence; assets summarizes asset identity. Full milestone/Stage judgment returns to the original Roadmap/PDP and basis. Current view.build generates neither Markdown nor a complete static review page.
 
 New Tasks without specified original paths default to `tasks/T-<number>-<short-name>/task.md`. The safe short name comes from title at creation; see [record conventions](records.md#2-selecting-and-creating-work). Later title changes do not relocate files. Original main files and `tasks/T-<number>/` attachment directories for legacy flat Tasks remain in use; explicit paths are not automatically migrated.
 

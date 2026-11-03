@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gamecaden</title>
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <header>
+    <div class="brand">Gamecaden <span id="project"></span></div>
+    <span id="revision"></span>
+  </header>
+  <nav id="nav" aria-label="Project pages"></nav>
+  <div class="layout no-tools">
+    <main id="main" tabindex="-1"><p class="empty" role="status">Loading project sources…</p></main>
+    <aside hidden>
+      <div class="aside-title">
+        <strong id="tools-title"></strong>
+        <small id="tools-caption"></small>
+      </div>
+      <div id="tools"></div>
+    </aside>
+  </div>
+  <footer>
+    <span id="snapshot"></span>
+    <button id="refresh" type="button" disabled>Refresh snapshot</button>
+  </footer>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

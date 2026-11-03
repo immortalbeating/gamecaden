@@ -20,6 +20,13 @@
 
 {{project_choices_key_values_and_basis_not_expressed_by_existing_references_use_original_design_or_decision_refs_without_copying_the_body}}
 
+<!-- Include only when engineering or production setup needs a layout agreement and existing architecture, Spec or rules do not already express it sufficiently. -->
+## Project layout
+
+| Actual relative path | Purpose | Authority or generated relationship | Essential exception |
+|---|---|---|---|
+| {{actual_relative_path}} | {{purpose}} | {{maintained_source_or_generation_relationship}} | {{essential_exception_if_any}} |
+
 <a id="变化后的复核"></a>
 ## Reassessment after changes
 

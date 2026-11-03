@@ -1,14 +1,14 @@
 <a id="本地读写工具调用与恢复"></a>
 # Local read/write tools: invocation and recovery
 
-The current implementation provides a Python library and command-line entry point, using the 14 operations in the [v1 interface contract](io-v1.md). [Step 14's local HTTP host](../panels/README.md) reuses the same library and provides controlled panel access through separate startup configuration; it does not automatically modify Codex host configuration or install an MCP service.
+The current implementation provides a Python library and command-line entry point, using the 14 operations in the [v1 interface contract](io-v1.md). The former local HTTP panel host is retired.
 
-Derived reading of materials, conditions, and relationships is provided separately by [workflow_governance.py](../scripts/workflow_governance.py). It is not a fifteenth core write operation and maintains no new business state. Fields, CLI, and panel usage are documented in [governance](governance.md) and [panel integration](panel-workflow.md).
+Derived reading of materials, conditions, and relationships is provided separately by [workflow_governance.py](../scripts/workflow_governance.py). It is not a fifteenth core write operation and maintains no new business state. Fields and CLI usage are documented in [governance](governance.md) and [source reading](source-reading.md).
 
 <a id="1-环境与调用"></a>
 ## 1. Environment and invocation
 
-This section governs tool readiness and invocation. Reading Skill prose, read-only consultation, or init's on-site inspect does not require preparing Python dependencies. Before actually adopting the workflow for a project, performing the first local I/O, or starting the panel, confirm the actual installed bundle root and check the tool environment. If inspect itself invokes local tools, follow this section as well, without automatically installing or writing project guidance as a consequence.
+This section governs tool readiness and invocation. Reading Skill prose, read-only consultation, or init's on-site inspect does not require preparing Python dependencies. Before actually adopting the workflow for a project or performing the first local I/O, confirm the actual installed bundle root and check the tool environment. If inspect itself invokes local tools, follow this section as well, without automatically installing or writing project guidance as a consequence.
 
 [gamecaden_runtime.py](../scripts/gamecaden_runtime.py) is a standard-library launcher requiring an existing system Python 3.12+. It prepares an isolated environment for [requirements.txt](../scripts/requirements.txt), without modifying global Python or placing a venv in plugin caches or game projects. Missing/outdated Python first requires the host to prepare Python 3.12+. Retain explicit errors for network, download-source, or directory-permission failures; do not promise unconditional success.
 
@@ -30,7 +30,7 @@ Reuse an already-ready Python through `check --python PATH` or `run --python PAT
 & $python -B "$bundle/scripts/gamecaden_runtime.py" run --no-install io --project-root $gameRoot --request $requestFile
 ```
 
-`--runtime-home` applies to check/setup/run. Place run launcher options before the tool name. Supported tools are `io`, `governance`, `panel`, `contracts`; arguments after the tool name pass unchanged to that entry point. Examples: `run governance --project-root ... --focus T-003`, `run panel --config ... --state-dir ... --port 8875`, `run contracts`.
+`--runtime-home` applies to check/setup/run. Place run launcher options before the tool name. Supported tools are `io`, `governance`, `contracts`, and [overview](../panels/overview/README.md); arguments after the tool name pass unchanged to that entry point. Examples: `run governance --project-root ... --focus T-003`, `run contracts`.
 
 Here `$python` is a Python 3.12+ launcher, `$bundle` is the actual complete installed bundle root, `$gameRoot` is the confirmed project root, and `$requestFile` is UTF-8 JSON containing actual context. I/O arguments, exit codes, and stdin/stdout retain the [workflow_io.py](../scripts/workflow_io.py) interface: `--request` accepts a UTF-8 JSON request file or `-` (stdin); success exits with 0, rejection/conflict/incompletion with 2, and stdout returns JSON.
 
@@ -52,7 +52,11 @@ Example request:
 
 Replace example roots and paths with actual values from the located project. C:/ExampleGame in examples/v1/io is a format example, not a local execution target. Invalid JSON syntax, non-object top levels, or unrecognized request envelopes return concise invalid_request/error results rather than masquerading as successful responses from valid operations.
 
-Use the known carrier path for a located read; ID-only lookup and full discovery have different scan scopes under the [read contract](io-v1.md#1-one-source-different-reading-surfaces).
+Keep the known carrier path for subsequent reads/updates; ID-only lookup and full discovery have different scan scopes under the [read contract](io-v1.md#1-one-source-different-reading-surfaces).
+
+For several already-known read requests, pass `--requests FILE` instead of `--request FILE`, with a UTF-8 JSON array (or `-` for stdin). Requests run in order in one process, return an array of independent results and reuse verified receipt metadata. Any write operation rejects the entire batch before execution; exit 0 requires all results to succeed. Each request still checks its own scope, sources and versions; this is not a transaction or persistent service.
+
+Calls lasting over five seconds report the current phase and elapsed time on stderr at most once per ten seconds, then total duration. Short calls stay silent; `--quiet-progress` suppresses feedback. Stdout remains JSON. Progress uses timers and existing stage transitions, without extra file reads or diagnostic files; detailed file/byte tracing remains a troubleshooting activity.
 
 <a id="2-实际能力"></a>
 ## 2. Actual capabilities
@@ -90,7 +94,7 @@ Subdirectories of native numbered collections support ordinary `.md`, `.json`, `
 
 Object frontmatter in ordinary Markdown attachments retains metadata/body. Producer-local id/status/events may be updated through set_fields; they do not become work identities, lifecycles, or formal events and do not reserve numbered references. Non-object frontmatter retains complete text with null metadata. JSON/YAML attachments without formal identities likewise return full text as body; whole-text updates must remain syntactically valid. Every update still requires reading back the original source; ordinary attachments cannot be converted into formal work records. No `.txt` scanning is added.
 
-`record.create` attachment requires an actual Task/Epic owner and an explicit `.md` path within its actual attachment directory or subdirectories. New Task material directories are the main file's `tasks/T-<number>-<short-name>/`; legacy flat Tasks retain `tasks/T-<number>/`. Later title changes do not move files. Attachments receive no work ID or lifecycle. Before writing, creation validates against the actual source's reading rules; inability to read back returns invalid_record without writing the target. Existing materials retain original bytes and ownership, without automatic migration to impose the new layout.
+`record.create` attachment requires an actual Task/Epic owner and an explicit `.md` path within its actual attachment directory or subdirectories. New Task material directories are the main file's `tasks/T-<number>-<short-name>/`; legacy flat Tasks retain `tasks/T-<number>/`. Later title changes do not move files. Attachments receive no work ID or lifecycle. Before writing, creation rejects reserved formal names with a content-name suggestion and validates the actual source's reading rules; inability to read back returns invalid_record without writing the target. Declared excluded output directories are read-only through workflow I/O. Existing materials retain original bytes and ownership, without automatic migration to impose the new layout.
 
 Project/version-level PDP uses `record.create` with `record_type: development-plan`, without Task/Epic owner, management ID, or transition. Supply `metadata.title` when omitting path; the default is `plans/<safe-title>.md`. Explicit original paths and updates after title changes remain stable. Creation returns a development-plan source proposal; register with `workspace.configure`, then read back/list. Current count and orchestration meaning are still checked against the [PDP contract](phased-development.md).
 
@@ -107,7 +111,7 @@ The CLI's default recorder is agent/local-cli; `--actor-id` may identify the act
 
 Python callers may provide trusted host identity and a callback through `Workflow(project_root, actor=..., decision_authorizer=...)`. The callback receives the complete event and request and must check actual user input/host events and exact subjects. Request JSON cannot choose the callback. Known user decisions do not require equivalent approval again.
 
-This round's tests validated both rejection of fabricated attribution and explicit host callbacks. The subsequent panel provides [local startup-session binding](panel-bridge-v1.md), without claiming Codex account authentication or proof of a human. CLI identity boundaries remain unchanged. Existing-session decisions may still be saved under original workflow rules.
+This round's tests validated both rejection of fabricated attribution and explicit host callbacks. CLI identity boundaries remain unchanged. Existing-session decisions may still be saved under original workflow rules.
 
 <a id="5-重试中断与冲突"></a>
 ## 5. Retries, interruptions, and conflicts
@@ -135,8 +139,8 @@ These guarantees cover local cooperative calls. External editors do not particip
 
 JSON views retain sources, original prose, timestamps, and diagnostics. complete=false when raw sources cannot fully enumerate structured records. Duplicate IDs and unsettled operations are separate diagnostics and do not uniformly change scan completeness. next_cursor indicates remaining pages. Timeline currently provides records/event materials with sources; arbitrary historical narratives in prose are not fabricated into precise timelines.
 
-New view outputs use only JSON/HTML. Current view.build saves only `.json`; existing panels produce HTML by reading actual sources, while static HTML export depends on actual exporter capabilities. Saving is not a panel-startup prerequisite. Progress Task/Epic summaries do not replace full Roadmap/PDP outcome/stage judgments; refreshing and frozen retention follow [derived outputs](derived-outputs.md).
+New view outputs use only JSON/HTML. Current view.build saves only `.json`; static HTML depends on actual exporter capabilities. Progress Task/Epic summaries do not replace full Roadmap/PDP outcome/stage judgments; refreshing and frozen retention follow [derived outputs](derived-outputs.md).
 
-`record.list` items, source_revisions, and diagnostics are each paginated with the same offset/limit. Revision/diagnostic pages may remain after records are exhausted; continue until next_cursor ends. summary provides the full-scan fingerprint, totals for all three categories, and diagnostic counts by code; detail scope is page. Paginated detail is not complete acceptance. Cursors and panel before/after checks use the full-scan fingerprint for the same query; source/query changes invalidate cursors. Full scanning is still needed for consistency; narrow actual scanning through [source registration](workspace.md#2-portable-fields), not silent exclusion based on scope text.
+`record.list` items, source_revisions, and diagnostics are each paginated with the same offset/limit. Revision/diagnostic pages may remain after records are exhausted; continue until next_cursor ends. summary provides the full-scan fingerprint, totals for all three categories, and diagnostic counts by code; detail scope is page. Paginated detail is not complete acceptance. Cursors and read-model before/after checks use the full-scan fingerprint for the same query; source/query changes invalidate cursors. Full scanning is still needed for consistency; narrow actual scanning through [source registration](workspace.md#2-portable-fields), not silent exclusion based on scope text.
 
 Tools do not run engines, generate assets, or perform Git delivery, and do not replace verify/close judgments. Development tests are in the maintenance repository's [test_workflow_io.py](https://github.com/immortalbeating/gamecaden/blob/v0.1.0/tests/test_workflow_io.py); bundle-local pure contract checks are in [check_contracts.py](../scripts/check_contracts.py).

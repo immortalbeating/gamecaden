@@ -29,9 +29,9 @@ Keep original work. Use [Task modes](../../shared/records.md#selecting-the-manag
 
 When original work belongs to a [PDP](../../shared/phased-development.md) Stage, read necessary current inputs/actual prerequisites and original Task/Epic, advancing actual executable delivery. Stages are orchestration only; Task ownership and lifecycle remain. Reuse sufficient local arrangements directly without a full upper-level plan for engineering quick changes.
 
-Use sufficient executable design directly. Return to relevant [design](../design/SKILL.md) parts for missing implementation arrangements; clarify locally only when actual product tradeoffs are unclear. Investigate ascertainable facts and decide ordinary reversible choices yourself.
+Use sufficient executable design directly. Return to relevant [design](../design/SKILL.md) parts for missing implementation arrangements; use the selected [execution policy](../../shared/execution-policy.md) for delegated tradeoffs, otherwise clarify actual unresolved product choices locally. Investigate ascertainable facts and decide ordinary reversible choices yourself.
 
-For formal production inputs, cross-system relationships or integration conditions, check matching [material responsibilities](../../shared/material-requirements.md#domain-triggers). Read known original sources directly; use [derived views](../../shared/panel-workflow.md) when cross-record discovery or an overview is needed, then read back sources. Local changes check related conditions only.
+For formal production inputs, cross-system relationships or integration conditions, check matching [material responsibilities](../../shared/material-requirements.md#domain-triggers). Read known original sources directly; use [derived views](../../shared/source-reading.md) when cross-record discovery or an overview is needed, then read back sources. Local changes check related conditions only.
 
 For bugs, key unknowns, repeated failures, parallel/isolation needs or interruption recovery, read corresponding [Execution and recovery](references/execution-and-recovery.md) parts.
 
@@ -46,7 +46,7 @@ For reusable UI components or shared UI style/interaction changes, apply [UI fam
 
 With integration risks, first connect real paths that verify them, then expand remaining commitments; a successful small segment does not reduce complete goals. Complete ordinary explicit changes directly without unrelated abstractions, repository-wide refactoring or fixed-granularity steps in advance.
 
-For generated outputs, check actual sources and generation methods first, maintain correct sources and regenerate. For editor-managed resources, imported files or stable reference identities, use applicable project methods to prevent code and scene/resource inconsistency.
+For new directories, specialized configurations, generators or batch outputs, follow the [project layout](../../profiles/project-structure.md#project-layout-agreement), set actual output paths, and check this work's locations and references. For generated outputs, check actual sources and generation methods first, maintain correct sources and regenerate. For editor-managed resources, imported files or stable reference identities, use applicable project methods to prevent code and scene/resource inconsistency.
 
 For mid-work additions, replacements, deferral or cancellation, adjust original work and affected arrangements under flow's [Change handling](../flow/references/change-work.md). Retain established results; stop only actions dependent on unresolved information.
 
@@ -59,6 +59,12 @@ Check specific version, use, consumer and corresponding allowed scope under [Ass
 
 Locate integration failures first: return content/format problems to production, repair engineering reference/state/lifecycle problems in implementation, and return contract conflicts to relevant design. Collaboration remains within the same delivery without new Tasks per Skill switch.
 
+When changes affect an adopted review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
+
+When the delivery affects an adopted project overview, prepare its actual playable baseline and update the affected entry under [project overview maintenance](../../shared/delivery.md#project-overview-maintenance).
+
+When a runnable result would help the user assess gameplay, follow [project tool reminders](../../shared/delivery.md#project-tool-reminders).
+
 <a id="5-以实际影响完成验证"></a>
 ## 5. Complete verification by actual impact
 
@@ -66,9 +72,11 @@ Judge verification from user requirements and effective rules, using real projec
 
 State coverage of file existence, compilation, static checks, resource import and runtime paths separately. For movement, page switching, input focus, save restoration or resource switching, verify actual corresponding paths; injections/screenshots skipping key links cannot replace them.
 
+For repeated captures, traces, or disposable test environments, apply [verification conventions](../../shared/verification.md#1-first-establish-what-is-being-proven) before execution and [settle batch outputs](../../shared/verification.md#settle-batch-outputs) after the run.
+
 Reuse evidence after checking object, inputs, baseline and coverage under [Verification conventions](../../shared/verification.md); when changes invalidate it, supplement relevant checks only. End verification on grounded passes; handle actual causes of failure. Record not run, interrupted, timed out or unavailable environments honestly without recasting as passes.
 
-Complete human acceptance or independent verification when original delivery/project rules require it; distinguish tool PASS, model checks and user acceptance by actual source. Continue with [verify](../verify/SKILL.md) for complete coverage judgment or independent verification; use results directly for explicit small changes with sufficient checks.
+Complete human acceptance or independent verification when original delivery/project rules require it, attributing each result to its actual source. Read [verify](../verify/SKILL.md) for unresolved coverage, evidence disagreements, independent verification, or an explicit verification request. Use sufficient existing results directly within the current work.
 
 <a id="6-同步事实与交接"></a>
 ## 6. Synchronize facts and hand off
@@ -77,4 +85,4 @@ Save engineering changes, actual checks, remaining requirements and next actions
 
 Update affected Spec when current behavior enters declared baseline; for assets, synchronize selections/references and integration evidence. Refresh only existing affected current views under [derived outputs](../../shared/derived-outputs.md#refresh-and-retention).
 
-Judge closure from Task commitments and [Common closure rules](../../shared/records.md). Retain actual unfinished items when necessary acceptance/checks are incomplete. After delivery conditions are met, continue corresponding closure when explicitly requested or complete delivery is authorized; use [close](../close/SKILL.md) for complex closure. Retain explicit partial-implementation or no-closure limits. Git commits, merges, packaging and publishing each retain actual authorization and requirements.
+Finish authorized delivery under [common closure rules](../../shared/records.md#6-current-facts-closure-and-aggregation), including a review due at a selected AR scope's exit. Read [close](../close/SKILL.md) for complex conditions/writeback or an explicit closure request. Retain unfinished checks, reserved acceptance, and explicit partial-delivery limits. Git actions, packaging and publishing follow their actual authorization and requirements.

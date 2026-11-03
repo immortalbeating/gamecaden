@@ -17,20 +17,22 @@ from ruamel.yaml.error import YAMLError as RoundTripError
 
 
 class WorkflowError(Exception):
-    def __init__(self, code, message, target=None):
+    def __init__(self, code, message, target=None, details=None):
         super().__init__(message)
-        self.code, self.target = code, target
+        self.code, self.target, self.details = code, target, details
 
     def item(self):
         result = {"code": self.code, "message": str(self)}
         if self.target is not None:
             result["target"] = self.target
+        if self.details is not None:
+            result["details"] = self.details
         return result
 
 
-def require(condition, code, message, target=None):
+def require(condition, code, message, target=None, details=None):
     if not condition:
-        raise WorkflowError(code, message, target)
+        raise WorkflowError(code, message, target, details)
 
 
 def pairs(items):
@@ -200,7 +202,12 @@ class Document:
                 self.header = None
                 self.raw_attachment = True
         elif role in PREFIXES and metadata is None:
-            raise WorkflowError("invalid_record", f"Native {role} is missing required frontmatter", {"path": str(path)})
+            message = f"Native {role} is missing required frontmatter"
+            if primary_record_path(path):
+                message += f"; {path.name} is recognized as a formal record filename. Add frontmatter, or use a safe content filename such as notes.md for ordinary material"
+            else:
+                message += "; add frontmatter or check the source mapping"
+            raise WorkflowError("invalid_record", message, {"path": str(path)})
         fmt = {".json": "native-json-v1", ".yaml": "native-yaml-v1", ".yml": "native-yaml-v1"}.get(suffix, "native-markdown-v1")
         self.main = Record(path, kind, metadata, body, fmt, source)
         if kind in PREFIXES and metadata is not None:

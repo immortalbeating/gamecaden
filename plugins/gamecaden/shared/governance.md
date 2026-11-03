@@ -1,7 +1,7 @@
 <a id="材料约束与推进条件"></a>
 # Materials, Constraints, and Progression Conditions
 
-This contract is the shared semantic entry point for the panel, Skills, and tools. Definitions remain with their original owners: long-term rules belong to Spec, overall exits to Epics/milestones, and execution prerequisites to the dependent Task; [PDP](phased-development.md) Stages define only their distinctive combination checks. Conditions in the same scope reference their original definitions rather than being maintained repeatedly in Roadmap/PDP/Epic. The panel is a sourced derived view, not a second progress or approval ledger.
+This contract is the shared semantic entry point for Skills and tools. Definitions remain with their original owners: long-term rules belong to Spec, overall exits to Epics/milestones, and execution prerequisites to the dependent Task; [PDP](phased-development.md) Stages define only their distinctive combination checks. Conditions in the same scope reference their original definitions rather than being maintained repeatedly in Roadmap/PDP/Epic. Derived views are not a second progress or approval ledger.
 
 <a id="准入与适用性"></a>
 ## Admission and Applicability
@@ -80,11 +80,11 @@ The applicable Task and check Subject may differ: Tasks often consume an asset, 
 <a id="新旧项目"></a>
 ## New and Legacy Projects
 
-init first judges material responsibilities and adoption scope; design fills in actual content needed by current actions. Original materials can be referenced; handle mixed documents by section, and structure corresponding parts only when relationship display is needed. While legacy sources remain read-only, the panel lists registered materials and explicitly indicates “governance unrecognized”; it cannot guess unknown tasks or generate a green light from the word “passed.”
+init first judges material responsibilities and adoption scope; design fills in actual content needed by current actions. Original materials can be referenced; handle mixed documents by section, and structure corresponding parts only when relationship display is needed. While legacy sources remain read-only, the derived model lists registered materials and explicitly indicates “governance unrecognized”; it cannot guess unknown tasks or generate a green light from the word “passed.”
 
 Before adding annotations to legacy projects, confirm who maintains the corresponding definitions. Current conditions may be defined in an authorized current Task referencing legacy materials, without copying their bodies or old task states. Leave clear paths to resolve missing, conflicting, and unknown items rather than generating empty templates for the entire project at once.
 
 <a id="使用"></a>
 ## Usage
 
-[Panel and responsibility coordination](panel-workflow.md) explains timing, context, and readback. `workflow_governance.py --project-root ... --focus T-004` outputs a read-only model; `GET /api/projects/<id>/governance?focus=T-004` provides the same view. Nodes and edges serve only navigation and explanation; rebuild them when source revisions change, without saving independently editable aggregate states.
+[Source reading and responsibility coordination](source-reading.md) explains timing, context, and readback. `workflow_governance.py --project-root ... --focus T-004` outputs a read-only model. Nodes and edges serve only navigation and explanation; rebuild them when source revisions change, without saving independently editable aggregate states.

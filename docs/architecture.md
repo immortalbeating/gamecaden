@@ -7,14 +7,14 @@ Gamecaden separates task behavior, project facts, and host presentation. Eight r
 | Location | Responsibility |
 |---|---|
 | `.agents/plugins/marketplace.json` | Installation entry pointing to public `plugins/gamecaden` |
-| `plugins/gamecaden/` | Plugin manifests, Skills, contracts, schemas, templates, scripts, and panel |
+| `plugins/gamecaden/` | Plugin manifests, Skills, contracts, schemas, templates, scripts, and review kit |
 | `tests/` | Maintenance tests and anonymous fixtures |
 | `scripts/check.py` | Contract, Python, JavaScript, and build checks |
 | `dist/` | Build artifacts, excluded from commits |
 
 Installed package copies and project records are different objects. Upgrades do not automatically rewrite project designs, adopted rules, acceptance, or saves. Verify installed paths/version in a new session; discovery in an old session does not establish the installed version.
 
-The standard-library `scripts/gamecaden_runtime.py` launcher checks/prepares an isolated cached environment, then forwards I/O, governance, panel, and contract tools. Resource installation and tool readiness are checked separately under [local I/O](../plugins/gamecaden/shared/local-io.md#1-environment-and-invocation).
+The standard-library `scripts/gamecaden_runtime.py` launcher checks/prepares an isolated cached environment, then forwards I/O, governance, and contract tools. Resource installation and tool readiness are checked separately under [local I/O](../plugins/gamecaden/shared/local-io.md#1-environment-and-invocation).
 
 ## English development, user-language materials
 
@@ -22,7 +22,7 @@ English is the canonical maintenance language of interfaces, schemas, workflow r
 
 Material language follows the [workspace convention](../plugins/gamecaden/shared/workspace.md#6-language-preferences). Replies and new project materials default to the user's language; explicit communication/document preferences may differ. Adapt template headings, labels, table headers, prompts, and prose, preserving schema keys, IDs, enums, paths, and commands. Existing material language and identity are preserved during maintenance unless conversion is requested.
 
-Native I/O retains caller-supplied UTF-8 bodies/titles and handles Unicode filenames. A document's headings are not native identity syntax. Governance displays an actual source section in any language, without inferring status or acceptance from its heading. Extraction adds language-neutral path-provenance data; legacy partial extraction recovery retains matching old target bytes. Technical diagnostics are English, while original user content remains unchanged. The current panel controls remain Chinese; panel localization is separate from document-language behavior.
+Native I/O retains caller-supplied UTF-8 bodies/titles and handles Unicode filenames. A document's headings are not native identity syntax. Governance displays an actual source section in any language, without inferring status or acceptance from its heading. Extraction adds language-neutral path-provenance data; legacy partial extraction recovery retains matching old target bytes. Technical diagnostics are English, while original user content remains unchanged.
 
 ## Sources and I/O
 
@@ -34,16 +34,20 @@ Pending-operation queries retain a bounded process-local cache of verified settl
 
 New Tasks default to `tasks/T-<number>-<short-name>/task.md`, with dedicated materials in that directory or subdirectories as needed. Legacy flat Tasks and original attachment directories remain compatible. Ordinary attachments belong to their Task/Epic and have no separate work identity/lifecycle; shared specifications, assets, and evidence remain referenced from their original sources.
 
-[Records](../plugins/gamecaden/shared/records.md#retention-indexing-and-versions) unify evidence retention, default paths, indexing, and organization triggers. Existing reports may fulfill Evidence responsibilities; reruns retain sufficient history. Path reading distinguishes native text from read-only binary data, and physical long-path handling retains logical Refs and boundaries. Records, diagnostics, and revisions share list pagination. The panel reuses one in-process model across pages and governance, rechecking actual bytes, registered membership and operational diagnostics; source changes invalidate its cursors. Large non-Markdown attachment payloads are not retained in that model; original-file reads remain complete. Source registration is narrowed to relevant bodies/indexes and bounded collections.
+[Records](../plugins/gamecaden/shared/records.md#retention-indexing-and-versions) unify evidence retention, default paths, indexing, and organization triggers. Existing reports may fulfill Evidence responsibilities; reruns retain sufficient history. Path reading distinguishes native text from read-only binary data, and physical long-path handling retains logical Refs and boundaries. Records, diagnostics, and revisions share list pagination. The read model supports governance, rechecking actual bytes, registered membership and operational diagnostics; source changes invalidate its cursors. Large non-Markdown attachment payloads are not retained in that model; original-file reads remain complete. Source registration is narrowed to relevant bodies/indexes and bounded collections.
+
+Explicit collection exclusions prune producer-output directories from discovery; direct reads remain raw and read-only. A request reuses its discovered snapshot and still checks actual dependencies and indexed membership. Read-only CLI batches reuse verified receipt metadata in one process; delayed stderr progress adds no source reads. Conflict details reuse existing comparisons.
+
+[Project layout](../plugins/gamecaden/profiles/project-structure.md) owns directory responsibilities and defaults, with engine examples disclosed on demand. Actual paths live in the project's existing architecture/Spec/rules; generators and specialized configurations use those destinations. Record and delivery contracts retain their detailed rules. Asset storage owns inclusion, Git/LFS destinations and recovery arrangements; Git policy owns permitted actions and scoped staging checks. This adds no mapping fields, directory ledger or automatic project migration.
+
+Autonomous execution with consolidated review (AR) is a scoped execution policy stored in original work as `autonomous-review`. Continuation restores the selection and its reserved decisions. Task management modes retain their recording purpose. The current executor prepares one consolidated review at the selected scope's delivery point, including a candidate ready for reserved acceptance, using project-root deliveries/. Straightforward deliveries can finish within their execution responsibility, while unresolved verification or closure work selects the relevant additional guidance.
 
 Main-document organization is a Skill's semantic judgment and write-back convention. role/scope do not automatically filter sections or prove adequate bodies. Old schemas/mappings remain readable, and responsibilities are organized within actual adoption/repair scope. Package updates do not migrate projects automatically.
 
 Ongoing project adoption defaults to a Roadmap maintaining product outcomes/M milestones and condition references. An adopted large scheme needing phased implementation uses a project/version-level [PDP](../plugins/gamecaden/shared/phased-development.md), saved independently in plans/ and arranging Epics and local S Stages. Task ownership/lifecycle remain unchanged. PDP adds no management ID/lifecycle; design/plan/history attachments remain owned by real Tasks/Epics. Creation, registration, and content adequacy are verified separately; counts do not establish implementation.
 
-## Panel
+## Optional project panels
 
-The local panel derives registered sources through the same library. Browser drafts recover input; original Task, Decision, and ledger records remain authoritative. Foreground events trigger source-version checks. Continuation summaries are location clues; reread original records and the actual environment before proceeding. The panel neither runs engines nor wakes agents. See [panel startup](../plugins/gamecaden/panels/README.md) and the [bridge contract](../plugins/gamecaden/shared/panel-bridge-v1.md).
-
-[Derived outputs](../plugins/gamecaden/shared/derived-outputs.md) distinguish live HTML, rebuildable JSON summaries, and frozen snapshots. Saved views are not startup prerequisites; current view.build does not export complete static HTML. Independent handoffs derive from actual sources, retain new time/sequence rounds, and check source revisions; they are distinct from operation receipts and work lifecycles.
+The [project overview](../plugins/gamecaden/panels/overview/README.md) uses a loopback host and an in-process snapshot of registered records. Refresh collects a candidate and validates source bytes, membership, and pending operations after composition. The host publishes the source model, rows, reports, and tool state together after checking its project binding. Failed refreshes preserve the previous snapshot, and a new service process collects again. Details and registered actions recheck source revisions. Registered target actions use a local session token and a bound target declaration. The [review kit](../plugins/gamecaden/panels/review-kit/README.md) provides independent review materials. The former live panel and its HTTP host are retired. Original sources remain authoritative. [Derived outputs](../plugins/gamecaden/shared/derived-outputs.md) distinguish rebuildable summaries and frozen snapshots.
 
 Engineering profiles are conditionally loaded references. Technical checks, model adherence, engine behavior, user acceptance, and release authorization each need corresponding evidence under the [validation tiers](validation.md).

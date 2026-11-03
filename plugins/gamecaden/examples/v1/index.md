@@ -4,6 +4,12 @@
 
 项目入口见 [项目工作流](project/game-workflow/index.md)。I/O 请求使用 C:/ExampleGame 作为非执行示例路径，不应原样调用。
 
+The [delivery example](project/deliveries/README.md) shows a consolidated review at the fictional project root, separate from handoff records; no runtime or entry implementation is implied.
+
+The [anonymous review entry example](review-entry/README.md) demonstrates an adapter, static entry and feedback preflight.
+
+The [persistent brainstorm example](brainstorm.md) illustrates Task reuse, compact discussion content and routing without a per-item disposition table. Its proposed paths and choices are fictional writing examples, not additions to the fixture project's records.
+
 - Task T-001 内嵌 EV-001，并按自身小交付关闭。
 - T-002 属于 E-001，依赖 T-001 的结果，而非简单依赖它的行政关闭。
 - A-001 的 C-001 已指定给 A/B，示例 EV-002 只支持 A；B 仍未证实。

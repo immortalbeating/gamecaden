@@ -2,7 +2,7 @@
 import json, shutil, tempfile, unittest
 from pathlib import Path
 from test_workflow_governance import BUNDLE, RUN, make_case, block
-from workflow_panel_data import PanelData
+from workflow_read_model import WorkflowReadModel
 from workflow_governance import Governance
 from workflow_navigation import headings
 
@@ -14,7 +14,7 @@ class NavigationTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree,self.folder)
         self.child=self.root/'game-workflow/spec/combat.md'
         self.parent=self.root/'game-workflow/roadmap.md'
-    def view(self): return Governance(PanelData(self.root)).build()
+    def view(self): return Governance(WorkflowReadModel(self.root)).build()
     def annotate(self,path,nav):
         # Amend existing standalone annotation, preserving all governing entries.
         from workflow_governance import BLOCK
@@ -86,7 +86,7 @@ class NavigationTests(unittest.TestCase):
         self.assertIn('Actual Heading',[h['text'] for h in hs]);self.assertNotIn('False Heading',[h['text'] for h in hs])
     def test_embedded_headings_and_navigation_keep_actual_owner(self):
         from workflow_formats import yaml_dump
-        guard=PanelData(self.root)._project()
+        guard=WorkflowReadModel(self.root)._project()
         record=guard.resolve({'id':'EV-001'})
         meta=dict(record.metadata);meta['id']='EV-990'
         text='\n<!-- workflow:record evidence EV-990 -->\n```yaml\n'+yaml_dump(meta)+'```\n# Embedded Heading\n'+block({'schema_version':1,'navigation':{'domain':'evidence'}})+'\n<!-- workflow:endrecord EV-990 -->\n'
@@ -100,7 +100,7 @@ class NavigationTests(unittest.TestCase):
     def test_registered_raw_source_navigation(self):
         path=self.root/'fixtures/raw-notes.md'
         path.write_text('# Notes\n```markdown\n## Example\n```\n'+block({'schema_version':1,'navigation':{'domain':'design'}}),encoding='utf-8')
-        panel=PanelData(self.root,external_sources=[{'id':'notes','label':'Notes','role':'spec','path':'fixtures/raw-notes.md'}])
+        panel=WorkflowReadModel(self.root,external_sources=[{'id':'notes','label':'Notes','role':'spec','path':'fixtures/raw-notes.md'}])
         view=Governance(panel).build();node=self.node(view,path)
         self.assertEqual(node['navigation_domain'],'design')
         self.assertEqual(node['headings'],[{'text':'Notes','level':1,'fragment':'Notes'}])

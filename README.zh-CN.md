@@ -2,13 +2,13 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.3.2**；已发布的标签与发行包保持原内容。原账号地址仅保留GitHub兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.4.0**；已发布的标签与发行包保持原内容。原账号地址仅保留GitHub兼容跳转。
 
-0.3.2 补齐批次留存处置与实际恢复读取、聚焦验证与原始观察复用、长任务预检与取消，以及包更新和项目采用的区分。沿用 0.3.1 的来源 I/O 与面板修复；八个职责、原有 Task 字段和 schema v1 保持不变，完整更新见[变更记录](CHANGELOG.md)。Codex、Claude 和完整通用包继续共用环境检查、独立依赖准备与调用入口。
+0.4.0 新增项目总览、独立内容审阅与预备好的交付入口、来源目录排除与刷新优化、持续讨论记录，以及自主执行并集中审阅的英文简称 AR。旧实时面板、HTTP host 和 bridge 退役，旧启动器需迁移到对应新入口；采用来源排除字段前，应先升级共享该 workspace 的各客户端。八个职责、原有 Task 身份和 schema v1 继续兼容，完整更新见[变更记录](CHANGELOG.md)。Codex、Claude 和完整通用包继续共用环境检查、独立依赖准备与调用入口。
 
 Gamecaden 是面向 Codex、Claude Code及兼容Skill宿主的游戏开发工作流：从已有目标和项目记录继续工作，把设计、实现、资产、验证和收尾接回真实来源。
 
-A local-first game development workflow for Codex and Claude Code, with eight focused skills, a standalone skill entry and an optional local panel.
+A local-first game development workflow for Codex and Claude Code, with eight focused skills, a standalone skill entry and an optional static review kit.
 
 自 0.3.0 起，大型已结算操作回执采用无损压缩。当前工具可读取旧回执，0.3.0 之前的工具无法读取压缩格式；共用一个项目操作存储的各客户端应一起升级，回退工具包不会转换已保存的回执。项目文档沿用原身份和维护位置。
 
@@ -38,7 +38,7 @@ claude plugin install gamecaden@gamecaden --scope user
 
 安装保持一个 Gamecaden 插件身份，不需要选择两个语言包。发布包的全部 Skill、共享合同、材料参考与模板采用英文正文，公开仓库提供中英文使用说明，完整规则正文统一为英文。
 
-**回复和新建材料文档默认使用用户当前语言**，英文 Skill、模板或输入资料不会使产出自动改为英文。用户或有效项目指引可以分别明确沟通与文档语言，本次明确要求优先于旧偏好。维护已有文档默认保留原语言，用户要求转换时再调整。schema 字段、ID、枚举、路径和命令保持原样。详见[语言约定](plugins/gamecaden/shared/workspace.md#6-language-preferences)。当前面板控件仍为中文，本次英文覆盖工作流文档。
+**回复和新建材料文档默认使用用户当前语言**，英文 Skill、模板或输入资料不会使产出自动改为英文。用户或有效项目指引可以分别明确沟通与文档语言，本次明确要求优先于旧偏好。维护已有文档默认保留原语言，用户要求转换时再调整。schema 字段、ID、枚举、路径和命令保持原样。详见[语言约定](plugins/gamecaden/shared/workspace.md#6-language-preferences)。
 
 语言适配以可读和可维护为目标：正文与说明默认采用用户语言，技术标识保持稳定，专业术语沿用既有惯例。无需消除所有英文，也不将零散英文标签设为验收门禁。
 
@@ -68,24 +68,18 @@ claude plugin install gamecaden@gamecaden --scope user
 
 职责按请求选择，不是八步必经流程。详细规则见 [技能目录](plugins/gamecaden/skills) 和 [来源约定](plugins/gamecaden/shared/workspace.md)。Notes 提供项目内的基础记录能力；经验增强尚未采用。当前包没有后台记忆、自动调度或专用 MCP 服务。
 
+已有明确项目时，正式落盘的头脑风暴复用同主题 Task，没有对应工作才创建 `kind: design` Task。精简的 `brainstorm.md` 保存取舍、依据和未决事项，已采纳结论按职责写回原文档；明确只聊天时保留在会话中。见[记录规则](plugins/gamecaden/skills/brainstorm/SKILL.md#persistent-brainstorm-records)和[匿名示例](plugins/gamecaden/examples/v1/brainstorm.md)。
+
 quick 和 standard 是同一 Task 的轻量与常规管理模式；按交付的实际组织与维护需要选择。常规模式也能直接处理明确小步骤，模式不降低验证或接受要求。选用与模板见 [Task 模式](plugins/gamecaden/shared/records.md#selecting-the-management-mode)。
 
-视图与独立交接不增加 Skill 命令：面板直接读原来源，JSON 快照和 handoff 按真实需求保存，默认路径、刷新与版本留存见[派生输出](plugins/gamecaden/shared/derived-outputs.md)。当前工具不提供完整面板静态 HTML 导出，不生成新的 Markdown 进度视图。
+可对指定 Task、阶段或目标启用既有的 **“自主推进，集中审阅”** 策略，英文简写为 **AR**，对应内部标记 `autonomous-review`。在对话中输入 `用 AR 完成 T-023` 或 `AR，继续当前阶段` 即可。AI 在约定范围内决定已委托的选择并持续推进，在该范围的交付点提供一份集中审阅。后续续接沿用原选择。见[执行约定](plugins/gamecaden/shared/execution-policy.md)和[交付目录](plugins/gamecaden/shared/delivery.md)。
 
-## 可选面板与开发工具
+视图与独立交接不增加 Skill 命令：按需保存 JSON 快照与 handoff，详见[派生输出](plugins/gamecaden/shared/derived-outputs.md)。
 
-读取技能正文无需 Python 环境。真正采用项目、首个本地 I/O 或启动面板前，按 [工具就绪与调用](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation) 检查并准备独立环境；启动入口需要 Python 3.12+。面板操作见 [面板说明](docs/panel.md)。面板读取已登记来源，默认只读；技术检查、用户接受与运行采用分别记录。
+## 可选项目面板与开发工具
 
-维护测试使用 Python 3.12+ 和 Node.js：
-
-```sh
-python scripts/check.py --suite all
-```
-
-[资产存储与保留](plugins/gamecaden/shared/asset-storage.md)说明项目版本工具、批量输出边界，以及批次收尾或用途变化后的资料整理。沿用原资产记录和项目规则，选中候选不会自动淘汰其他版本。
-
-[验证范围](docs/validation.md) · [架构](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [变更记录](CHANGELOG.md)
+可选的项目总览读取已有项目记录并打开已准备的试玩、审阅和代码图谱。独立审阅工具用于检查具体素材版本。旧实时面板和它的 HTTP 宿主已退役。实际使用本地工具前按工具就绪说明准备环境。技术检查、用户接受和运行采用分别记录。[项目总览](plugins/gamecaden/panels/overview/README.md) · [审阅工具](plugins/gamecaden/panels/review-kit/README.md) · [工具就绪与调用](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation)
 
 ## 许可
 
-本项目采用 [MIT](LICENSE)。随包保留的 ELK.js 0.12.0 使用原 EPL-2.0 许可；第三方声明与许可随对应文件保留。仓库：https://github.com/immortalbeating/gamecaden
+本项目采用 [MIT](LICENSE)。审阅套件中的 three.js 和 fflate 保留各自的 MIT 版权与许可通知，见[第三方声明](plugins/gamecaden/THIRD_PARTY_NOTICES.md)。仓库：https://github.com/immortalbeating/gamecaden

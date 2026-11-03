@@ -8,7 +8,7 @@ Use for Git delivery in this work; see [Project Git policy](../../../shared/git-
 
 Establish delivery destinations from original Task, user instructions and adopted policy: local files, commits on specified branches, PR, target-branch integration, remote synchronization or explicit release. Each has its own result, without new Task status enums.
 
-Check repository/worktree, branches, relevant differences, existing staged content, targets and remotes. Protect unrelated changes and permanent worktrees; operate from established actual sources rather than guessing directory/default branch names.
+Check repository/worktree, branches, relevant differences, existing staged content and target baselines. Check remotes when remote delivery is committed or a remote fact needs verification. Protect unrelated changes and permanent worktrees; operate from established actual sources rather than guessing directory/default branch names.
 
 <a id="2-提交本次拥有的内容"></a>
 ## 2. Commit owned content
@@ -39,11 +39,11 @@ Consider actual integration methods/content mappings, not only branch names, PR 
 <a id="4-把结案写回真实权威位置"></a>
 ## 4. Write closure back to actual authoritative locations
 
-Save tested-baseline facts and remaining Git actions, completing commits, integration, necessary checks and synchronization against current goals. Express corresponding Spec/conclusions as adopted in a baseline only when target branches/remotes actually receive results; candidate passes are stated as candidates first.
+First check actual deliverables and target baselines, then complete commits, integration, necessary checks and synchronization required by current goals. Write tested-baseline facts and current status to authoritative sources and read them back. Express corresponding Spec/conclusions as adopted in a baseline only when the required target receives results; candidate passes are stated as candidates first.
 
 After integration, check which actual branch/worktree maintains closure records, avoiding updates only in old worktrees about to be cleaned. Original Task retains identity and clear sources; do not create same-goal records to replace merging/synchronization.
 
-Necessary Git delivery and authoritative writeback jointly determine closure completion. When closure records themselves need version control/remote synchronization, complete record commits/synchronization under the same adopted policy; do not leave unexplained dirty changes.
+Necessary Git delivery and authoritative writeback jointly determine closure completion. After writeback and readback, commit and synchronize the closure records themselves when required under the same adopted policy; do not leave unexplained dirty changes.
 
 Link existing implementation commits, target references, PRs or native receipts; records need not include their own containing commit SHA, avoiding endless commits updating self-SHAs. Read back final results without another parallel log per Git command.
 

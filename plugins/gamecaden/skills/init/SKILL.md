@@ -28,22 +28,26 @@ Identification can happen automatically; writing retains existing adoption, repa
 
 Read [Workspace conventions](../../shared/workspace.md). Start from the user-specified location and actual current directory; check effective guidance, existing workflow entrypoints, relevant README/configuration, runtime identifiers and task sources.
 
-- Distinguish project directory, actual runtime root, design material package and tools/panel. Identify purposes of multiple runtime entrypoints separately, selecting only targets needed here.
+- Distinguish project directory, actual runtime root, design material package and tools or review materials. Identify purposes of multiple runtime entrypoints separately, selecting only targets needed here.
 - With Git, check current repository/worktree and relevant differences; adoption remains possible without Git, without forcing repository initialization or a commit for registration.
 - When a new directory has no runtime entrypoint, explicitly retain unknowns. Intended engines and future features are target materials, not verified runtime capabilities.
 - Do not guess multiple candidate roots or conflicting authoritative sources from directory names/times. Continue useful read-only identification; clarify only when a write target needs deciding.
 
 Read [Adoption and handover reference](references/adoption.md) for old projects, conflicts, repair or migrate branches; simple new projects do not load all migration details in advance.
 
-When adoption involves game material responsibilities or viewing gaps through the panel, handle only relevant sources under [Material responsibilities](../../shared/material-requirements.md) and [Panel continuation](../../shared/panel-workflow.md); mapping does not equal adoption.
+When adoption involves game material responsibilities or using derived views, handle only relevant sources under [Material responsibilities](../../shared/material-requirements.md) and [Source reading](../../shared/source-reading.md); mapping does not equal adoption.
 
-When establishing/confirming engineering conventions, use the [Profiles entrypoint](../../profiles/README.md) to match actual or explicitly selected engine, platform and current action; read corresponding structural items when creating/migrating directories. Selected but unestablished engineering is used for design arrangements; runtime facts remain unknown. Write adopted scope and project differences back to existing Spec/rules; package references do not become out-of-scope rule_sources paths.
+When establishing/confirming engineering conventions, use the [Profiles entrypoint](../../profiles/README.md) to match actual or explicitly selected engine, platform and current action. For engineering/production adoption, locate or establish the [project layout](../../profiles/project-structure.md#project-layout-agreement) in the original architecture/Spec/rules, filling only relevant gaps; reference its section from the current Spec/index. Selected but unestablished engineering is used for design arrangements; runtime facts remain unknown. Write adopted scope and project differences back to existing Spec/rules; package references do not become out-of-scope rule_sources paths.
 
 For new projects needing page/level switching, reusable entities, state across lifecycles or explicit content editing capabilities, bring [Structural conventions](../../profiles/references/structure-contract.md) into design for corresponding solutions; init still handles adoption, without prebuilding an entire Main/Manager/directory set. Old-project registration records established current structure and present gaps; temporarily retained local single-scene arrangements do not become new-project defaults.
 
 When the project already uses or explicitly intends Git and needs delivery conventions established/checked, read [Project Git policy](../../shared/git-policy.md). Investigate existing facts and rules first, retaining project conventions and explicit current instructions; directly arrange authorized Git actions with clear targets, clarifying only what is genuinely undecided for the current action. When long-term policy genuinely needs establishing or adjustment, offer automatic delivery, automatic commits only, manual Git and custom approaches, then save after an actual choice. Do not force a choice without Git or during conceptual exploration, or block authorized work because long-term policy is absent.
 
-When adoption includes formal binary assets, repeated production outputs, or a missing large-file arrangement, read [Asset storage](../../shared/asset-storage.md). Reuse adequate existing rules; otherwise establish the needed versioning destinations, recovery and batch-retention arrangement in original project rules or current work, including the Git/LFS default and actual configuration checks where applicable.
+When adoption includes binary assets, repeated production outputs or missing inclusion/storage arrangements, read [Asset storage](../../shared/asset-storage.md). Reuse adequate rules; fill needed inclusion, Git/LFS destination, backup and output-retention choices in original project rules or current work. Configure effective ignore/LFS rules within authorized setup scope; unresolved hosting does not block independent local work.
+
+When adoption encounters an existing review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
+
+When the project requests or already adopts a project overview, identify its original sources and prepared tool targets under [project overview maintenance](../../shared/delivery.md#project-overview-maintenance).
 
 <a id="3-决定真实需要的写入"></a>
 ## 3. Decide which writes are actually needed
@@ -93,5 +97,7 @@ Writing project guidance and the host actually loading it next time are differen
 ## 6. Return to the original request
 
 Briefly describe target roots, actual record sources, created/updated files, gaps still affecting the next action and recommended actions. Results may remain in current context; do not create another adoption state ledger.
+
+On first adoption, include the brief availability note under [project tool reminders](../../shared/delivery.md#project-tool-reminders).
 
 When called by flow, return identified/registered facts; a direct initialization-only request ends here. If the original request includes implementation, continue its next action, avoiding repeated init→flow→init registration.

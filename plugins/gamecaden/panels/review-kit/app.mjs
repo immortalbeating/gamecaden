@@ -1,0 +1,1116 @@
+// Gamecaden review kit: a static page that renders a review manifest and records a browser draft of decisions.
+import { stringsFor } from './strings.mjs';
+import { createViewer, frameDuration } from './viewer.mjs';
+import { createAudioView } from './audio-view.mjs';
+import { createVideoView } from './video-view.mjs';
+import { checkCandidate, cachedResult, loadImage } from './media.mjs';
+import { sha256Hex, parsePalette } from './analysis.mjs';
+import { reviewDigest, draftState } from './review-identity.mjs';
+
+const SCHEMA = 'gamecaden.review-manifest.v1';
+const BACKGROUND_COLORS = { neutral: '#6b6b6b', dark: '#1a1a1a', light: '#d8d8d8', checker: '#6b6b6b', image: '#6b6b6b' };
+const FEEDBACK_SCHEMA = 'gamecaden.review-feedback.v1';
+const ROW = 52, HEAD = 28;
+const ICONS = {
+  fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
+  pivot: 'M12 3v5M12 16v5M3 12h5M16 12h5M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+  bounds: 'M4 7V4h3M10 4h4M17 4h3v3M20 10v4M20 17v3h-3M14 20h-4M7 20H4v-3M4 14v-4',
+  onion: 'M4 9h11v11H4zM9 4h11v11',
+  annotate: 'M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M12 8v8M8 12h8',
+  play: 'M7 4.5l12 7.5-12 7.5z',
+  pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
+  prev: 'M17 5l-8 7 8 7M6 5v14',
+  next: 'M7 5l8 7-8 7M18 5v14',
+  check: 'M4 12.5l5 5L20 6.5',
+  revise: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  reject: 'M6 6l12 12M18 6L6 18',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  info: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v6M12 7.5v.5',
+  audio: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2',
+  data: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
+  text: 'M5 6V4h14v2M12 4v16M9 20h6',
+  model: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5',
+  video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3',
+  tilemap: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16M4 4l5.3 5.3',
+  embed: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
+  run: 'M5 12a7 7 0 1 1 2 5M5 18v-5h5'
+};
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+const pressed = on => `aria-pressed="${on ? 'true' : 'false'}"`;
+const FILE_KINDS = ['sprite', 'image', 'audio', 'model', 'video', 'tilemap', 'embed'];
+const clone = value => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+const formatBytes = n => (n >= 1048576 ? `${(n / 1048576).toFixed(2)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`);
+
+async function readManifest() {
+  const inline = document.getElementById('review-manifest');
+  if (inline) return { text: inline.textContent, base: location.href };
+  const url = new URL(new URLSearchParams(location.search).get('manifest') || './review-manifest.json', location.href);
+  if (url.origin !== location.origin) throw new Error('The manifest must be served from the same origin as this page.');
+  const response = await fetch(url, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${url.pathname}`);
+  return { text: await response.text(), base: url.href };
+}
+
+function normalize(manifest, base) {
+  if (manifest?.schema !== SCHEMA) throw new Error(`Unsupported manifest schema: ${manifest?.schema}`);
+  // Only http(s) URLs survive, so manifest links cannot carry script schemes.
+  const abs = url => {
+    if (!url) return null;
+    const resolved = new URL(url, base);
+    return ['http:', 'https:'].includes(resolved.protocol) ? resolved.href : null;
+  };
+  const seen = new Set();
+  const items = [];
+  for (const raw of manifest.items || []) {
+    if (!raw.id || seen.has(raw.id)) throw new Error(`Missing or duplicate item id: ${raw.id}`);
+    seen.add(raw.id);
+    const candidateIds = new Set();
+    const candidates = (raw.candidates || []).map(c => {
+      if (!c.id || candidateIds.has(c.id)) throw new Error(`Missing or duplicate candidate id: ${raw.id}/${c.id}`);
+      candidateIds.add(c.id);
+      const media = { ...c.media };
+      // Numeric fields are interpolated into markup and canvas math, so coerce them here.
+      for (const key of ['width', 'height', 'frameWidth', 'frameHeight', 'frameCount', 'fps', 'bytes', 'durationMs']) {
+        if (media[key] !== undefined) media[key] = Number(media[key]) || undefined;
+      }
+      if (media.frameCount) media.frameCount = Math.max(1, Math.floor(media.frameCount));
+      if (Array.isArray(media.pivot)) media.pivot = media.pivot.map(Number);
+      if (Array.isArray(media.frameDurationsMs)) media.frameDurationsMs = media.frameDurationsMs.map(Number);
+      if (Array.isArray(media.markers)) media.markers = media.markers.map(m => ({ frame: Number(m.frame), label: String(m.label ?? '') }));
+      if (Array.isArray(media.slice)) media.slice = media.slice.slice(0, 4).map(v => Math.max(0, Math.floor(Number(v) || 0)));
+      // A zero budget is a real limit; only absent or non-numeric values mean "no budget".
+      if (media.budget) media.budget = Object.fromEntries(Object.entries(media.budget).map(([k, v]) => [k, v === null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v)]));
+      if (media.normalUrl) media.normalUrl = abs(media.normalUrl);
+      if (media.font?.url) media.font = { ...media.font, url: abs(media.font.url) };
+      if (media.url) media.url = abs(media.url);
+      if (media.layers) media.layers = media.layers.map(layer => ({ ...layer, url: abs(layer.url) }));
+      if (media.images) media.images = media.images.map(image => ({ ...image, url: abs(image.url) }));
+      if (media.poster) media.poster = abs(media.poster);
+      if (Array.isArray(media.files)) media.files = media.files.map(file => ({ ...file, url: abs(file.url) })).filter(file => file.url);
+      // Embedded preview pages run with this page's origin, so only same-origin (project-served) pages are accepted.
+      if (media.kind === 'embed' && media.url && new URL(media.url).origin !== location.origin) media.url = null;
+      // File integrity is separate from the full review identity computed after normalization and checks.
+      if (FILE_KINDS.includes(media.kind)) {
+        if (c.sha256 && media.sha256 && c.sha256.toLowerCase() !== media.sha256.toLowerCase()) throw new Error(`Conflicting sha256 for candidate ${raw.id}/${c.id}`);
+        media.sha256 ||= c.sha256;
+      }
+      return { ...c, media };
+    });
+    if (!candidates.length) continue;
+    items.push({
+      ...raw, candidates, index: items.length,
+      refs: (raw.refs || []).map(ref => ({ ...ref, url: abs(ref.url) })),
+      search: [raw.id, raw.title, raw.subtitle, raw.set, ...(raw.tags || [])].join(' ').toLowerCase()
+    });
+  }
+  // Keep each group contiguous in the queue, in the manifest's group order.
+  const order = new Map((manifest.groups || []).map((g, i) => [g.id, i]));
+  items.sort((a, b) => (order.get(a.group) ?? order.size) - (order.get(b.group) ?? order.size) || a.index - b.index);
+  items.forEach((item, i) => { item.index = i; });
+  const review = manifest.review || {};
+  return {
+    review: {
+      ...review, context: (review.context || []).map(c => ({ ...c, url: abs(c.url) })),
+      backdrops: (review.backdrops || []).map(b => ({ ...b, url: abs(b.url) })).filter(b => b.id && b.url)
+    },
+    groups: manifest.groups || [], aspects: manifest.aspects || {}, specs: manifest.specs || {}, items
+  };
+}
+
+function boot(message, error = false) {
+  $('#app').innerHTML = `<div class="boot${error ? ' error' : ''}">${esc(message)}</div>`;
+}
+
+// Start with interpretation/context identity; actual file observations are added when checks finish.
+function identityContext(model, item, candidate = item.candidates[0]) {
+  return { itemId: item.id, title: item.title, group: item.group, set: item.set, description: item.description,
+    meta: item.meta, refs: item.refs, baseline: model.review.baseline, notes: model.review.notes, context: model.review.context,
+    aspects: model.aspects[item.group] || model.aspects[candidate?.media.kind]
+      || stringsFor(model.review.language).defaultAspects[candidate?.media.kind] };
+}
+async function contentDigests(model) {
+  await Promise.all(model.items.flatMap(item => item.candidates.map(async candidate => {
+    candidate.digest = await reviewDigest(candidate, { ...(model.specs[item.group] || {}), ...(item.spec || {}) }, identityContext(model, item, candidate));
+  })));
+}
+
+async function main() {
+  let t = stringsFor(document.documentElement.lang);
+  boot(t.loading);
+  let model, manifestSha;
+  const expectedManifest = new URLSearchParams(location.search).get('manifestSha256');
+  try {
+    const { text, base } = await readManifest();
+    manifestSha = await sha256Hex(new TextEncoder().encode(text));
+    if (expectedManifest !== null && expectedManifest !== manifestSha) {
+      throw new Error('This link refers to a different review manifest. Reopen it from the corresponding delivery.');
+    }
+    model = normalize(JSON.parse(text), base);
+    await contentDigests(model);
+  } catch (error) {
+    boot(`${t.loadFailed}\n${error.message || error}`, true);
+    return;
+  }
+  t = stringsFor(model.review.language);
+  document.documentElement.lang = model.review.language || 'en';
+  document.title = model.review.title || 'Review';
+  startApp(model, t, manifestSha, expectedManifest !== null);
+}
+
+function startApp(model, t, manifestSha, boundLink) {
+  const { review, items } = model;
+  const groups = new Map(model.groups.map(g => [g.id, g]));
+  const storageKey = `gamecaden.review-kit:${review.id || 'review'}:${review.round ?? ''}`;
+  const toolbarStorageKey = `${storageKey}:toolbar`;
+  let toolbarPreferences = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(toolbarStorageKey) || 'null');
+    if (saved && typeof saved === 'object') toolbarPreferences = saved;
+  } catch { /* Layout preferences are optional and independent of the decision draft. */ }
+  const sessionId = crypto.randomUUID();
+  let storageOk = true;
+  // Entries are keyed by manifest ids, so use a prototype-free dictionary (an id such as "__proto__" stays an ordinary key).
+  let draft = { entries: Object.create(null), general: '' };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    if (saved && typeof saved === 'object') draft = { entries: Object.assign(Object.create(null), saved.entries), general: saved.general || '' };
+  } catch { storageOk = false; }
+
+  const ui = {
+    filter: { q: '', group: 'all', status: 'all' }, rows: [], current: null, candidate: new Map(),
+    compare: 'off', compareWith: null, annotating: false, stageGeneration: 0, undo: [], running: false, exportMode: 'json', saveTimer: 0,
+    textScale: 1, modelInfo: null, backdrops: new Map(), thumbs: new Map(),
+    expandedAids: typeof toolbarPreferences.expandedAids === 'boolean' ? toolbarPreferences.expandedAids : true,
+    expandedCompare: typeof toolbarPreferences.expandedCompare === 'boolean' ? toolbarPreferences.expandedCompare : true
+  };
+
+  const app = $('#app');
+  app.innerHTML = `
+    <header class="topbar">
+      <span class="title">${esc(review.title || review.id || 'Review')}</span>
+      ${review.round !== undefined ? `<span class="chip mono">r${esc(review.round)}</span>` : ''}
+      ${review.baseline?.label ? `<span class="chip mono" title="${esc(t.baseline)}">${esc(review.baseline.label)}</span>` : ''}
+      <span class="spacer"></span>
+      <span class="progress"><span>${esc(t.progress)}</span><span class="bar"><span></span></span><span class="mono count"></span></span>
+      <span class="draft-state"><span class="dot"></span><span class="label"></span></span>
+      <button type="button" class="icon-btn" data-act="context" title="${esc(t.contextButton)}">${icon('info')}</button>
+      <button type="button" class="icon-btn mono" data-act="help" title="${esc(t.shortcuts)}">?</button>
+      <button type="button" class="btn primary" data-act="export">${icon('download')}${esc(t.exportFeedback)}</button>
+    </header>
+    <div class="body">
+      <aside class="queue">
+        <div class="queue-head">
+          <input class="field" type="search" data-act="search" autocomplete="off" aria-label="${esc(t.search)}" placeholder="${esc(t.search)}">
+          <select class="field" data-act="group" autocomplete="off" aria-label="${esc(t.allGroups)}"><option value="all">${esc(t.allGroups)}</option>${model.groups.map(g => `<option value="${esc(g.id)}">${esc(g.label || g.id)}</option>`).join('')}</select>
+          <div class="seg" data-act="status">${['all', 'open', 'accept', 'revise', 'reject', 'issues'].map(s => `<button type="button" data-value="${s}" ${pressed(s === 'all')}>${esc(t['filter' + s[0].toUpperCase() + s.slice(1)])}</button>`).join('')}</div>
+          <div class="queue-tools"><span class="mono queue-count"></span><button type="button" class="link-btn" data-act="run-all">${esc(t.runAllChecks)}</button></div>
+        </div>
+        <div class="queue-list" tabindex="-1"><div class="spacer-box"></div></div>
+      </aside>
+      <main class="stage-col">
+        <div class="viewbar"></div>
+        <div class="stage">
+          <canvas class="stage-canvas"></canvas>
+          <div class="stage-host" hidden></div>
+          <div class="readout" hidden></div>
+          <div class="stage-badge mono" hidden></div>
+          <div class="comparison-labels" hidden></div>
+          <div class="stage-message" hidden></div>
+        </div>
+        <div class="timeline" hidden></div>
+        <div class="versions" hidden></div>
+      </main>
+      <aside class="inspector"></aside>
+    </div>
+    <dialog data-dialog="export"></dialog>
+    <dialog data-dialog="help"></dialog>
+    <dialog data-dialog="context"></dialog>`;
+
+  const list = $('.queue-list', app), spacerBox = $('.spacer-box', app), stage = $('.stage', app);
+  const viewbar = $('.viewbar', app), timeline = $('.timeline', app), versions = $('.versions', app), inspector = $('.inspector', app);
+  const host = $('.stage-host', app), readout = $('.readout', app), badge = $('.stage-badge', app), message = $('.stage-message', app);
+
+  const viewer = createViewer(stage, {
+    onFrame: () => renderTimeline(),
+    onPlay: () => renderTimeline(),
+    onPixel: pixel => {
+      if (!pixel) { readout.hidden = true; return; }
+      const hex = '#' + [pixel.r, pixel.g, pixel.b].map(v => v.toString(16).padStart(2, '0')).join('');
+      readout.hidden = false;
+      readout.innerHTML = `<span class="swatch" style="background:rgba(${pixel.r},${pixel.g},${pixel.b},${pixel.a / 255})"></span><span class="mono">${pixel.x}, ${pixel.y}</span><span class="mono">${hex.toUpperCase()}</span><span class="mono">α ${pixel.a}</span>`;
+    },
+    onRender: info => {
+      const s = viewer.get();
+      badge.hidden = false;
+      const zoom = info.zoom >= 1 ? `${info.zoom}×` : `${Math.round(info.zoom * 100)}%`;
+      const diff = s.compare === 'diff' && s.b && ui.diff ? ` · Δ ${ui.diff[0]}/${ui.diff[1]} px` : '';
+      badge.textContent = `${zoom} · ${s.content?.w ?? s.a.width}×${s.content?.h ?? s.a.height}${info.showingB ? ' · B' : ''}${diff}`;
+      const label = $('.zoom-label', viewbar);
+      if (label) label.textContent = info.fitted ? `${t.fit} ${zoom}` : zoom;
+      const labels = $('.comparison-labels', stage), current = ui.current && candidateOf(ui.current);
+      labels.hidden = !s.b || s.compare === 'off';
+      if (!labels.hidden && current) {
+        const other = ui.current.candidates.find(c => c.id === ui.compareWith);
+        const flicker = s.compare === 'flicker';
+        const text = `<span class="${flicker && !info.showingB ? 'visible' : ''}">${esc(t.reviewing)} · ${esc(current.label || current.id)}${flicker && !info.showingB ? ` · ${esc(t.visible)}` : ''}</span><span class="${flicker && info.showingB ? 'visible' : ''}">${esc(t.reference)} · ${esc(other?.label || other?.id)}${flicker && info.showingB ? ` · ${esc(t.visible)}` : ''}</span>`;
+        if (labels.innerHTML !== text) labels.innerHTML = text;
+      }
+    },
+    onDiff: (changed, total) => { ui.diff = [changed, total]; },
+    onAnnotate: rect => {
+      const item = ui.current;
+      if (!item) return;
+      mutate(item, entry => entry.annotations.push({ ...rect, text: '' }));
+      setAnnotating(false);
+      renderInspector();
+      renderTimeline();
+      const boxes = inspector.querySelectorAll('.note textarea');
+      boxes[boxes.length - 1]?.focus();
+    }
+  });
+  const audioViewElement = Object.assign(document.createElement('div'), { className: 'audio-host' });
+  const audioView = createAudioView(audioViewElement, t);
+  // Video timestamps go into the item note, which is the draft field that carries them to export.
+  const videoViewElement = Object.assign(document.createElement('div'), { className: 'audio-host' });
+  const videoView = createVideoView(videoViewElement, t, {
+    onStamp(stamp) {
+      const note = $('[data-act="note"]', inspector);
+      if (!note) return;
+      note.value = `${note.value}${note.value && !note.value.endsWith('\n') ? '\n' : ''}${stamp} `;
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+      note.focus();
+    }
+  });
+  // three.js loads only when the first model candidate is opened.
+  const modelElement = Object.assign(document.createElement('div'), { className: 'model-host' });
+  let modelViewPromise = null;
+  const modelView = () => (modelViewPromise ||= import('./model-view.mjs').then(({ createModelView }) => createModelView(modelElement)));
+
+  // ---------- draft ----------
+  const candidateOf = item => item.candidates[ui.candidate.get(item.id) ?? defaultCandidate(item)] || item.candidates[0];
+  function defaultCandidate(item) {
+    const entry = draft.entries[item.id];
+    const index = entry ? item.candidates.findIndex(c => c.id === entry.candidateId) : -1;
+    return index >= 0 ? index : 0;
+  }
+  function entryState(item) {
+    const entry = draft.entries[item.id];
+    const candidate = entry ? item.candidates.find(c => c.id === entry.candidateId) : candidateOf(item);
+    return draftState(entry, candidate && { ...candidate, verification: verificationFor(item, candidate) }, sessionId);
+  }
+  const decisionOf = item => { const { entry, stale, pending } = entryState(item); return entry && !stale && !pending ? entry.decision : null; };
+
+  function save() {
+    clearTimeout(ui.saveTimer);
+    ui.saveTimer = setTimeout(() => {
+      try { localStorage.setItem(storageKey, JSON.stringify(draft)); storageOk = true; } catch { storageOk = false; }
+      renderTopbar();
+    }, 250);
+  }
+
+  function mutate(item, change, record = true) {
+    const candidate = candidateOf(item);
+    if (record) { ui.undo.push({ id: item.id, before: clone(draft.entries[item.id]) }); if (ui.undo.length > 100) ui.undo.shift(); }
+    let entry = draft.entries[item.id];
+    if (!entry || entry.candidateId !== candidate.id || entryState(item).stale) {
+      entry = { candidateId: candidate.id, reviewDigest: candidate.digest, manifestSha256: manifestSha, sessionId,
+        decision: null, method: null, aspects: [], note: entry?.note || '', annotations: [] };
+    }
+    change(entry);
+    entry.updatedAt = new Date().toISOString();
+    if (!entry.decision && !entry.note && !entry.aspects.length && !entry.annotations.length) delete draft.entries[item.id];
+    else draft.entries[item.id] = entry;
+    save();
+    renderTopbar();
+    if (ui.filter.status !== 'all') buildRows(); else paintRows();
+    if (item === ui.current) viewer.annotations(currentAnnotations());
+  }
+
+  function undo() {
+    const step = ui.undo.pop();
+    if (!step) return;
+    if (step.before) draft.entries[step.id] = step.before; else delete draft.entries[step.id];
+    save();
+    const item = items.find(i => i.id === step.id);
+    if (item) select(item, false); else { renderTopbar(); paintRows(); }
+  }
+
+  // ---------- queue ----------
+  function matches(item) {
+    const f = ui.filter;
+    if (f.group !== 'all' && item.group !== f.group) return false;
+    if (f.q && !item.search.includes(f.q)) return false;
+    if (f.status === 'all') return true;
+    if (f.status === 'issues') return ['fail', 'warn', 'error'].includes(checkStatus(item));
+    const decision = decisionOf(item);
+    return f.status === 'open' ? !decision : decision === f.status;
+  }
+  // Regions are stored in source pixels, so only views that draw the source unchanged accept them.
+  const annotatable = media => media.kind !== 'layers' && (media.kind !== 'image' || ['single', 'lit'].includes(viewer.get().mode));
+  const checkKey = (item, candidate = candidateOf(item)) => JSON.stringify([item.id, candidate.id]);
+  const checkStatus = item => cachedResult(checkKey(item))?.status || null;
+  // A shared dependency refresh can evict another candidate's result. Its old object cannot remain ready.
+  const verificationFor = (item, candidate = candidateOf(item)) =>
+    candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
+
+  function buildRows() {
+    ui.rows = [];
+    let top = 0, lastGroup = null;
+    for (const item of items) {
+      if (!matches(item)) continue;
+      if (ui.filter.group === 'all' && item.group !== lastGroup) {
+        lastGroup = item.group;
+        ui.rows.push({ type: 'group', top, label: groups.get(item.group)?.label || item.group || '' });
+        top += HEAD;
+      }
+      ui.rows.push({ type: 'item', top, item });
+      top += ROW;
+    }
+    spacerBox.style.height = `${top}px`;
+    $('.queue-count', app).textContent = `${ui.rows.filter(r => r.type === 'item').length} / ${items.length}`;
+    paintRows();
+  }
+
+  function thumbSource(url) {
+    if (!url) return '';
+    if (!ui.thumbs.has(url)) {
+      ui.thumbs.set(url, '');
+      loadImage(url).then(image => { ui.thumbs.set(url, image.src); paintRows(); if (ui.current) renderVersions(); })
+        .catch(() => {});
+    }
+    return ui.thumbs.get(url);
+  }
+  function thumb(item, candidate = candidateOf(item)) {
+    const m = candidate.media;
+    const src = ['sprite', 'image'].includes(m.kind) ? thumbSource(m.url) : m.poster ? thumbSource(m.poster) : '';
+    if (['sprite', 'image'].includes(m.kind) && !src) return '<div class="thumb"></div>';
+    if (m.kind === 'sprite' && m.width && m.height) {
+      const s = 40 / Math.max(m.frameWidth, m.frameHeight);
+      return `<div class="thumb"><div class="sheet" style="background-image:url(&quot;${esc(src)}&quot;);background-size:${m.width * s}px ${m.height * s}px;width:${m.frameWidth * s}px;height:${m.frameHeight * s}px"></div></div>`;
+    }
+    if (m.kind === 'sprite' || m.kind === 'image') return `<div class="thumb"><img src="${esc(src)}" alt=""></div>`;
+    if (m.kind === 'layers') return `<div class="thumb">${m.layers.map(l => { const source = thumbSource(l.url); return source ? `<img class="stack" src="${esc(source)}" alt="">` : ''; }).join('')}</div>`;
+    if (m.kind === 'data') return `<div class="thumb">${icon('data')}</div>`;
+    if (m.poster) return `<div class="thumb">${src ? `<img src="${esc(src)}" alt="">` : ''}</div>`;
+    return `<div class="thumb">${icon(['audio', 'text', 'model', 'video', 'tilemap', 'embed'].includes(m.kind) ? m.kind : 'data')}</div>`;
+  }
+
+  function marks(item) {
+    const { entry, stale } = entryState(item);
+    const check = checkStatus(item);
+    const decision = stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : entry?.decision ? `<span class="dot ${entry.decision}" title="${esc(t[entry.decision])}"></span>` : '';
+    const checkDot = check && check !== 'pass' && check !== 'info' ? `<span class="dot ${check}" title="${esc(t.checks)}: ${esc(t[check] || check)}"></span>` : '';
+    return checkDot + decision;
+  }
+
+  let paintQueued = false;
+  function paintRows() {
+    if (paintQueued) return;
+    paintQueued = true;
+    requestAnimationFrame(() => {
+      paintQueued = false;
+      const queueFocused = list.contains(document.activeElement);
+      const top = list.scrollTop - 200, bottom = list.scrollTop + list.clientHeight + 200;
+      if (!ui.rows.length) { spacerBox.innerHTML = `<div class="empty">${esc(t.noItems)}</div>`; return; }
+      spacerBox.innerHTML = ui.rows.filter(r => r.top + ROW >= top && r.top <= bottom).map(r => r.type === 'group'
+        ? `<div class="group-head" style="top:${r.top}px">${esc(r.label)}</div>`
+        : `<div class="row${ui.current === r.item ? ' active' : ''}" style="top:${r.top}px" data-index="${r.item.index}" tabindex="${ui.current === r.item ? '0' : '-1'}" role="button" aria-current="${ui.current === r.item}">
+            ${thumb(r.item)}
+            <div style="min-width:0"><div class="name">${esc(r.item.title || r.item.id)}</div><div class="sub">${esc(r.item.subtitle || r.item.id)}</div></div>
+            <div class="marks">${marks(r.item)}</div>
+          </div>`).join('');
+      if (queueFocused) $('.row.active', list)?.focus({ preventScroll: true });
+    });
+  }
+
+  function reveal(item) {
+    const row = ui.rows.find(r => r.item === item);
+    if (!row) return;
+    if (row.top < list.scrollTop) list.scrollTop = row.top - HEAD;
+    else if (row.top + ROW > list.scrollTop + list.clientHeight) list.scrollTop = row.top + ROW - list.clientHeight;
+  }
+
+  function move(delta) {
+    const visible = ui.rows.filter(r => r.type === 'item').map(r => r.item);
+    if (!visible.length) return;
+    const at = visible.indexOf(ui.current);
+    const next = visible[Math.max(0, Math.min(visible.length - 1, at < 0 ? 0 : at + delta))];
+    if (next !== ui.current) select(next);
+  }
+
+  // ---------- selection & stage ----------
+  function updateLocation(item) {
+    const hash = new URLSearchParams({ item: item.id });
+    if (boundLink) hash.set('candidate', candidateOf(item).id);
+    history.replaceState(null, '', `#${hash}`);
+  }
+
+  function select(item, resetView = true) {
+    ui.current = item;
+    if (resetView) { ui.compareWith = null; ui.compare = 'off'; setAnnotating(false); }
+    updateLocation(item);
+    reveal(item);
+    paintRows();
+    renderStage();
+    renderInspector();
+    runChecks(item);
+  }
+
+  function specFor(item) {
+    return { ...(model.specs[item.group] || {}), ...(item.spec || {}) };
+  }
+
+  function runChecks(item, refresh = false) {
+    const candidate = candidateOf(item), key = checkKey(item, candidate);
+    const generation = candidate.checkGeneration = (candidate.checkGeneration || 0) + 1;
+    candidate.checkResult = undefined;
+    if (ui.current === item) renderInspector();
+    return checkCandidate(key, candidate.media, specFor(item), { refresh }).then(async result => {
+      const digest = await reviewDigest(candidate, specFor(item), identityContext(model, item, candidate), result.verification);
+      if (candidate.checkGeneration !== generation) return result;
+      candidate.digest = digest;
+      candidate.verification = result.verification || { state: 'unbound', files: [] };
+      candidate.checkResult = result;
+      if (ui.current === item && candidateOf(item) === candidate) {
+        const active = document.activeElement, field = active?.dataset.act, selection = active?.selectionStart;
+        renderInspector();
+        if (field === 'note' || field === 'general') {
+          const input = $(`[data-act="${field}"]`, inspector); input?.focus();
+          if (selection !== undefined) input?.setSelectionRange(selection, selection);
+        }
+        renderChecks(result);
+        if (result.frames?.length) viewer.annotations(currentAnnotations(), result.frames);
+        if (refresh) {
+          for (const file of result.verification?.files || []) ui.thumbs.delete(file.url);
+          renderStage();
+        }
+      }
+      renderTopbar();
+      if (ui.filter.status !== 'all' && !ui.running) buildRows(); else paintRows();
+      return result;
+    });
+  }
+
+  const visual = kind => ['sprite', 'image', 'layers', 'tilemap'].includes(kind);
+  function currentAnnotations() {
+    const item = ui.current, { entry, stale } = entryState(item);
+    return entry && !stale && entry.candidateId === candidateOf(item).id ? entry.annotations : [];
+  }
+
+  function renderStage() {
+    const item = ui.current, candidate = candidateOf(item), media = candidate.media;
+    // Every stage render starts a generation; asynchronous previews only commit if it is still current.
+    const generation = ++ui.stageGeneration, current = () => generation === ui.stageGeneration;
+    audioView.stop();
+    videoView.stop();
+    readout.hidden = true;
+    badge.hidden = true;
+    message.hidden = true;
+    $('.comparison-labels', stage).hidden = true;
+    host.hidden = true;
+    stage.classList.toggle('annotating', ui.annotating);
+    if (visual(media.kind)) {
+      const other = item.candidates.find(c => c.id === ui.compareWith && c !== candidate) || item.candidates.find(c => c !== candidate);
+      // Switching the reviewed candidate must keep the reference distinct from it.
+      ui.compareWith = other?.id || null;
+      if (!other) ui.compare = 'off';
+      viewer.set({ compare: other ? ui.compare : 'off', annotating: ui.annotating });
+      const spec = specFor(item), key = checkKey(item, candidate), s = viewer.get();
+      const keep = ui.shownKey === key && s.a?.key === key ? { frame: s.frame, playing: s.playing } : null;
+      ui.shownKey = key;
+      viewer.show({ keep,
+        key: checkKey(item, candidate), media,
+        compare: other && ui.compare !== 'off' ? { key: checkKey(item, other), media: other.media } : null,
+        annotations: currentAnnotations(), frames: cachedResult(checkKey(item, candidate))?.frames || [],
+        palette: spec.palette?.length ? parsePalette(spec.palette) : null, sizes: (spec.previewSizes || []).map(Number).filter(n => n > 0)
+      }).then(() => { renderTimeline(); renderViewbar(); }).catch(error => {
+        if (!current()) return;
+        message.hidden = false;
+        message.textContent = `${t.mediaFailed}: ${error.message || error}`;
+      });
+    } else {
+      viewer.clear();
+      host.hidden = false;
+      const fail = error => { if (current()) { message.hidden = false; message.textContent = `${t.mediaFailed}: ${error.message || error}`; } };
+      if (media.kind === 'audio') {
+        host.replaceChildren(audioViewElement);
+        audioView.show(media).catch(fail);
+      } else if (media.kind === 'text') {
+        host.replaceChildren();
+        import('./text-view.mjs').then(({ textViewHtml }) => textViewHtml(media, ui.textScale, t)).then(html => { if (current()) host.innerHTML = html; }).catch(fail);
+      } else if (media.kind === 'model') {
+        host.replaceChildren(modelElement);
+        ui.modelInfo = null;
+        modelView().then(view => view.show(media, BACKGROUND_COLORS[viewer.get().bg] || BACKGROUND_COLORS.neutral, current)).then(info => {
+          if (!current() || !info) return;
+          ui.modelInfo = info;
+          renderViewbar();
+        }).catch(fail);
+      } else if (media.kind === 'video') {
+        host.replaceChildren(videoViewElement);
+        videoView.show(media).catch(fail);
+      } else if (media.kind === 'embed') {
+        // A project-supplied preview page (e.g. a skeletal or engine runtime the kit cannot redistribute), same-origin only.
+        if (!media.url) { fail(new Error(t.embedOrigin)); return; }
+        const frame = Object.assign(document.createElement('iframe'), { className: 'embed-frame', src: media.url, title: item.title || item.id });
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        if (media.width) frame.style.width = `${media.width}px`;
+        if (media.height) frame.style.height = `${media.height}px`;
+        host.replaceChildren(Object.assign(document.createElement('div'), { className: 'embed-host' }));
+        host.firstChild.append(frame);
+      } else if (media.kind === 'data') {
+        host.replaceChildren();
+        Promise.all((media.images || []).map(async image => ({ ...image, url: (await loadImage(image.url)).src })))
+          .then(images => { if (current()) host.innerHTML = dataView(item, { ...media, images }); }).catch(fail);
+      } else {
+        message.hidden = false;
+        message.textContent = t.noPreview;
+      }
+    }
+    renderViewbar();
+    renderTimeline();
+    renderVersions();
+  }
+  function dataView(item, media) {
+    const flat = v => Array.isArray(v) && v.every(x => x === null || typeof x !== 'object');
+    // Hex colours get a swatch; the value is validated by the pattern before it reaches the style attribute.
+    const swatch = v => (typeof v === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? `<span class="swatch" style="background:${v}"></span>` : '');
+    const cell = v => (flat(v) ? esc(v.join(', ')) : typeof v === 'object' && v !== null ? `<pre>${esc(JSON.stringify(v, null, 2))}</pre>` : swatch(v) + esc(v));
+    const rows = Object.entries(media.fields || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${cell(v)}</td></tr>`).join('');
+    const images = (media.images || []).map(img => `<figure><a href="${esc(img.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(img.url)}" alt="${esc(img.label || '')}"></a><figcaption>${esc(img.label || '')}</figcaption></figure>`).join('');
+    return `<div class="data-view">${media.text ? `<p>${esc(media.text)}</p>` : ''}${rows ? `<table>${rows}</table>` : ''}${images ? `<div class="gallery">${images}</div>` : ''}</div>`;
+  }
+
+  function renderViewbar() {
+    const active = document.activeElement;
+    const focusedDisclosure = viewbar.contains(active) && active.matches('.toolbar-disclosure') ? active.dataset.view : null;
+    const item = ui.current, candidate = candidateOf(item), media = candidate.media, s = viewer.get();
+    viewbar.hidden = !visual(media.kind) && !['text', 'model'].includes(media.kind);
+    if (viewbar.hidden) { viewbar.innerHTML = ''; return; }
+    const seg = (attr, options, current, title = '') => `<div class="seg"${title ? ` title="${esc(title)}"` : ''}>${options.map(([id, label]) => `<button type="button" data-${attr}="${esc(id)}" ${pressed(current === id)}>${esc(label)}</button>`).join('')}</div>`;
+    const colorSwatches = [['neutral', t.bgNeutral, '#6b6b6b'], ['dark', t.bgDark, '#1a1a1a'], ['light', t.bgLight, '#d8d8d8']];
+    if (media.kind === 'text') {
+      viewbar.innerHTML = `<div class="viewbar-row"><span class="faint">${esc(t.textScale)}</span>${seg('text-scale', [['1', '1×'], ['2', '2×']], String(ui.textScale))}</div>`;
+      return;
+    }
+    if (media.kind === 'model') {
+      viewbar.innerHTML = `<div class="viewbar-row">
+        ${seg('model-mode', [['shaded', t.modelShaded], ['clay', t.modelClay], ['wire', t.modelWire], ['normals', t.modelNormals]], ui.modelMode || 'shaded')}
+        <span class="divider"></span>
+        ${seg('cam', [['front', t.camFront], ['side', t.camSide], ['top', t.camTop], ['iso', t.camIso]], null)}
+        <span class="divider"></span>
+        <button type="button" class="icon-btn" data-model-toggle="grid" title="${esc(t.grid)}" ${pressed(ui.modelGrid !== false)}>${icon('grid')}</button>
+        <button type="button" class="icon-btn" data-model-toggle="bounds" title="${esc(t.bounds)}" ${pressed(Boolean(ui.modelBounds))}>${icon('bounds')}</button>
+        <button type="button" class="btn" data-model-toggle="turntable" ${pressed(Boolean(ui.modelTurntable))}>${esc(t.turntable)}</button>
+        <span class="swatches" title="${esc(t.background)}">${colorSwatches.map(([id, label, color]) => `<button type="button" data-bg="${id}" title="${esc(label)}" style="background:${color}" ${pressed(s.bg === id)}></button>`).join('')}</span>
+        ${ui.modelInfo?.clips.length ? `<span class="divider"></span><select class="field" style="width:auto;height:28px" data-view="clip" title="${esc(t.clip)}"><option value="">${esc(t.noClip)}</option>${ui.modelInfo.clips.map(c => `<option>${esc(c)}</option>`).join('')}</select>` : ''}</div>`;
+      return;
+    }
+    const sprite = media.kind === 'sprite', image = media.kind === 'image', spec = specFor(item);
+    const others = item.candidates.filter(c => c !== candidate);
+    const modes = image ? [['single', t.viewSingle],
+      ...(spec.tileX || spec.tileY ? [['tile', t.viewTile], ['offset', t.viewOffset]] : []),
+      ...(media.normalUrl ? [['lit', t.viewLit]] : []),
+      ...(media.slice ? [['slice', t.viewSlice]] : []),
+      ...(spec.previewSizes?.length ? [['sizes', t.viewSizes]] : [])] : [];
+    const channels = [['normal', t.channelNormal], ['alpha', t.channelAlpha], ['semi', t.channelSemi], ...(spec.palette?.length ? [['palette', t.channelPalette]] : [])];
+    const backdrops = [...review.backdrops.map(b => [`backdrop:${b.id}`, b.label || b.id, b.url]), ...(ui.backdrops.has('local') ? [['backdrop:local', t.bgImage, '']] : [])];
+    const editable = annotatable(media) && ui.compare === 'off';
+    const hasPivot = sprite && Array.isArray(media.pivot);
+    const hasBounds = !['layers', 'tilemap'].includes(media.kind) && annotatable(media);
+    const hasOnion = sprite && media.frameCount > 1;
+    const activeAids = [[s.grid, t.grid], [hasPivot && s.pivot, t.pivot], [hasBounds && s.bounds, t.bounds], [hasOnion && s.onion, t.onion]]
+      .filter(([on]) => on).map(([, label]) => label);
+    if (s.channel !== 'normal') {
+      const channel = channels.find(([id]) => id === s.channel);
+      if (channel) activeAids.push(channel[1]);
+    }
+    const compareModes = [['off', t.compareOff], ['side', t.compareSide], ['wipe', t.compareWipe], ['diff', t.compareDiff], ['flicker', t.compareFlicker]];
+    const reference = others.find(c => c.id === ui.compareWith) || others[0];
+    const compareSummary = [compareModes.find(([id]) => id === ui.compare)?.[1], ...(ui.compare !== 'off' && reference ? [reference.label || reference.id] : [])].join(' · ');
+    const disclosure = (view, title, summary, expanded, controls) => `<button type="button" class="btn toolbar-disclosure" data-view="${view}" aria-expanded="${expanded}" aria-controls="${controls}"><span class="toolbar-title">${esc(title)}</span><span class="toolbar-action">${esc(expanded ? t.collapse : t.expand)}</span><span class="toolbar-summary">${esc(summary)}</span></button>`;
+    viewbar.innerHTML = `
+      <div class="viewbar-row">
+      ${modes.length > 1 ? `${seg('mode', modes, s.mode, t.view)}<span class="divider"></span>` : ''}
+      ${s.mode === 'lit' ? `<button type="button" class="btn" data-view="flip" ${pressed(s.flipY)} title="${esc(t.litHint)}">${esc(t.flipY)}</button><span class="divider"></span>` : ''}
+      ${s.mode === 'slice' ? `<label class="toggle">${esc(t.sliceWidth)} <input type="range" min="1" max="6" step="0.25" value="${s.slice.x}" data-view="slice-x"></label><label class="toggle">${esc(t.sliceHeight)} <input type="range" min="1" max="6" step="0.25" value="${s.slice.y}" data-view="slice-y"></label><span class="divider"></span>` : ''}
+      <button type="button" class="icon-btn" data-view="fit" title="${esc(t.fit)} (F)">${icon('fit')}</button>
+      <div class="seg">${[1, 2, 4, 8].map(z => `<button type="button" data-zoom="${z}" ${pressed(!s.fitted && s.zoom === z)}>${z}×</button>`).join('')}</div>
+      <span class="zoom-label mono"></span>
+      <span class="divider"></span>
+      <span class="swatches" title="${esc(t.background)} · ${esc(t.backdropDrop)}">${colorSwatches.map(([id, label, color]) => `<button type="button" data-bg="${id}" title="${esc(label)}" style="background:${color}" ${pressed(s.bg === id)}></button>`).join('')}<button type="button" data-bg="checker" title="${esc(t.bgChecker)}" class="sw-checker" ${pressed(s.bg === 'checker')}></button>${backdrops.map(([id, label, url]) => `<button type="button" data-bg="${esc(id)}" title="${esc(label)}" style="${url ? `background:center/cover url(&quot;${esc(url)}&quot;)` : 'background:var(--accent)'}" ${pressed(s.bg === 'image' && ui.backdrop === id)}></button>`).join('')}</span>
+      ${editable ? `<button type="button" class="btn" data-view="annotate" ${pressed(ui.annotating)} style="${ui.annotating ? 'border-color:var(--accent);color:var(--accent)' : ''}">${icon('annotate')}${esc(t.annotate)}</button>` : ''}
+      </div>
+      <div class="viewbar-row viewbar-functions">
+      ${disclosure('aids', t.displayAids, activeAids.join(t.listSeparator) || t.aidsOff, ui.expandedAids, 'viewbar-aids')}
+      ${others.length ? disclosure('comparison', t.compare, compareSummary, ui.expandedCompare, 'viewbar-comparison') : ''}
+      </div>
+      <div class="viewbar-row" id="viewbar-aids" role="group" aria-label="${esc(t.displayAids)}" ${ui.expandedAids ? '' : 'hidden'}>
+      <span class="viewbar-heading">${esc(t.displayAids)}</span>
+      <button type="button" class="icon-btn" data-toggle="grid" title="${esc(t.grid)} (G)" ${pressed(s.grid)}>${icon('grid')}</button>
+      ${hasPivot ? `<button type="button" class="icon-btn" data-toggle="pivot" title="${esc(t.pivot)}" ${pressed(s.pivot)}>${icon('pivot')}</button>` : ''}
+      ${hasBounds ? `<button type="button" class="icon-btn" data-toggle="bounds" title="${esc(t.bounds)}" ${pressed(s.bounds)}>${icon('bounds')}</button>` : ''}
+      ${hasOnion ? `<button type="button" class="icon-btn" data-toggle="onion" title="${esc(t.onion)}" ${pressed(s.onion)}>${icon('onion')}</button>` : ''}
+      ${seg('channel', channels, s.channel, t.channel)}<span class="spacer"></span><button type="button" class="link-btn" data-view="aids" aria-label="${esc(t.collapseAids)}">${esc(t.collapse)}</button>
+      </div>
+      ${others.length ? `<div class="viewbar-row" id="viewbar-comparison" role="group" aria-label="${esc(t.compare)}" ${ui.expandedCompare ? '' : 'hidden'}>
+        <span class="viewbar-heading">${esc(t.compare)}</span>
+        <div class="seg" title="${esc(t.compare)} (C)">${compareModes.map(([id, label]) => `<button type="button" data-compare="${id}" ${pressed(ui.compare === id)}>${esc(label)}</button>`).join('')}</div>
+        <label class="compare-picker"><span class="viewbar-heading">${esc(t.reference)}</span><select class="field" data-view="compare-with" aria-label="${esc(t.compareWith)}">${others.map(c => `<option value="${esc(c.id)}" ${c.id === reference?.id ? 'selected' : ''}>${esc(c.label || c.id)}</option>`).join('')}</select></label>
+        <span class="spacer"></span><button type="button" class="link-btn" data-view="comparison" aria-label="${esc(t.collapseComparison)}">${esc(t.collapse)}</button>
+      </div>` : ''}
+      ${media.kind === 'layers' ? `<div class="viewbar-row">
+        <span class="seg">${media.layers.map(l => `<button type="button" data-layer="${esc(l.id)}" ${pressed(!s.hiddenLayers.has(l.id))}>${esc(l.label || l.id)}</button>`).join('')}</span>
+        <label class="toggle">${esc(t.parallax)} <input type="range" min="0" max="1" step="0.01" value="${s.parallax}" data-view="parallax"></label></div>` : ''}
+      ${media.kind === 'tilemap' && s.a?.layers ? `<div class="viewbar-row">
+        <span class="seg">${s.a.layers.map(l => `<button type="button" data-layer="${esc(l.id)}" ${pressed(!s.hiddenLayers.has(l.id))}>${esc(l.label)}</button>`).join('')}</span></div>` : ''}`;
+    // A late media load can redraw the toolbar after the user has already collapsed it.
+    if (focusedDisclosure) $(`[data-view="${focusedDisclosure}"][aria-controls]`, viewbar)?.focus({ preventScroll: true });
+  }
+
+  function renderTimeline() {
+    const item = ui.current;
+    if (!item) return;
+    const media = candidateOf(item).media, s = viewer.get();
+    const frames = media.kind === 'sprite' ? media.frameCount : 0;
+    timeline.hidden = frames < 2;
+    if (timeline.hidden) return;
+    const noted = new Set(currentAnnotations().map(n => n.frame));
+    const markers = new Map((media.markers || []).map(m => [m.frame, m.label]));
+    const duration = Math.round(frameDuration(media, s.frame));
+    timeline.innerHTML = `
+      <button type="button" class="icon-btn" data-time="play" title="${esc(s.playing ? t.pause : t.play)} (Space)">${icon(s.playing ? 'pause' : 'play')}</button>
+      <button type="button" class="icon-btn" data-time="prev" title="${esc(t.prevFrame)} (,)">${icon('prev')}</button>
+      <button type="button" class="icon-btn" data-time="next" title="${esc(t.nextFrame)} (.)">${icon('next')}</button>
+      <div class="frames">${Array.from({ length: frames }, (_, i) => `<button type="button" data-frame="${i}" class="${[i === s.frame ? 'on' : '', markers.has(i) ? 'marked' : '', noted.has(i) ? 'noted' : ''].join(' ')}" title="${esc(markers.get(i) || '')}">${i + 1}</button>`).join('')}</div>
+      <span class="frame-label mono">F${s.frame + 1}/${frames} · ${duration}ms</span>
+      <div class="seg" title="${esc(t.speed)}">${[0.25, 0.5, 1].map(v => `<button type="button" data-speed="${v}" ${pressed(s.speed === v)}>${v}×</button>`).join('')}</div>`;
+  }
+
+  function renderVersions() {
+    const item = ui.current;
+    versions.hidden = item.candidates.length < 2;
+    if (versions.hidden) return;
+    const current = candidateOf(item), { entry, stale } = entryState(item);
+    versions.innerHTML = `<span class="faint" style="align-self:center">${esc(t.candidates)}</span>` + item.candidates.map((c, i) => `
+      <button type="button" class="version${c === current ? ' on' : ''}" data-candidate="${i}">
+        ${thumb(item, c)}<span>${esc(c.label || c.id)}</span>${entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${entry.decision}"></span>` : ''}
+      </button>`).join('');
+  }
+
+  // Backdrops: manifest screenshots, or one image dropped on the stage for this session only.
+  async function useBackdrop(id) {
+    if (!ui.backdrops.has(id)) {
+      const source = review.backdrops.find(b => `backdrop:${b.id}` === id);
+      if (!source) return;
+      ui.backdrops.set(id, (await loadImage(source.url)).bitmap);
+    }
+    ui.backdrop = id;
+    viewer.set({ bg: 'image', backdrop: ui.backdrops.get(id) });
+    renderViewbar();
+  }
+  stage.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); });
+  stage.addEventListener('drop', async event => {
+    const file = [...(event.dataTransfer?.files || [])].find(f => f.type.startsWith('image/'));
+    if (!file) return;
+    event.preventDefault();
+    try {
+      ui.backdrops.set('backdrop:local', await createImageBitmap(file));
+      await useBackdrop('backdrop:local');
+    } catch (error) {
+      message.hidden = false;
+      message.textContent = `${t.mediaFailed}: ${error.message || error}`;
+    }
+  });
+
+  function setAnnotating(on) {
+    ui.annotating = on;
+    viewer.set({ annotating: on });
+    // A region binds to the frame on screen, so drawing happens on a paused frame.
+    if (on) viewer.play(false);
+    stage.classList.toggle('annotating', on);
+    const button = $('[data-view="annotate"]', viewbar);
+    if (button) { button.setAttribute('aria-pressed', String(on)); button.style.cssText = on ? 'border-color:var(--accent);color:var(--accent)' : ''; }
+  }
+
+  // ---------- inspector ----------
+  function aspectsFor(item) {
+    const kind = candidateOf(item).media.kind;
+    const custom = model.aspects[item.group] || model.aspects[kind];
+    if (custom) return custom.map(a => [a.id, a.label || a.id]);
+    return t.defaultAspects[kind] || [];
+  }
+
+  function renderInspector() {
+    const item = ui.current, candidate = candidateOf(item), media = candidate.media;
+    const { entry, stale } = entryState(item);
+    const verification = verificationFor(item, candidate);
+    const ready = verification && verification.state !== 'failed';
+    const live = entry && !stale && ready && entry.candidateId === candidate.id ? entry : null;
+    const decision = live?.decision || null;
+    const meta = [];
+    meta.push([t.kind, media.kind]);
+    if (media.kind === 'sprite') meta.push([t.frames, `${media.frameCount} × ${media.frameWidth}×${media.frameHeight} · ${media.fps ?? '–'} fps${media.loop === false ? '' : ' · loop'}`]);
+    if (media.width && media.height) meta.push([t.dimensions, `${media.width}×${media.height}`]);
+    if (media.bytes) meta.push([t.bytes, formatBytes(media.bytes)]);
+    if (candidate.digest) meta.push([t.reviewIdentity, `<span title="${esc(candidate.digest)}">${esc(candidate.digest.slice(0, 23))}…</span>`, true]);
+    if (candidate.source?.path) meta.push([t.source, esc(candidate.source.path), true]);
+    const show = v => (Array.isArray(v) ? v.map(show).join(', ') : v && typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a}: ${show(b)}`).join('\n') : String(v ?? '–'));
+    Object.entries(item.meta || {}).forEach(([k, v]) => meta.push([k, show(v)]));
+    const links = [{ label: t.open, url: media.url }, ...item.refs].filter(l => l.url);
+    inspector.innerHTML = `
+      <section class="section">
+        <div><h2 class="item-title">${esc(item.title || item.id)}</h2><div class="item-sub mono">${esc(item.id)}${candidate.label ? ` · ${esc(candidate.label)}` : ''}</div></div>
+        ${item.tags?.length ? `<div class="tags">${item.tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
+        ${item.description ? `<div class="muted">${esc(item.description)}</div>` : ''}
+        ${stale ? `<div class="notice">${esc(t.stale)}</div>` : ''}
+        ${!ready ? `<div class="notice" role="status">${esc(verification ? t.bindingFailed : t.bindingPending)}</div>` : verification.state === 'unbound' ? `<div class="notice">${esc(t.bindingUnbound)}</div>` : ''}
+      </section>
+      <section class="section">
+        <h3>${esc(t.review)} · ${esc(candidate.label || candidate.id)}${decision ? `<button type="button" class="link-btn" data-act="clear">${esc(t.clear)}</button>` : ''}</h3>
+        <div class="decisions">
+          <button type="button" class="decision accept" data-decision="accept" ${ready ? '' : 'disabled'} ${pressed(decision === 'accept')}>${icon('check')}${esc(t.accept)}<kbd>A</kbd></button>
+          <button type="button" class="decision revise" data-decision="revise" ${ready ? '' : 'disabled'} ${pressed(decision === 'revise')}>${icon('revise')}${esc(t.revise)}<kbd>E</kbd></button>
+          <button type="button" class="decision reject" data-decision="reject" ${ready ? '' : 'disabled'} ${pressed(decision === 'reject')}>${icon('reject')}${esc(t.reject)}<kbd>X</kbd></button>
+        </div>
+        ${decision === 'revise' ? `<div class="seg" title="${esc(t.reviseMethod)}">${[['local', t.methodLocal], ['regenerate', t.methodRegenerate]].map(([id, label]) => `<button type="button" data-method="${id}" ${pressed(live.method === id)}>${esc(label)}</button>`).join('')}</div>` : ''}
+        <div class="tags">${aspectsFor(item).map(([id, label]) => `<button type="button" class="aspect" data-aspect="${esc(id)}" ${pressed(live?.aspects.includes(id))}>${esc(label)}</button>`).join('')}</div>
+        <textarea data-act="note" placeholder="${esc(t.notePlaceholder)}">${esc(live?.note || (stale ? entry.note : ''))}</textarea>
+      </section>
+      ${visual(media.kind) && annotatable(media) ? `<section class="section">
+        <h3>${esc(t.annotations)} <span class="mono faint">${(live?.annotations || []).length}</span></h3>
+        <div class="notes">${(live?.annotations || []).map((n, i) => `
+          <div class="note">
+            <span class="num" data-note="${i}" title="${n.frame !== null && n.frame !== undefined ? `F${n.frame + 1}` : ''}">${i + 1}</span>
+            <div><div class="meta">${n.frame !== null && n.frame !== undefined ? `F${n.frame + 1} · ` : ''}x${n.x} y${n.y} · ${n.w}×${n.h}</div><textarea data-note-text="${i}" placeholder="${esc(t.annotationPlaceholder)}">${esc(n.text)}</textarea></div>
+            <button type="button" class="icon-btn" data-note-remove="${i}" title="${esc(t.removeAnnotation)}">${icon('reject')}</button>
+          </div>`).join('') || `<div class="faint">${esc(ui.compare === 'off' ? t.noAnnotations : t.annotationsCompare)}</div>`}</div>
+      </section>` : ''}
+      <section class="section">
+        <h3>${esc(t.checks)}<button type="button" class="link-btn" data-act="rerun">${icon('run')}</button></h3>
+        <div class="checks" data-checks><div class="faint">${esc(t.pending)}</div></div>
+      </section>
+      <section class="section">
+        <h3>${esc(t.info)}</h3>
+        <dl class="kv">${meta.map(([k, v, raw]) => `<dt>${esc(k)}</dt><dd>${raw ? v : esc(v)}</dd>`).join('')}</dl>
+        ${links.length ? `<div class="tags">${links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || l.url)}</a>`).join(' · ')}</div>` : ''}
+      </section>
+      <section class="section">
+        <h3>${esc(t.generalNote)}</h3>
+        <textarea data-act="general" placeholder="${esc(t.generalPlaceholder)}">${esc(draft.general)}</textarea>
+      </section>`;
+    const result = cachedResult(checkKey(item, candidate));
+    if (result) renderChecks(result);
+  }
+
+  function renderChecks(result) {
+    const box = $('[data-checks]', inspector);
+    if (!box) return;
+    box.innerHTML = result.checks.length ? result.checks.map(c => {
+      const name = t['check' + c.id[0].toUpperCase() + c.id.slice(1)] || c.id;
+      const value = c.key ? t[c.key] + (c.value ? ` · ${c.value}` : '') : c.value ?? '';
+      return `<div class="check"><span class="dot ${c.status}" title="${esc(t[c.status] || c.status)}"></span><span>${esc(name)}${c.expected ? ` <span class="exp">${esc(c.expected)}</span>` : ''}</span><span class="val">${esc(value)}</span></div>`;
+    }).join('') : `<div class="faint">–</div>`;
+  }
+
+  function renderTopbar() {
+    const decided = items.filter(i => decisionOf(i)).length;
+    $('.progress .bar span', app).style.width = `${items.length ? (decided / items.length) * 100 : 0}%`;
+    $('.progress .count', app).textContent = `${decided}/${items.length}`;
+    const state = $('.draft-state', app);
+    $('.dot', state).className = `dot ${storageOk ? 'info' : 'fail'}`;
+    $('.label', state).textContent = storageOk ? t.draftOnly : t.draftUnavailable;
+  }
+
+  // ---------- export ----------
+  function feedback() {
+    const entries = items.flatMap(item => {
+      const { entry, stale, pending } = entryState(item);
+      if (!entry) return [];
+      const candidate = item.candidates.find(c => c.id === entry.candidateId);
+      return [{ itemId: item.id, title: item.title || item.id, group: item.group || null, candidateId: entry.candidateId, digest: entry.reviewDigest || null,
+        reviewDigest: entry.reviewDigest || null, decisionManifestSha256: entry.manifestSha256 || null,
+        verification: candidate && verificationFor(item, candidate) || { state: 'pending', files: [] }, source: candidate?.source || null,
+        decision: stale || pending ? null : entry.decision, method: entry.decision === 'revise' ? entry.method : null, aspects: entry.aspects, note: entry.note,
+        annotations: entry.annotations.map(n => ({ frame: n.frame ?? null, x: n.x, y: n.y, w: n.w, h: n.h, text: n.text })),
+        checks: candidate ? cachedResult(checkKey(item, candidate))?.status || null : null, stale: stale || pending, updatedAt: entry.updatedAt }];
+    });
+    return { schema: FEEDBACK_SCHEMA, review: { id: review.id, title: review.title, round: review.round ?? null, baseline: review.baseline || null },
+      manifestSha256: manifestSha, exportedAt: new Date().toISOString(), storage: 'browser-draft', writtenBack: false, general: draft.general, entries };
+  }
+
+  function markdown() {
+    const data = feedback();
+    const lines = [`# ${review.title || review.id} — ${t.exportFeedback}`, '', `- ${t.baseline}: ${review.baseline?.label || '–'}`, `- manifest sha256: \`${manifestSha}\``, `- ${data.exportedAt}`, `- ${t.exportNotice}`, ''];
+    const section = (title, list) => {
+      if (!list.length) return;
+      lines.push(`## ${title} (${list.length})`, '');
+      list.forEach(e => {
+        const aspects = e.aspects.length ? ` · ${e.aspects.join(', ')}` : '';
+        const method = e.method ? ` · ${e.method === 'local' ? t.methodLocal : t.methodRegenerate}` : '';
+        const digest = e.digest ? `, ${e.digest.replace(/^content:/, '').slice(0, 12)}` : '';
+        lines.push(`- **${e.title}** \`${e.itemId}\` (${e.candidateId}${digest})${method}${aspects}`);
+        if (e.note) lines.push(`  - ${e.note.replace(/\n/g, ' ')}`);
+        e.annotations.forEach((n, i) => lines.push(`  - #${i + 1}${n.frame !== null ? ` F${n.frame + 1}` : ''} [${n.x},${n.y} ${n.w}×${n.h}]: ${n.text || '–'}`));
+      });
+      lines.push('');
+    };
+    section(t.revise, data.entries.filter(e => e.decision === 'revise'));
+    section(t.reject, data.entries.filter(e => e.decision === 'reject'));
+    section(t.accept, data.entries.filter(e => e.decision === 'accept'));
+    section(t.notes, data.entries.filter(e => !e.decision && !e.stale));
+    section(t.staleExport, data.entries.filter(e => e.stale));
+    if (data.general) lines.push(`## ${t.generalNote}`, '', data.general, '');
+    return lines.join('\n');
+  }
+
+  function openExport() {
+    const dialog = $('[data-dialog="export"]', app);
+    const text = ui.exportMode === 'json' ? JSON.stringify(feedback(), null, 2) : markdown();
+    dialog.innerHTML = `
+      <div class="dialog-head"><h2>${esc(t.exportTitle)}</h2>
+        <div class="seg">${[['json', t.exportJson], ['md', t.exportMarkdown]].map(([id, label]) => `<button type="button" data-export-mode="${id}" ${pressed(ui.exportMode === id)}>${esc(label)}</button>`).join('')}</div>
+        <button type="button" class="icon-btn" data-close title="${esc(t.close)}">${icon('reject')}</button></div>
+      <div class="dialog-body"><div class="export-summary">${['accept', 'revise', 'reject'].map(status => `<span>${esc(t[status])} <strong>${feedback().entries.filter(e => e.decision === status).length}</strong></span>`).join('')}<span>${esc(t.staleExport)} <strong>${feedback().entries.filter(e => e.stale).length}</strong></span></div><div class="review-summary">${feedback().entries.filter(e => e.decision === 'revise' || e.decision === 'reject').map(e => `<p><strong>${esc(e.title)}</strong> · ${esc(e.candidateId)}${e.note ? ` — ${esc(e.note)}` : ''}</p>`).join('')}</div><div class="muted">${esc(t.exportNotice)}</div><pre>${esc(text)}</pre></div>
+      <div class="dialog-foot"><span class="faint copy-state"></span><span class="spacer"></span>
+        <button type="button" class="btn" data-export="copy">${esc(t.copy)}</button>
+        <button type="button" class="btn primary" data-export="download">${icon('download')}${esc(t.download)}</button></div>`;
+    dialog.onclick = async event => {
+      const target = event.target.closest('button');
+      if (!target) return;
+      if (target.dataset.close !== undefined) dialog.close();
+      else if (target.dataset.exportMode) { ui.exportMode = target.dataset.exportMode; openExport(); }
+      else if (target.dataset.export === 'copy') {
+        try { await navigator.clipboard.writeText(text); $('.copy-state', dialog).textContent = t.copied; }
+        catch { $('.copy-state', dialog).textContent = t.copyFailed; }
+      } else if (target.dataset.export === 'download') {
+        const blob = new Blob([text], { type: ui.exportMode === 'json' ? 'application/json' : 'text/markdown' });
+        const url = URL.createObjectURL(blob), a = Object.assign(document.createElement('a'), { href: url, download: `${review.id || 'review'}-r${review.round ?? ''}-feedback.${ui.exportMode === 'json' ? 'json' : 'md'}` });
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    };
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function openHelp() {
+    const dialog = $('[data-dialog="help"]', app);
+    dialog.innerHTML = `<div class="dialog-head"><h2>${esc(t.shortcuts)}</h2><button type="button" class="icon-btn" data-close>${icon('reject')}</button></div>
+      <div class="dialog-body"><div class="shortcut-list">${t.shortcutHelp.map(([k, v]) => `<kbd>${esc(k)}</kbd><span>${esc(v)}</span>`).join('')}</div></div>`;
+    dialog.onclick = event => { if (event.target.closest('[data-close]')) dialog.close(); };
+    dialog.showModal();
+  }
+
+  function openContext() {
+    const dialog = $('[data-dialog="context"]', app);
+    const refs = review.baseline?.refs || [];
+    dialog.innerHTML = `<div class="dialog-head"><h2>${esc(t.context)}</h2><button type="button" class="icon-btn" data-close>${icon('reject')}</button></div>
+      <div class="dialog-body">
+        ${(review.notes || []).map(n => `<div class="muted">${esc(n)}</div>`).join('')}
+        ${review.context.length ? `<dl class="kv" style="grid-template-columns:200px 1fr">${review.context.map(c => `<dt>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}</a>` : esc(c.label)}</dt><dd>${esc(c.status || '')}</dd>`).join('')}</dl>` : ''}
+        ${refs.length ? `<h3 class="faint" style="margin:8px 0 0;font-size:12px">${esc(t.baseline)}</h3><dl class="kv" style="grid-template-columns:200px 1fr">${refs.map(r => `<dt>${esc(r.label || r.path)}</dt><dd>${esc(r.path || '')}${r.sha256 ? `<br>${esc(r.sha256)}` : ''}</dd>`).join('')}</dl>` : ''}
+      </div>`;
+    dialog.onclick = event => { if (event.target.closest('[data-close]')) dialog.close(); };
+    dialog.showModal();
+  }
+
+  async function runAll() {
+    if (ui.running) return;
+    ui.running = true;
+    // Status filters depend on check results and must not hide unchecked work from this action.
+    const queue = items.filter(item => (ui.filter.group === 'all' || item.group === ui.filter.group) && (!ui.filter.q || item.search.includes(ui.filter.q)));
+    const button = $('[data-act="run-all"]', app);
+    let done = 0;
+    const worker = async () => {
+      while (queue.length) {
+        await runChecks(queue.shift());
+        button.textContent = `${t.checksRunning} ${++done}`;
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    ui.running = false;
+    button.textContent = `${t.checksDone} · ${done}`;
+    if (ui.filter.status === 'issues') buildRows();
+  }
+
+  // ---------- events ----------
+  app.addEventListener('click', event => {
+    const target = event.target.closest('button, [data-index], [data-note]');
+    if (!target) return;
+    const item = ui.current, d = target.dataset;
+    if (d.index !== undefined) return select(items[Number(d.index)]);
+    if (d.act === 'export') return openExport();
+    if (d.act === 'help') return openHelp();
+    if (d.act === 'context') return openContext();
+    if (d.act === 'run-all') return void runAll();
+    if (target.closest('[data-act="status"]') && d.value) {
+      ui.filter.status = d.value;
+      target.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === target)));
+      return buildRows();
+    }
+    if (!item) return;
+    if (d.decision) {
+      mutate(item, entry => { entry.decision = entry.decision === d.decision ? null : d.decision; if (entry.decision !== 'revise') entry.method = null; });
+      return renderInspector();
+    }
+    if (d.act === 'clear') { mutate(item, entry => { entry.decision = null; entry.method = null; }); return renderInspector(); }
+    if (d.method) { mutate(item, entry => { entry.method = entry.method === d.method ? null : d.method; }); return renderInspector(); }
+    if (d.aspect) {
+      mutate(item, entry => { entry.aspects = entry.aspects.includes(d.aspect) ? entry.aspects.filter(a => a !== d.aspect) : [...entry.aspects, d.aspect]; });
+      return renderInspector();
+    }
+    if (d.note !== undefined) return viewer.highlight(Number(d.note));
+    if (d.noteRemove !== undefined) {
+      mutate(item, entry => entry.annotations.splice(Number(d.noteRemove), 1));
+      viewer.annotations(currentAnnotations());
+      renderTimeline();
+      return renderInspector();
+    }
+    if (d.act === 'rerun') return void runChecks(item, true);
+    if (d.view === 'aids' || d.view === 'comparison') {
+      const key = d.view === 'aids' ? 'expandedAids' : 'expandedCompare';
+      ui[key] = !ui[key];
+      try { localStorage.setItem(toolbarStorageKey, JSON.stringify({ expandedAids: ui.expandedAids, expandedCompare: ui.expandedCompare })); } catch { /* Optional layout preference. */ }
+      renderViewbar();
+      $(`[data-view="${d.view}"][aria-controls]`, viewbar)?.focus({ preventScroll: true });
+      return;
+    }
+    if (d.view === 'fit') return viewer.fit();
+    if (d.view === 'annotate') return setAnnotating(!ui.annotating);
+    if (d.zoom) { viewer.zoomTo(Number(d.zoom)); return renderViewbar(); }
+    if (d.bg) {
+      if (d.bg.startsWith('backdrop:')) return void useBackdrop(d.bg);
+      viewer.set({ bg: d.bg });
+      if (candidateOf(item).media.kind === 'model') modelView().then(view => view.set({ background: BACKGROUND_COLORS[d.bg] }));
+      return renderViewbar();
+    }
+    if (d.mode) { viewer.set({ mode: d.mode, annotating: false }); ui.annotating = false; stage.classList.remove('annotating'); viewer.fit(); renderInspector(); return renderViewbar(); }
+    if (d.view === 'flip') { viewer.set({ flipY: !viewer.get().flipY }); return renderViewbar(); }
+    if (d.textScale) { ui.textScale = Number(d.textScale); return renderStage(); }
+    if (d.modelMode) { ui.modelMode = d.modelMode; modelView().then(view => view.set({ mode: d.modelMode })); return renderViewbar(); }
+    if (d.cam) return void modelView().then(view => view.view(d.cam));
+    if (d.modelToggle) {
+      const key = { grid: 'modelGrid', bounds: 'modelBounds', turntable: 'modelTurntable' }[d.modelToggle];
+      ui[key] = d.modelToggle === 'grid' ? ui[key] === false : !ui[key];
+      modelView().then(view => view.set({ [d.modelToggle]: d.modelToggle === 'grid' ? ui.modelGrid !== false : ui[key] }));
+      return renderViewbar();
+    }
+    if (d.toggle) { viewer.set({ [d.toggle]: !viewer.get()[d.toggle] }); return renderViewbar(); }
+    if (d.channel) { viewer.set({ channel: d.channel }); return renderViewbar(); }
+    if (d.layer) { viewer.toggleLayer(d.layer); return renderViewbar(); }
+    if (d.compare) {
+      setAnnotating(false);
+      ui.compare = d.compare;
+      ui.compareWith ||= item.candidates.find(c => c !== candidateOf(item))?.id || null;
+      renderStage();
+      return renderInspector();
+    }
+    if (d.candidate !== undefined) {
+      ui.candidate.set(item.id, Number(d.candidate));
+      if (boundLink) updateLocation(item);
+      renderStage(); renderInspector(); paintRows();
+      return void runChecks(item);
+    }
+    if (d.time === 'play') return viewer.play();
+    if (d.time === 'prev') return viewer.step(-1);
+    if (d.time === 'next') return viewer.step(1);
+    if (d.frame !== undefined) return viewer.seek(Number(d.frame));
+    if (d.speed) { viewer.set({ speed: Number(d.speed) }); return renderTimeline(); }
+  });
+
+  app.addEventListener('input', event => {
+    const target = event.target, d = target.dataset, item = ui.current;
+    if (d.act === 'search') { ui.filter.q = target.value.trim().toLowerCase(); return buildRows(); }
+    if (d.act === 'general') { draft.general = target.value; return save(); }
+    if (d.view === 'parallax') return viewer.set({ parallax: Number(target.value) });
+    if (d.view === 'slice-x' || d.view === 'slice-y') {
+      const slice = { ...viewer.get().slice, [d.view === 'slice-x' ? 'x' : 'y']: Number(target.value) };
+      return viewer.set({ slice });
+    }
+    if (!item) return;
+    if (d.act === 'note') return mutate(item, entry => { entry.note = target.value; }, false);
+    if (d.noteText !== undefined) return mutate(item, entry => { if (entry.annotations[Number(d.noteText)]) entry.annotations[Number(d.noteText)].text = target.value; }, false);
+  });
+  app.addEventListener('change', event => {
+    const d = event.target.dataset;
+    if (d.act === 'group') { ui.filter.group = event.target.value; list.scrollTop = 0; return buildRows(); }
+    if (d.view === 'compare-with') { ui.compareWith = event.target.value; return ui.compare === 'off' ? renderViewbar() : renderStage(); }
+    if (d.view === 'clip') return void modelView().then(view => view.play(event.target.value));
+  });
+  // Text edits record one undo step when they start, not on every keystroke.
+  app.addEventListener('focusin', event => {
+    const d = event.target.dataset;
+    if (ui.current && (d.act === 'note' || d.noteText !== undefined)) ui.undo.push({ id: ui.current.id, before: clone(draft.entries[ui.current.id]) });
+  });
+  list.addEventListener('scroll', paintRows, { passive: true });
+  list.addEventListener('keydown', event => {
+    const row = event.target.closest('[data-index]');
+    if (row && ['Enter', ' '].includes(event.key)) {
+      event.preventDefault(); event.stopPropagation(); select(items[Number(row.dataset.index)]);
+    }
+  });
+  new ResizeObserver(paintRows).observe(list);
+  window.addEventListener('pagehide', () => {
+    clearTimeout(ui.saveTimer);
+    try { localStorage.setItem(storageKey, JSON.stringify(draft)); } catch { /* The visible storage state already explains a failed save. */ }
+  });
+
+  window.addEventListener('keydown', event => {
+    if ($('dialog[open]', app)) return;
+    const tag = event.target.tagName;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) { if (event.key === 'Escape') event.target.blur(); return; }
+    if (event.key === ' ' && event.target.closest('button')) return; // Keep native Space activation of toolbar controls.
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); return undo(); }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const item = ui.current, key = event.key.toLowerCase();
+    const kind = item ? candidateOf(item).media.kind : null;
+    const act = {
+      arrowdown: () => move(1), j: () => move(1), arrowup: () => move(-1), k: () => move(-1),
+      a: () => item && $('[data-decision="accept"]', inspector)?.click(),
+      e: () => item && $('[data-decision="revise"]', inspector)?.click(),
+      x: () => item && $('[data-decision="reject"]', inspector)?.click(),
+      u: () => item && $('[data-act="clear"]', inspector)?.click(),
+      ' ': () => (kind === 'audio' ? audioView.toggle() : kind === 'video' ? videoView.toggle() : viewer.play()),
+      ',': () => (kind === 'video' ? videoView.step(-1) : viewer.step(-1)), '.': () => (kind === 'video' ? videoView.step(1) : viewer.step(1)),
+      f: () => (kind === 'model' ? modelView().then(view => view.view('iso')) : viewer.fit()),
+      g: () => { viewer.set({ grid: !viewer.get().grid }); renderViewbar(); },
+      r: () => visual(kind) && ui.compare === 'off' && annotatable(candidateOf(item).media) && setAnnotating(!ui.annotating),
+      c: () => { if (visual(kind) && item?.candidates.length > 1) { setAnnotating(false); ui.compare = ui.compare === 'off' ? 'side' : 'off'; ui.compareWith ||= item.candidates.find(c => c !== candidateOf(item))?.id; renderStage(); renderInspector(); } },
+      escape: () => setAnnotating(false),
+      '?': openHelp
+    }[key] || (/^[1-8]$/.test(key) && visual(kind) ? () => { viewer.zoomTo(Number(key)); renderViewbar(); } : null);
+    if (act) { event.preventDefault(); act(); }
+  });
+
+  // ---------- start ----------
+  renderTopbar();
+  buildRows();
+  function hashSelection() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const id = params.get('item');
+    const candidate = params.get('candidate');
+    const item = items.find(entry => entry.id === id);
+    const index = candidate === null ? -1 : item?.candidates.findIndex(entry => entry.id === candidate);
+    if ((boundLink && id !== null && !item) || (candidate !== null && (!item || index < 0))) {
+      boot(`${t.loadFailed}\nThe linked review item or candidate is unavailable.`, true);
+      return { invalid: true };
+    }
+    if (item && index >= 0) ui.candidate.set(item.id, index);
+    return { item };
+  }
+  window.addEventListener('hashchange', () => {
+    const linked = hashSelection();
+    if (linked.item) select(linked.item);
+  });
+  const linked = hashSelection();
+  if (linked.invalid) return;
+  const first = linked.item || ui.rows.find(r => r.type === 'item')?.item;
+  if (first) select(first);
+  else { inspector.innerHTML = `<div class="empty">${esc(t.noItems)}</div>`; viewbar.hidden = true; }
+}
+
+main();

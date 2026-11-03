@@ -1,0 +1,68 @@
+# Project Deliveries
+
+This is the delivery-specific part of the [project layout](../profiles/project-structure.md#project-layout-agreement). Use `<project-root>/deliveries/` for new user-facing delivery materials. Keep an explicitly adopted equivalent root. `game-workflow/handoffs/` remains for context transfer; original Tasks, specifications and Decisions retain their maintenance sources.
+
+## Directory layout
+
+| Location under `deliveries/` | Purpose |
+|---|---|
+| `README.md` | Short navigation to existing deliveries and available entry points |
+| `reviews/<scope>/r<round>/review.md` | Consolidated review of one Task, Stage or agreed goal at a specific baseline |
+| `reviews/<scope>/r<round>/media/` | Additional images or other material made specifically for that review, when needed |
+| `entries/play/`, `entries/review/`, `entries/structure/` | Stable locations for project-specific play, review and structure entry points and their own helpers, when requested |
+| `entries/overview/` | Optional project overview launcher and its prepared target binding |
+| `shared/` | Helpers or presentation resources actually reused by multiple delivery entries |
+| `builds/<version>/` | Delivered runnable packages when they need local retention; existing build outputs may be referenced instead |
+
+Create directories with real contents only. Link deliveries/README.md from the existing project entry when the first delivery is created. Preserve existing suitable paths; no universal page, launcher format or service is required. Entry implementation and platform choice follow the actual project and user request. This convention neither supplies those entry points nor requires generating them together. For asset review, the optional [review kit](../panels/review-kit/README.md) can be copied into `entries/review/` with a project-generated manifest.
+
+Use the Task's stable ID/slug for its scope directory. Stage scopes include the plan name and Stage anchor to distinguish local S identifiers. Other goals use a descriptive stable scope. `r1`, `r2`, etc. identify actual delivery rounds, not every edit or tool call. Keep the reviewed baseline/material references stable; changed delivered content gets a new round. Add links to existing outputs instead of copying raw histories, source assets or status tables. `media/` contains review-specific presentation material; original assets and authoritative evidence retain their project locations. Reference a sufficient retained build directly; if an independently delivered package must be frozen, identify its source version and preserve its baseline. Navigation updates reference actual contents, without becoming another progress ledger.
+
+## Project overview maintenance
+
+Prepare the optional [project overview](../panels/overview/README.md) when the project adopts it or the user requests a project entry. Init identifies existing sources and entrypoints. Develop prepares real play targets for the intended platform and delivery. Assets and develop prepare needed review manifests and bind actual candidates. Code graph adoption uses the existing CBM installation and a project-bound Lens index. Prepare only the tools with actual use.
+
+During delivery, register the selected current version and preserve historical versions and reports separately. Keep report and build references bound to the same delivery scope. Verify that the launcher and overview open the actual registered targets. Close updates original facts first and refreshes affected adopted entries. During preparation, link available entries in the existing project navigation. Reading the overview or opening a tool uses the prepared outputs.
+
+When delivering a round, check the relevant entry and share its exact delivery detail or prepared launcher with the user. Include the playable version, what to try and where to leave feedback when applicable. Report unavailable targets with the corresponding recovery action.
+
+Use the default report location above for new rounds. For a retained report at an existing project path, register its stable scope, round, and original path in the [overview target declaration](../panels/overview/README.md#register-retained-reports). Point all of that round's tool targets at the same report. Bind each target to its own build or manifest version. Keep original evidence at its maintained path and link it from the report. Index formal records and exclude verified tool-output directories as described in [source registration](workspace.md#2-portable-fields).
+
+When first adopting an overview or investigating slow refreshes, check its [source scope and refresh cost](../panels/overview/README.md#source-scope-and-refresh-cost). Confirm the formal identities and maintained entry documents before excluding producer outputs, then measure affected operations on representative project sources.
+
+After preparation, run [delivery preflight](../panels/overview/README.md#check-a-delivery-round) for the exact report before sharing its link. Resolve report conflicts and missing or mismatched targets first. Use actual build evidence for unverified Web entries, and open the matching targets to check the relevant gameplay or media. Keep the preflight result separate from those runtime checks and user acceptance.
+
+Play and review feedback enter the workflow as scoped drafts. Check the exact target, baseline and evidence, then write approved outcomes to the supported original source. Report successful writeback only after readback.
+
+### Project tool reminders
+
+On first adoption, add a short note to the adoption result about useful tools available in this project. Link the confirmed entries and say what each helps the user do. If a tool would help with the next action and still needs preparation, name the missing input or setup. Use the actual project and host state to distinguish availability from preparation needed. On later adoption checks, mention only changes that affect the next action.
+
+During ongoing work, mention a tool at the point where it helps the user act. Offer the exact review item when a choice between asset candidates is needed, or the matching play target when the user needs to try a runnable version. Offer the overview for navigating project records or the project-bound Lens when following code dependencies would help. Prefer a direct link or launcher. When preparation is needed, explain the immediate next step and keep any setup within the current authorization.
+
+## Review entry maintenance
+
+Use the optional [review kit](../panels/review-kit/README.md) when the actual delivery benefits from browsing and comparing content. During adoption, init locates an existing entry, service and original sources; design establishes the review objects, versions, intended use and criteria. Neither step creates a universal panel or a full directory set.
+
+Assets and develop update the project adapter and generated manifest after changing materials or criteria used by an adopted review entry. Prepare necessary files and service configuration during delivery, then verify the stable entry opens the correct baseline. Reuse an existing sufficient service, or use the kit's optional entry helper and target-platform launcher. Opening launches or reuses the necessary service and opens the object; it does not rebuild the project, run tests, regenerate sources or watch files. The user should not repeat implementation setup for each review.
+
+Verify checks actual media loading, candidate/criteria identity, stale feedback and export at that entry. Close updates original facts first, then refreshes only existing affected current entries and navigation; frozen delivery rounds retain their own baselines. The [anonymous example](../examples/v1/review-entry/README.md) demonstrates adaptation without copying another project's thresholds.
+
+Feedback remains a browser draft until written back. Before using an exported decision, locate the original item and candidate, check its review digest, manifest/source baseline, stale flag and actual dependency hashes. Failed or pending bindings cannot establish current acceptance. Unbound previews require an explicit scoped judgment of the actual content instead of assuming file identity. A feedback preflight is read-only and does not authenticate the reviewer or save a decision. Record authorized feedback through the original source's supported I/O and revision checks, then read it back. Keep technical results, reviewer acceptance, selection, runtime use and release distinct.
+
+## Consolidated review
+
+Prepare one short Markdown review at the [selected AR scope's delivery point](execution-policy.md#delivery-and-feedback), or when the user requests consolidated review. Use the [review template](../templates/review.md.tpl) for the actual delivered round and reuse an adequate review already prepared for it.
+
+State the scope, original work references, actual baseline and generation time, followed by:
+
+1. **Results:** completed and incomplete outcomes, relevant checks/limits, and how to open the result.
+2. **AI decisions:** stable local labels, the choice, main reason/meaningful alternative, and the consequence of changing it. Distinguish delegated AI choices from items still requiring the user's decision.
+3. **Review materials:** direct links to the relevant screenshot, comparison, playable state, design section or check result. Embed useful images; explain necessary controls. Supply missing material needed for judgment, without requiring a new screenshot, video or page for every item.
+4. **User input:** actual reserved questions, known gaps, and feedback by item label. State when none remain.
+
+Keep the decision list near the top and link each item directly to its material and original source. A list of document titles is insufficient navigation. Group related items without hiding delegated disputes. Detailed histories stay in their original locations; this delivery is a versioned reading aid, not another editable decision store.
+
+For a round with relevant verification or playtest guidance, use only the applicable marked subsections of the review template. Localize the headings and keep their trailing `<!-- gamecaden:playtest:… -->` markers unchanged. Under each heading, write up to three short, single-line plain-text bullets beginning with `- `. Separate the check result and its actual scope from what the user still needs to experience and any known gaps. Keep detailed evidence and links in the existing report. The overview reads these bullets from the bound round's report. Older reports remain readable with their existing summary and original text.
+
+AI writes delivery files through available file tools, checks links and reads them back. Authoritative source changes still use the project's supported I/O and version checks. Record review feedback in original sources before claiming it saved; a delivery file alone does not establish user acceptance, runtime integration or release.

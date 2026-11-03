@@ -19,10 +19,12 @@ Before filling a template, apply the project's [document-language convention](..
 | [Parking lot](parking-lot.md.tpl) | Retain worthwhile future ideas that have not been committed |
 | [General Task](task.md.tpl) | Select quick/standard from actual needs first; retain useful body sections, and keep standard concise when appropriate |
 | [Lightweight Task](quick-task.md.tpl) | Use after selecting quick; record the goal and required checks at the start, then save results as work actually progresses |
+| [Brainstorm](brainstorm.md.tpl) | The persistent discussion's Task attachment: necessary context/sources, choices/basis and open matters/hypotheses; omit empty sections and reference routed conclusions under the [recording rules](../skills/brainstorm/SKILL.md#persistent-brainstorm-records) |
 | [Epic](epic.md.tpl) | Related deliveries need a shared goal and overall exit conditions |
 | [Design](design.md.tpl) | Design content needs independent reading/maintenance |
 | [Plan](plan.md.tpl) | The original Task's sole internal checklist or arrangements within an existing Epic; an overarching PDP uses its separate template |
 | [Detailed history](history.md.tpl) | Original work history obstructs reading and needs a separate sole body |
+| [Consolidated review](review.md.tpl) | The selected autonomous scope reaches its delivery point, including a candidate ready for reserved acceptance, or consolidated review is requested; save under project-root deliveries/ following the [delivery contract](../shared/delivery.md) |
 | [Handoff snapshot](handoff.md.tpl) | The user or effective project convention needs an independent handoff; derive it from original records, with paths/version retention under [derived outputs](../shared/derived-outputs.md#standalone-handoff) |
 | [Evidence](evidence.md.tpl) | Use an independent native explanation or embed the same form in the original Task; do not copy an existing complete report |
 | [Decision](decision.md.tpl) | Version acceptance, batch decisions, or independently tracked events; ordinary choices may remain in the body |
@@ -30,7 +32,7 @@ Before filling a template, apply the project's [document-language convention](..
 | [Fallback manifest](manifest.json.tpl) | Bind an actual file set when production has no equivalent existing format |
 | [Note](note.md.tpl) | A reusable lesson and its applicability actually exist |
 | [Git policy](git-policy.md.tpl) | A policy has actually been adopted and needs separate storage; the template grants no default authorization |
-| [Project rules](project-rules.md.tpl) | Applicable rules have been selected and the existing Spec/rules have no suitable section; record adoption scope, source version, and project differences without copying an entire profile |
+| [Project rules](project-rules.md.tpl) | Applicable rules have been selected and the existing Spec/rules have no suitable section; record adoption scope, source version, and project differences without copying an entire profile. Include its layout section only when needed and existing architecture, Spec, or rules do not already cover it |
 
 Filled [examples/v1](../examples/v1/index.md) cover embedded/independent records, partial adoption, and request/result forms. Their projects, times, and pass/acceptance states are demonstration data, not facts about a real game or user judgment.
 

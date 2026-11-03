@@ -16,7 +16,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 REQUIREMENTS = ROOT / "scripts/requirements.txt"
 TOOLS = {"io": "workflow_io.py", "governance": "workflow_governance.py",
-         "panel": "workflow_panel_server.py", "contracts": "check_contracts.py"}
+         "contracts": "check_contracts.py", "overview": "overview_entry.py"}
 MODULES = {"pyyaml": "yaml", "jsonschema": "jsonschema", "ruamel-yaml": "ruamel.yaml"}
 MINIMUM = (3, 12)
 sys.dont_write_bytecode = True
@@ -252,13 +252,14 @@ def setup(home=None, python=None):
         return dict(result, prepared=True)
 
 
-def bootstrap_cli(tool):
+def bootstrap_cli(tool, *, no_install=False):
     """Keep legacy script calls usable; importing the library never installs anything."""
     if sys.version_info[:2] < MINIMUM or not probe(sys.executable)["ready"]:
         if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
             print("Use gamecaden_runtime.py setup, then run " + tool + " --help.", file=sys.stderr)
             raise SystemExit(main(["check"]))
-        raise SystemExit(main(["run", tool, "--", *sys.argv[1:]]))
+        flags = ["--no-install"] if no_install else []
+        raise SystemExit(main(["run", *flags, tool, "--", *sys.argv[1:]]))
 
 
 def main(argv=None):

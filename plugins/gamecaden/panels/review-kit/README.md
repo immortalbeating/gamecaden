@@ -1,0 +1,73 @@
+# Review kit
+
+A static, build-free page for reviewing project content. A project supplies its own manifest and files. Browser checks and exported feedback are review aids; original project records remain authoritative. The former live panel and HTTP host are retired. See [review entry maintenance](../../shared/delivery.md#review-entry-maintenance) for responsibility, source checks and writeback.
+
+| File | Role |
+|---|---|
+| `index.html`, `review-kit.css`, `app.mjs` | Page shell, styles, queue/inspector/export logic |
+| `viewer.mjs` | Canvas stage: integer zoom, pan, frames, onion skin, pivot/bounds/grid, alpha/semi-transparent/off-palette views, tile/half-offset/normal-lighting/nine-slice/target-size image views, side/wipe/diff/flicker comparison, region annotations, backdrops |
+| `audio-view.mjs` | Waveform or log-frequency spectrogram of the decoded file, playback, loop and burst test |
+| `video-view.mjs` | Video playback from the verified bytes, frame stepping at the declared rate, speed, actual-pixel zoom, timestamps into the note |
+| `tilemap.mjs` | Tiled JSON maps: embedded/external tilesets, CSV or base64 (gzip/zlib) data, flips, infinite chunks, group/image/object layers, rendered per layer |
+| `text-view.mjs` | Rich-text rendering in the game font and box size; layout measurement |
+| `model-view.mjs` | glTF/GLB, FBX and OBJ viewer (shaded, clay, wireframe, normals; grid, bounds, camera presets, turntable, clips); loaded only when a model is opened |
+| `media.mjs`, `analysis.mjs` | Fetching with SHA-256 verification, cached decoding, pure checks including BS.1770 loudness, loop seam and FFT (testable in Node) |
+| `review-identity.mjs` | Canonical review identity and pending/stale/session rules, separate from individual file integrity |
+| `strings.mjs` | Control labels (`zh-CN`, `en`) and default review aspects |
+| `vendor/three/` | Unmodified three.js 0.180.0 module and core, the GLTFLoader, FBXLoader, OBJLoader, OrbitControls and BufferGeometryUtils addons and the NURBS curves and fflate files FBXLoader imports, with their accompanying MIT licenses |
+| [review-manifest.schema.json](review-manifest.schema.json) | Manifest contract |
+
+## Creating a project review entry
+
+1. Generate a manifest from the project's actual sources, candidates and criteria. Use the adopted entry location and preserve its original records. The [anonymous example](../../examples/v1/review-entry/README.md) shows a small adapter.
+2. From the installed package, optionally run `python scripts/review_entry.py prepare --root <project> --manifest <generated-manifest>`. It copies the kit and manifest into the review entry and creates a launcher for the selected target platform. When copying a manifest, it rebases relative media URLs from the original manifest location to the entry; `source.path` remains project-relative.
+3. Open the generated launcher, or serve the project through an existing suitable local HTTP service. Digest checks require a secure context such as `127.0.0.1` or `localhost`; `file://` is unsupported. Opening reuses or starts the service and opens the entry; it does not build, regenerate, test or watch the project. The AI updates the adapter, manifest and affected entry before delivery.
+
+## Viewer controls
+
+Raster viewers place zoom, backgrounds and basic viewing controls in the first row. A dedicated function row keeps the display-aid and comparison buttons in two stable columns, with each title/action above its full status summary. When the viewer is 480 pixels wide or narrower the buttons stack; long summaries wrap inside their own group. A single candidate uses one full-width display-aid button.
+
+The detailed settings expand in separate rows below the function row. Both are initially expanded; their expanded states are remembered in this browser for the review id and round, separately from the decision draft. Collapsing a row hides its controls without changing the active overlays, channel, comparison mode, reference or playback position. The display-aid button lists applicable enabled aids; the comparison button shows its mode and reference version. Items with one candidate have no comparison row.
+
+Expand a row to change its settings. Comparison has an explicit Off option; C still toggles comparison and G toggles the pixel grid while the rows are closed. Choosing another review candidate keeps the reference distinct from it. Text and model viewers retain their own media-specific controls.
+
+## Identity and verification
+
+A `reviewDigest` hashes the canonical candidate media and interpretation, effective specification, visible metadata and review context, source reference and actual verified file hashes. It differs from the SHA-256 of an individual source file. Changed content or review criteria make old drafts stale; legacy drafts without a review digest are stale.
+
+Verification is `bound`, `failed`, `unbound` or `pending`. A missing expected hash is informational: frozen actual bytes can still bind. Failed or pending content cannot support a current decision. Unbound content permits a scoped current-session judgment only; after reload it must be reviewed again. Manual rerun refetches dependencies; invalidating a shared dependency makes affected previous checks pending.
+
+Embedded previews are always unbound: independently fetched file hashes cannot bind the live frame. System fonts and external or unknown model resources also prevent full byte binding. Data images are displayed and opened from hashed Blob URLs.
+
+## Manifest
+
+`items[]` are review units. Each has a stable `id`, a `group`, optional `set` (shown as the subtitle grouping), `title`, `tags`, `meta`, `refs`, `spec`, and one or more `candidates`. A candidate has `id`, optional `label`, `sha256` and `source`, and one `media` object:
+
+| `media.kind` | Required fields | Viewer and checks |
+|---|---|---|
+| `sprite` | `url`, `frameWidth`, `frameHeight`, `frameCount` (+ `fps` or `frameDurationsMs`, `loop`, `pivot`, `frameBounds`, `markers`) | Timeline playback; checks digest, sheet size, grid, empty frames, computed vs declared bounds, pixels outside the threshold bounds, foot alignment against `pivot`, horizontal drift, semi-transparent pixels, colors, palette |
+| `image` | `url` (+ `normalUrl`/`normalSha256`, `slice`) | Single, 3×3 tile and half-offset views when the spec tiles; normal lighting that follows the pointer with a green-channel flip; nine-slice stretch; target-size previews. Checks digest, size, empty image, tiling seams, nine-slice margins, normal-map digest/size/length/back-facing texels, semi-transparent pixels, colors, palette |
+| `layers` | `layers[]` of `{id, url}` (+ `parallax`) | Layer toggles and parallax scroll with wrap; digest per layer, matching sizes, left/right seam delta |
+| `audio` | `url` (+ `loop`) | Waveform or spectrogram, playback, burst; digest, duration, peak, leading silence, clipped samples, integrated loudness (BS.1770, all channels weighted 1), and for looping audio a loop-seam click and level check |
+| `video` | `url` (+ `width`, `height`, `fps`, `durationMs`, `loop`, `poster`) | Effect captures, cutscenes, or recordings of skeletal/engine animation. Frame stepping at `fps` (30 assumed), 0.25–2× speed, 1×/2× actual pixels, timestamps written into the note; checks digest, size and duration within one frame |
+| `tilemap` | `url` of a Tiled `.tmj` (+ `files`, `poster`) | Orthogonal maps rendered at map pixels with layer toggles, grid, zoom and region annotations; checks digest, declared dependency digests, orientation, map size, invalid tiles, missing images, empty layers and undeclared files |
+| `embed` | `url` of a same-origin preview page (+ `files`, `width`, `height`, `poster`) | A page the project builds with its own runtime (Spine, Live2D, DragonBones, an engine web export) shown in a frame; checks the page and declared file digests |
+| `text` | `languages` (+ `markup` `bbcode`/`tmp`, `box`, `font`, `maxLines`, `maxChars`, `speaker`) | Every language rendered in the font and box with the overflow line; checks tag balance, placeholders against the first language, characters and measured lines/overflow |
+| `model` | `url` of `.glb`/`.gltf`/`.fbx`/`.obj` (+ `format`, `budget` `{triangles, materials, textures}`; `0` is a limit) | Orbit viewer; checks digest, external resources, triangles, vertices, materials, textures, bounds size, grounding at y = 0, centre offset and animation clips |
+| `data` | `fields` and/or `images` | Field table (hex colours with swatches) and related images; image bytes are checked |
+
+Project customisation stays in the manifest: `groups` (queue sections), `aspects` (decision aspects per group or media kind), `specs` (check thresholds per group, overridable per item: `alphaThreshold` to match how the project measures visible bounds, `allowStray`, `allowSemiTransparent`, `maxColors`, `palette`, `previewSizes`, `footTolerance`, `tileX`, `tileY`, `seamTolerance`, `maxLeadMs`, `groundTolerance`, `targetLufs`, `lufsTolerance`, `loopLevelDb`), `review.language`, `review.notes`, `review.context` links, `review.backdrops` (in-game screenshots offered as stage backgrounds) and `review.baseline` refs. A reviewer can also drop a screenshot on the stage as a backdrop for the session. Use the project's [document language](../../shared/workspace.md#6-language-preferences) for titles and labels.
+
+## Decisions and feedback
+
+The reviewer chooses accept, revise (optionally local edit or regenerate) or reject per item, selects aspects, writes a note, and draws region annotations bound to the frame shown when drawing starts and to source-pixel coordinates (available in sprite views, tile maps and the single and lighting image views; not on composited layers or repeated/resampled image views). Videos take timestamps in the note instead of regions. Undo covers decision changes. The draft lives in `localStorage` per review id and round.
+
+Export produces `gamecaden.review-feedback.v1` JSON and a Markdown summary. Each item includes `digest` equal to `reviewDigest`, the original `decisionManifestSha256`, source, verification files and decision details. It states `storage: "browser-draft"` and `writtenBack: false`.
+
+Optional `python scripts/review_entry.py preflight --entry <entry> --feedback <export.json>` checks the current manifest SHA, candidate identities, review digest format and agreement, local dependency hashes and source hash. It does not independently recompute the JavaScript review digest, authenticate a reviewer or write decisions. Follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance) for original-source revision checks and readback.
+
+## Limits
+
+Text layout uses the browser's text engine and approximates the game's renderer. Font bytes are hashed and loaded under a unique family; a failed font load or unsupported rich markup/size cannot produce a reliable line-count pass. PCM WAV measurements use source samples; other audio metrics use decoded playback samples, which may be resampled. Lighting is a Lambert preview, not the game's shader. The model viewer covers glTF 2.0, FBX and OBJ (OBJ material libraries are not loaded; other formats need conversion). Tile maps cover Tiled's orthogonal orientation; isometric, staggered and hexagonal maps fail the orientation check, and engine-native levels need an export to Tiled JSON, a screenshot or a capture. Effects defined only by runtime parameters are reviewed through a `video` capture or an `embed` page.
+
+The kit does not bundle Spine, Live2D Cubism or DragonBones runtimes: their licences require the integrating project to hold its own (Spine Runtimes License, Cubism SDK agreement) or tie them to an engine. A project shows those assets through an `embed` page built on its licensed runtime, or through `video` renders exported from the editor. Embedded pages run with the review page's origin (they can read the browser draft), so the kit only accepts same-origin pages; list only pages the project itself maintains.

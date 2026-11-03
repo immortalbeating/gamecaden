@@ -1,0 +1,28 @@
+# Autonomous Execution, Consolidated Review (AR)
+
+Use this optional policy when the user selects it for a defined Task, Stage or goal, including a selection saved in the original work. It governs delegated choices and delivery within that scope.
+
+## Selection and scope
+
+**AR** is the chat shorthand for the existing `autonomous-review` policy, whose full description is **autonomous execution, consolidated review**. Recognize requests such as “Use AR for the current Stage” as selections of this policy. A short request may use the unambiguous current scope. Resolve only a remaining scope ambiguity before applying it.
+
+For a native Task, save the existing machine value below. Task management mode still describes its recording needs.
+
+```yaml
+extensions:
+  execution_policy: autonomous-review
+```
+
+For a Stage or broader goal, state `Execution policy: autonomous-review` beside that scope in the original plan or owning record. Contributing Tasks reference it. Restore this selection when continuing that work across sessions, along with its delegated choices, reserved decisions, and stopping conditions. A narrower explicit instruction takes precedence. The policy ends at its selected scope's completion or the user's change of instruction.
+
+Within the agreed goal and constraints, decide unresolved gameplay, values, presentation and implementation choices, then continue implementation and necessary checks. A substantive disagreement alone is not a reason to stop. Investigate facts rather than inventing them. Changing agreed requirements, reserved user decisions or actions beyond existing authorization still requires the relevant instruction; pause only dependent actions and continue independent work. Existing authorization remains valid.
+
+## Decisions during execution
+
+Keep material delegated choices in the original Task or an existing Decision. Record a stable local label, the choice and main reason, affected scope, and a direct result or basis reference. Include alternatives when they matter to the user's review. Record changed conclusions with their relationship to earlier choices. Qualify repeated labels with their owning Task and use real anchors for cross-document links. Attribute choices to the AI and treat them as effective within the delegation. Routine coding details need no decision entry.
+
+## Delivery and feedback
+
+At the selected scope's delivery point, the current executor prepares one [consolidated review](delivery.md#consolidated-review) and links it from the owning Task, Stage, or goal. Contributing Tasks save their results and evidence for that review. When that scope's candidate and necessary evidence are ready for reserved user acceptance, deliver the review for that decision and retain the outstanding acceptance in the original work. Record completion after its required conditions hold, including preparation of the promised review. Reuse an adequate review for the same baseline and round, with actual decisions written back to original sources.
+
+If blocked or interrupted, save actual progress and the specific missing input in the original work; identify partial deliveries honestly. The review does not relax required checks or acceptance. After feedback by item label, save actual user decisions in original sources and revise only affected work under existing change/closure rules. User silence creates no acceptance fact.

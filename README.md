@@ -4,9 +4,9 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.3.2**; previously published tags and releases retain their original contents. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.4.0**; previously published tags and releases retain their original contents. The former address remains a GitHub compatibility redirect.
 
-0.3.2 clarifies batch-retention dispositions and actual restore readers, focused verification and reusable observations, long-job readiness and cancellation, and package updates versus project adoption. It retains the source I/O and panel fixes from 0.3.1, eight responsibilities, existing Task fields and schema v1. See the [changelog](CHANGELOG.md).
+0.4.0 adds a project overview, independent media review and prepared delivery entries, source-scope exclusions and faster refresh, persistent brainstorm records, and the AR shorthand for autonomous execution with consolidated review. It retires the former live panel, HTTP host and bridge. Upgrade shared workspace readers before adopting collection exclusions, and migrate old panel launchers to the prepared entries. Eight responsibilities, existing Task identities and schema v1 remain supported. See the [changelog](CHANGELOG.md).
 
 Since 0.3.0, large settled operational receipts use lossless compression. Current tools read legacy receipts; versions before 0.3.0 cannot decode the compressed format. Upgrade the tools used by all clients sharing a project's operation store together; a package rollback does not convert stored receipts. Project documents retain their existing identities and locations.
 
@@ -64,24 +64,18 @@ For an adopted large scheme needing phased implementation, design uses a [Phased
 
 Responsibilities are selected for the request, not eight mandatory steps. Read the [Skills](plugins/gamecaden/skills), [standalone entry](plugins/gamecaden/SKILL.md), and [source conventions](plugins/gamecaden/shared/workspace.md). Notes provide basic project-local records; enhanced experience memory is not adopted. This package provides no background memory, automatic scheduler, or dedicated MCP server.
 
+For a known project, persistent brainstorm reuses the same-topic Task or creates a `kind: design` Task. Its compact `brainstorm.md` retains choices, grounds and open matters while adopted conclusions return to their responsible documents. See the [recording rules](plugins/gamecaden/skills/brainstorm/SKILL.md#persistent-brainstorm-records) and [anonymous example](plugins/gamecaden/examples/v1/brainstorm.md). Chat-only requests keep the discussion in the session.
+
 quick and standard are lightweight and regular management modes of the same Task, selected by actual delivery organization and maintenance needs. Standard can directly handle a clear small step; mode never lowers verification or acceptance requirements. See [Task modes](plugins/gamecaden/shared/records.md#selecting-the-management-mode).
 
-Views and independent handoffs add no Skill commands. The panel reads original sources; save JSON snapshots and handoffs when actually needed. Paths, refresh, and version retention follow [derived outputs](plugins/gamecaden/shared/derived-outputs.md). The current tool does not export the complete panel as static HTML or create new Markdown progress views.
+Use **AR** in chat as shorthand for the existing `autonomous-review` policy, **autonomous execution, consolidated review**. For example, `Use AR to complete T-023` or `AR, continue the current Stage`. The AI decides delegated choices, continues within scope, and supplies one consolidated review at that scope's delivery point under project-root `deliveries/`. The selection carries forward when continuing the same work. See [execution policy](plugins/gamecaden/shared/execution-policy.md) and [delivery layout](plugins/gamecaden/shared/delivery.md).
 
-## Optional panel and maintenance
+Views and independent handoffs add no Skill commands. Read original sources and save JSON snapshots and handoffs when needed; see [derived outputs](plugins/gamecaden/shared/derived-outputs.md).
 
-Reading Skill bodies requires no Python environment. Before actual project adoption, the first local I/O, or panel startup, check and prepare the isolated environment under [tool readiness](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation). The launcher requires Python 3.12+. Read the [panel guide](plugins/gamecaden/panels/README.md). Registered sources are read-only by default; technical checks, user acceptance, and runtime adoption remain distinct. The current panel interface is Chinese; this release supplies English workflow documentation rather than translated panel controls.
+## Optional project panels and local tools
 
-Maintenance checks require Python 3.12+ and Node.js:
-
-```sh
-python scripts/check.py --suite all
-```
-
-[Asset storage](plugins/gamecaden/shared/asset-storage.md) covers project versioning choices, bounded batch outputs, and retention at batch/use changes. It reuses original asset records and project rules; candidate selection alone does not dispose of other versions.
-
-[Validation](docs/validation.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+The optional [project overview](plugins/gamecaden/panels/overview/README.md) reads project sources and opens prepared play, review, and code graph targets. The [review kit](plugins/gamecaden/panels/review-kit/README.md) provides an independent content review surface. The former live panel and its HTTP host are retired. Reading Skills requires no Python. Prepare the environment for local tools under [tool readiness](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation). Technical checks, user acceptance, and runtime adoption remain distinct.
 
 ## License
 
-Gamecaden's own code and documentation use [MIT](LICENSE). Bundled ELK.js 0.12.0 retains EPL-2.0; third-party notices and licenses remain with their files.
+Gamecaden's own code and documentation use [MIT](LICENSE). The review kit includes three.js and fflate with their own MIT copyright and permission notices; see [third-party notices](plugins/gamecaden/THIRD_PARTY_NOTICES.md).

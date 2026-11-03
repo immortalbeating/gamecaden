@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 from workflow_formats import WorkflowError, json_load
-from workflow_panel_data import PanelDataError
+from workflow_read_model import WorkflowReadError
 
 
 def headings(body):
@@ -60,7 +60,7 @@ def build_navigation(gov):
             if errors: raise ValueError(errors[0].message)
             nav=model['navigation']; declarations[key]=nav
             node.update(navigation_domain=nav.get('domain'),navigation_responsibility=nav.get('responsibility'),navigation_source_key=key)
-        except (WorkflowError,PanelDataError,ValueError,TypeError) as exc:
+        except (WorkflowError,WorkflowReadError,ValueError,TypeError) as exc:
             gov.diagnostic('invalid_navigation',str(exc),key)
     for key,nav in declarations.items():
         if 'parent' not in nav: continue
@@ -80,7 +80,7 @@ def build_navigation(gov):
             if gov.nodes[parent]['kind']!='document': raise ValueError('Parent node is not a document')
             if parent==key: raise ValueError('A document cannot reference itself as its parent')
             candidates[key]=parent
-        except (WorkflowError,PanelDataError,ValueError,TypeError) as exc:
+        except (WorkflowError,WorkflowReadError,ValueError,TypeError) as exc:
             gov.diagnostic('invalid_navigation_parent',str(exc),key)
     cyclic=set()
     for start in candidates:

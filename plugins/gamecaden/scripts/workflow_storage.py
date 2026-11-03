@@ -100,7 +100,9 @@ def atomic_write(path, data, expected, guard):
         if physical.exists():
             os.chmod(temp, stat.S_IMODE(physical.stat().st_mode))
         guard(path)
-        require(file_revision(path) == expected, "revision_conflict", "Source changed before replacement", {"path": str(path)})
+        current = file_revision(path)
+        require(current == expected, "revision_conflict", "Source changed before replacement", {"path": str(path)},
+                {"expected_revision": expected, "actual_revision": current, "conflict_kind": "replacement"})
         os.replace(temp, physical)
         sync_directory(path.parent)
         require(physical.read_bytes() == data, "indeterminate", "Written content failed readback", {"path": str(path)})
@@ -305,8 +307,10 @@ class Store:
             for index, (plan, result) in enumerate(zip(value["plans"], value["writes"])):
                 for name, expected in value["guards"].items():
                     if name not in target_paths:
-                        require(file_revision(self.guard(Path(name))) == expected, "revision_conflict",
-                                "Referenced source changed during the operation", {"path": name})
+                        current = file_revision(self.guard(Path(name)))
+                        require(current == expected, "revision_conflict",
+                                "Referenced source changed during the operation", {"path": name},
+                                {"expected_revision": expected, "actual_revision": current, "conflict_kind": "guard"})
                 path = self.guard(Path(plan["path"]))
                 current = file_revision(path)
                 if current == plan["after"]:
@@ -315,8 +319,10 @@ class Store:
                     if not known_write and plan["before"] != plan["after"]:
                         result["note"] = "Expected bytes already present; no new replacement was performed."
                 else:
-                    require(result["status"] != "written", "revision_conflict", "A previously written result was changed/reverted; preserved it", {"path": str(path)})
-                    require(current == plan["before"], "revision_conflict", "Source changed; preserved current file", {"path": str(path)})
+                    require(result["status"] != "written", "revision_conflict", "A previously written result was changed/reverted; preserved it", {"path": str(path)},
+                            {"expected_revision": plan["after"], "actual_revision": current, "conflict_kind": "written_result"})
+                    require(current == plan["before"], "revision_conflict", "Source changed; preserved current file", {"path": str(path)},
+                            {"expected_revision": plan["before"], "actual_revision": current, "conflict_kind": "write_target"})
                     self.checkpoint(f"before_write:{index}", value)
                     atomic_write(path, base64.b64decode(plan["content"]), plan["before"], self.guard)
                     self.checkpoint(f"after_replace:{index}", value)

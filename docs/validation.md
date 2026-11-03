@@ -6,7 +6,7 @@ Program checks, host discovery, model behavior, game runtime, user acceptance, a
 <a id="仓库检查"></a>
 ## Repository checks
 
-Run from the repository root using Python 3.12+ and Node.js. For panel/I/O dependencies, prepare an isolated environment under the [panel guide](../plugins/gamecaden/panels/README.md), then run with its interpreter:
+Run from the repository root using Python 3.12+ and Node.js. For I/O and governance dependencies, prepare the isolated environment under [local tool readiness](../plugins/gamecaden/shared/local-io.md#1-environment-and-invocation), then run with its interpreter:
 
 ```sh
 python scripts/check.py --suite all
@@ -19,7 +19,130 @@ python scripts/check.py --suite core
 python scripts/check.py --suite distribution
 ```
 
-The entry point and `--help` define actual suites. Contract checks verify interfaces/file relationships; core regression checks I/O, governance, and panel models; distribution checks builds, integrity, installation, and recovery. Before release, run the complete suite and retain the environment, commands, actual results, and uncovered scope. Material-language behavior requires inspecting actual generated documents, including headings/labels, not only response language or tool exit codes.
+The entry point and `--help` define actual suites. Contract checks verify interfaces/file relationships; core regression checks I/O, governance, source models and review entries; distribution checks builds, integrity, installation, and recovery. Before release, run the complete suite and retain the environment, commands, actual results, and uncovered scope. Material-language behavior requires inspecting actual generated documents, including headings/labels, not only response language or tool exit codes.
+
+Optional isolated browser integration runs separately in a maintenance environment with Playwright and Chromium installed: `python -B -X utf8 -m unittest discover -s tests -p test_review_browser.py -v`. It reports an explicit skip when that optional environment is absent. Its virtual DOM input and layout checks do not establish GPU appearance or physical desktop behavior; inspect actual raster output separately.
+
+## 0.4.0 release candidate — 2026-11-04
+
+The frozen 0.4.0 source ran `python -B -X utf8 scripts/check.py --suite all` with the prepared Python 3.14.5 runtime on Windows. It exited 0: core completed 226 cases (225 passed, one unavailable file-symlink case skipped) in 206.034 seconds; distribution completed 45 cases (44 passed, one unavailable file-symlink case skipped) in 356.094 seconds; all 36 JavaScript cases passed. Contracts, source integrity and two deterministic builds passed. A final staged whitespace check removed one trailing blank line from a reader and its test; executable code was unchanged. Final source integrity and two deterministic builds were rechecked. The 189-resource package has digest `7403a37b90d42e08a8fab3980dfecb03e8c575817f0aa330f9769ad633b42bda` and archive SHA-256 `7d3d77b23c6dcea5d18c3ab0a3e3832072893fa022409e07f5ddebddc28920b3`.
+
+The separate `python -B -X utf8 -m unittest discover -s tests -p test_review_browser.py -v` run passed all ten isolated Chromium cases in 13.516 seconds. The unchanged raster implementation retains the bounded GPU observations below; these DOM checks do not add GPU or user-acceptance coverage. An independent read-only release review checked the public content, compatibility statements, current invocation references and review timing. Private project trials, detailed measurements and local detector settings remain outside the public history. Native host updates and project adoption require their own verification after publication.
+
+Earlier candidate checks below retain their original source versions and test scope.
+
+## Unreleased workflow structure and AR — 2026-11-04
+
+The existing autonomous execution and consolidated review policy now accepts AR as a chat shorthand for `autonomous-review`. Saved scope carries forward during continuation. The selected scope's executor prepares one review when its candidate and evidence are ready for delivery or reserved acceptance. Original work retains any outstanding acceptance. Straightforward delivery can finish in its current responsibility, single-delivery steps use Task plans, established asset pipelines reuse their arrangement, and Git closure distinguishes product delivery from synchronization of the closure records.
+
+An independent read-only review checked eight continuation, decision, review, planning, asset, and Git scenarios. A follow-up resolved the review-before-user-acceptance cycle. Source contracts, 91 section links, modified Skill identities, and whitespace checks passed. The structural analysis and scenario review concern instructions and responsibilities. Host adoption and long-running model behavior need their corresponding execution evidence.
+
+With prepared Python 3.14.5 on Windows, `python -B -X utf8 scripts/check.py --suite all` completed 226 core tests with 225 passes and one unavailable file-symlink case skipped, in 224.511 seconds. The 45 distribution tests had 43 passes, one skip, and one archive-content comparison failure because the mode wording changed after that suite copied its source. The final-source rerun of `DistributionTests.test_standalone_and_shared_dependencies_retained_in_archive` passed in 16.587 seconds. Test assertions were retained. All 36 JavaScript tests then passed, and two final builds produced identical manifests and archive bytes. Final source verification passed at digest `b383cec5b70cb9f9542620d9edbff949d758911816746a587fe5392c78a994f4`, with 189 resources. These are local candidate checks.
+
+## Unreleased project overview — 2026-11-03
+
+Overview regression checks cover registered sources, stale revisions, fixed launch actions, loopback request boundaries, retained native build dependencies, and Lens version and project identity. The review browser suite checks exact item and candidate selection and rejects a changed manifest.
+
+Windows integration used an anonymous adopted workspace and an isolated Chromium browser with ANGLE D3D11. It exercised the prepared local entry, all six pages, separate current and retained Web targets, an exact review candidate, local feedback export, and reopening with the same address after preparing an updated target declaration. A console-free test executable exercised native launch, process reuse, and a changed build dependency. An isolated CBM 0.12.1 index exercised standby startup, reuse, stale detection, and a native refresh that returned to ready.
+
+These checks cover toolkit behavior and anonymous fixtures. Project-specific runtime targets, user experience and native macOS and Linux execution are checked when adopting the entry.
+
+With the prepared Python 3.14.5 runtime, the first `python -B -X utf8 scripts/check.py --suite all` run passed contracts and 218 of 219 core cases, with one unavailable symlink case skipped. The 45-case distribution run found one failing direct-entry readiness case and one unavailable symlink case. The readiness fix was followed by a passing targeted rerun and another successful Windows integration run. The 36 Node tests and 10 review browser tests passed separately. Two builds of the final 189-resource package had identical manifests and archive digests. The full suite was not repeated after the focused readiness and launch-feedback changes.
+
+The delivery-guidance follow-up ran `python -B -X utf8 scripts/check.py --suite core` with the prepared runtime. Contracts and the package inventory passed, with 219 passing tests and one unavailable symlink case skipped. Added coverage verifies that a local host serves the linked round page before collecting sources, and that guidance comes only from the corresponding report, including omission for legacy reports.
+
+## Unreleased delivery preflight — 2026-11-04
+
+The prepared Python 3.14.5 runtime ran `python -B -X utf8 scripts/check.py --suite core` on Windows. Package inventory and contracts passed. The core suite completed 222 cases with 221 passes and one unavailable file-symlink case skipped. The overview regressions cover retained reports at their original paths, conflict with a standard round, report digest changes, scoped checks without a record inventory scan, missing Web identity, served build mismatch, and native dependency changes.
+
+## Unreleased overview refresh cost — 2026-11-04
+
+The current implementation retains the service's in-memory summary and collects again after a service restart. Bounded source registration and coalesced checks are implemented; persistent caches and file-level incremental parsing remain outside this release. Refresh failures retain the previous published snapshot. Targeted regressions cover same-size and same-mtime changes, membership and pending-operation changes during assembly, publication failure, and a workspace attempting to rebind the host to another project. Private source data and measurement details remain outside the public package.
+
+With the prepared Python 3.14.5 runtime, `python -B -X utf8 scripts/check.py --suite core` exited 0 with 225 passing tests and one unavailable Windows file-symlink case skipped, in 186.485 seconds. Package inventory and contract checks passed. A read-only independent review identified the missing refresh-time root check, which was repaired and covered by the passing regression.
+
+## Unreleased collapsible review toolbars — 2026-11-02
+
+The selected raster-viewer layout separates basic viewing controls from a shared function row. Display-aid and comparison buttons keep stable columns, with titles/actions above complete status summaries. At 480 pixels of viewer width or below they stack; a single candidate gets one full-width button. Detailed settings still collapse independently. Layout preferences are stored separately from decisions; collapsing does not change media, overlays or feedback identity. Candidate switches keep the reference distinct. A late reference load preserves disclosure focus and native Space activation.
+
+`python -B -X utf8 -m unittest discover -s tests -p test_review_browser.py -v` passed all nine isolated Chromium cases (10.434 seconds). Coverage includes independent collapse, retained overlays/channel/frame/decision, layout-preference reload, Chinese summaries and shortcuts, distinct references after candidate switches, single-candidate media and a deliberately blocked reference request. The added function-row case uses all aids and a long reference label at 1280, 1100, 1024, 736 and 360 pixels, checking stable paired/stacked positions, complete labels and body bounds. Other layout assertions keep expanded rows, stage, timeline and inspector in order. Raster inspection additionally exposed an intrinsic timeline width expanding a narrow grid column; an explicit minmax column and wrapping narrow timeline passed the final bounds tests and raster recheck.
+
+With the prepared Python 3.14.5 runtime, `python -B -X utf8 scripts/check.py --suite distribution` exited 0: 45 cases, one unavailable file-symlink case skipped (279.045 seconds). The final responsive CSS correction was followed by all nine browser cases, source contracts, inventory verification and two deterministic builds passing again. The package still has 181 resources at version 0.3.2. Unchanged core/I/O and pure-analysis results from the previous batch were reused; `--suite all` was not rerun for this UI change.
+
+Hidden in-app-browser raster inspection of the shared function row covered 1280 by 720 and 360 by 900, expanded/closed settings, all enabled aids, paired/stacked buttons, grid/Alpha/comparison and current/reference labels. The preceding collapse implementation separately inspected the existing GLB controls/preview. Browser input was virtual DOM input without system-cursor movement or desktop focus. These bounded checks do not establish other GPU/browser or physical-device behavior. No external project, installed copy, commit, push or release was updated.
+
+## Unreleased review-kit integration and panel retirement — 2026-11-01
+
+The former live frontend, HTTP host and bridge were retired after a verified local archive. Source readers and two-pass revision guards were retained under neutral names; source I/O, governance and navigation keep their original scope and recovery semantics. Current presentation uses the optional static review kit. The project helper and anonymous adapter prepare a stable entry without running generation or builds when opened; feedback preflight remains read-only.
+
+On Windows with prepared Python 3.14.5, `python -B -X utf8 scripts/check.py --suite all` exited 0: core ran 213 cases with one file-symlink case skipped (225.165 seconds), distribution ran 45 with one file-symlink case skipped (324.702 seconds), and all 36 Node cases passed. Dedicated retired-host tests were removed; source reading, snapshot guards and revision checks retain regression coverage.
+
+Final browser inspection found stale annotation guidance after switching comparison/resampled views. Its failing reproduction was retained, the inspector refresh was repaired, and the isolated standards-mode Chromium suite then passed all five cases. This suite covers interpretation and actual-byte staleness, hashed data-image display, live embed reopening, real font-version isolation, rich-text overflow, shared-dependency invalidation and mode-specific guidance. A small local-URL query/fragment fix was also followed by all three entry-helper cases passing. The unchanged Python I/O/distribution results were reused; final Node checks passed 36/36 and final contracts, inventory verification and two deterministic builds passed at 181 resources, version 0.3.2.
+
+Hidden in-app-browser inspection at 1280 by 720 covered current/reference labels, inspection expansion, flicker identity, readable export counts and corrected rich-text overflow. An actual anonymous adapter-to-entry run opened and reused its loopback service; feedback exported by the page passed local source/dependency preflight with `writtenBack: false`. Independent review confirmed the shared-dependency fix; a separate screenshot/source UI review found no material desktop regression, while its unavailable live browser was recorded as a limit. These are isolated DOM/layout/raster observations, without system-cursor movement or desktop focus requests.
+
+No external game, installed copy, commit, push or release was updated. Browser checks do not establish physical device behavior, other GPU/browser coverage or user visual acceptance. POSIX launchers were generated and inspected, not executed on macOS/Linux. Earlier review-kit evidence below remains historical.
+
+## Unreleased review kit — 2026-11-01
+
+`panels/review-kit/` adds a static review page and `gamecaden.review-manifest.v1` schema; `tests/test_review_kit.mjs` covers the pure analysis module (29 tests) and runs under `--suite all`.
+
+On Windows with the prepared Python 3.14.5 runtime, `python -B -X utf8 scripts/check.py --suite all` exited 0 after the final changes: contracts passed, core ran 225 cases with one symlink case skipped (215.269 seconds), distribution ran 45 cases with one file-symlink case skipped (323.984 seconds), and the 46 Node tests passed. The system interpreter without `ruamel.yaml` cannot import the core modules, so runs under it are not counted. Final package verification passed at version 0.3.2 with 188 resources, including the unmodified three.js 0.180.0 and fflate files.
+
+An independent read-only review (Codex `gpt-6.1-sol`, max reasoning) reported 16 findings, all confirmed against the code and fixed: candidate digests now cover candidate/media file digests (conflicts reject the manifest), shown normal maps and computed text/data content; models report URI-referenced resources outside the digest; slow text/model loads no longer replace a newer candidate; edited stale drafts drop old regions; annotate mode keeps playback paused and binds the starting frame; layers no longer accept source-pixel regions; display modes keep original model materials; text lines are measured at natural height in the visible box's layout, and a failed font load is shown and never passed; declared bounds pass only when every non-empty frame was compared; zero model budgets apply; color counting reaches past the budget; waveforms cover every sample; draft entries use a prototype-free dictionary; the project adapter rebases URLs on its output folder. The reviewer could not run a browser, so those cases were rechecked here with an anonymous fixture in local Chromium over `127.0.0.1` (model material round trip, text fit/fallback font, content-digest staleness and export, `__proto__` persistence, paused annotation across versions). Other engines, GPU differences, the game's own text renderer and user acceptance were not checked.
+
+A later batch added video, Tiled map and same-origin embed kinds, FBX/OBJ models, a spectrogram, BS.1770 integrated loudness and a loop-seam check. Loudness matches the 997 Hz references (mono -3.01, stereo 0.00, -20 dB -23.01 LUFS) at 48 and 44.1 kHz in Node tests. An anonymous fixture exercised each kind in local Chromium: four tile flips checked pixel by pixel with an asymmetric marker, invalid gid, empty and undeclared-file reports, frame stepping and note timestamps on a VP9 clip, a clicking loop seam, a hand-written ASCII FBX and an OBJ cube, and a sandboxed preview page with its dependency digest; a batch check of 13 items gave the designed statuses with no console errors. Binary or textured/animated FBX, infinite Tiled chunks, image layers and real Spine/Live2D runtimes were not exercised.
+
+## Unreleased version-control inclusion — 2026-10-31
+
+Storage guidance now selects inclusion before Git/LFS handling, supports separate Git and LFS hosts, and connects output exclusions, scoped staging checks and recovery. The two Skill entrypoints reference this shared rule; existing batch limits, retention decisions and restore-reader guidance remain unchanged. No runtime code, schema or version field changed.
+
+On Windows with Python 3.14.5, `python -B -X utf8 scripts/check.py --suite distribution` completed 45 cases in 276.005 seconds: 42 passed, two failed because the selected system interpreter lacked dependencies in isolated subprocesses, and one unavailable file-symlink case was skipped. Read-only runtime probes confirmed the missing system dependencies and an already-ready managed environment. Rerunning only `RuntimeTests.test_native_io_stdin_replay_and_exit_code_are_preserved` and `RuntimeTests.test_selected_runtime_versions_must_meet_actual_requirements` with that prepared interpreter passed both cases in 5.871 seconds, exit 0. Assertions and runtime code were unchanged; the other passing results remain applicable.
+
+Both changed Skills passed format validation. All eleven changed documents passed 115 local-link target checks. An isolated Git fixture verified the published example rules for three LFS paths, five ordinary-source/record paths and two excluded output paths. Independent read-only planning covered four anonymous cases, with a follow-up check of shared commit history and split hosting; these observations do not establish project execution or automatic compliance.
+
+Final package verification passed at version 0.3.2 with the same 163 resources; only the six intended instruction/template/example resources changed. No real LFS transfer/remote restore, game run, installed-copy update, commit, push or release is claimed.
+
+## Unreleased project layout guidance — 2026-10-31
+
+Directory guidance now establishes one project arrangement in existing architecture/Spec/rules, reuses it for actual output routing, and connects record, asset-storage and delivery conventions. Four anonymous engine illustrations and a conditional rules-template section distinguish shared surroundings, native runtime paths, production inputs, temporary runs and retained evidence. This batch changes instructions and examples, with no new schema fields, runtime code, launcher or panel implementation.
+
+On Windows with the prepared Python 3.14.5 runtime, `python -B -X utf8 scripts/check.py --suite distribution` exited 0: 45 cases, 44 passed and one unavailable file-symlink case skipped (260.313 seconds). The four changed Skills passed format validation. Independent source review and three read-only planning scenarios covered a local label fix, an existing Web layout with a specialized endurance check/shared sprite, and a planned Unity setup without an actual engine project. These are instruction-reading observations, not engine execution or host-adoption evidence.
+
+After completing the Godot auxiliary-directory example, final package inventory/contracts, changed-document links and CRLF-aware whitespace checks passed. No game-runtime, visual or user-acceptance result is claimed. Package versions remain 0.3.2; no installed copy, commit, push or release was updated. Any separately authorized project maintenance is outside the public package and is not validation of automatic workflow adoption.
+
+## Unreleased scoped I/O and autonomous delivery — 2026-10-31
+
+The source adds creation-only attachment naming checks, conflict details, delayed stderr progress, per-request discovery reuse, explicit output-directory exclusions and read-only CLI batches. User-selected autonomous execution produces one consolidated review per selected scope under project-root deliveries/, with a short template and anonymous example; handoffs/ retains context-transfer responsibility. Entry implementation remains deferred.
+
+On Windows with Python 3.14.5, both commands exited 0:
+
+```sh
+python -B -X utf8 scripts/check.py --suite core
+python -B -X utf8 scripts/check.py --suite distribution
+```
+
+Core completed 225 cases: 224 passed and one unavailable file-symlink case skipped (215.778 seconds). Distribution/runtime completed 45 cases: 44 passed and the same unavailable capability skipped (260.187 seconds). Regressions cover source pruning without reading producer payloads, explicit dependency conflicts, creation/view scan reuse, preserved historical names, raw read-only outputs, structured batch failures and verified receipt-cache reuse. Existing recovery, concurrency and panel cases passed.
+
+Six changed Skills passed format validation. Independent read-only code review found no remaining material issue after targeted repairs. Three instruction-reading scenarios retained Stage-level review, ordinary quick closure and existing cost constraints; these are planning observations, not project execution. Final inventory/contracts and whitespace checks passed. No end-to-end project speedup, game run, visual acceptance or host adoption is claimed. Versions remain 0.3.2; no installed copy, external project, commit, push or release was updated.
+
+## Unreleased focused verification wording — 2026-10-30
+
+Two prose clarifications are retained: persistence checks follow affected saved data or save/load behavior, rather than reward/equipment/economy terms alone; adequate original Task sections or existing reports fulfill result retention, with a separate report used for explicit requests, separate delivery or needed cross-work reuse. The records rule and verify entry use the same retention convention.
+
+This confirmed change updates three existing instruction resources. Program code, schemas, the existing panel and shared independent-review/measurement conventions are unchanged. Package versions remain 0.3.2; no installed copy, external project, commit, push or release was updated.
+
+On Windows with the prepared Python 3.14.5 runtime, `python -B -X utf8 scripts/check.py --suite core` exited 0: 200 tests, 199 passes and one unavailable file-symlink case skipped. Source inventory/contracts, verify Skill format and a CRLF-aware whitespace check passed. This confirms repository integrity; it does not establish new model-behavior, game-runtime or user-acceptance results.
+
+## Unreleased brainstorm records — 2026-10-29
+
+Persistent brainstorm now reuses a same-topic Task or creates an existing `kind: design` Task, with a compact ordinary `brainstorm.md` attachment. Explicit chat-only/read-only and no-project conversations retain their boundaries. Adopted conclusions return to their responsible sources; choice grounds and unresolved matters remain in the attachment. The change adds a template and anonymous writing example, without new Task fields, schemas, lifecycle states or runtime code.
+
+On Windows with the prepared Python 3.14.5 runtime, `python -B -X utf8 scripts/check.py --suite core` exited 0: 200 tests, 199 passes and one unavailable symlink case skipped. The three changed Skills passed `skill-creator` format validation, and a CRLF-aware whitespace check passed. After a wording clarification protecting reused Task bodies, source inventory/contracts, Skill formats and changed-document links were checked again; the unchanged runtime regression results remain applicable.
+
+An independent executor without inherited discussion context performed four anonymous requests against disposable project copies: a new direction discussion, an existing asset Task, explicit chat-only discussion and discussion without an actual project. Seventeen record I/O calls and readbacks returned `ok`; two earlier reads used an incorrect relative base, returned `not_found`, and were corrected. Inspection of actual outputs confirmed a new active design Task with an attachment, retention of the existing Task metadata and A/B commitments, unchanged Epics/game files, byte-identical chat-only project files and an untouched no-project folder. A subsequent answer updated the same existing Task and attachment through six successful I/O calls/readbacks, preserving the unselected duration without inventing a millisecond value. A separate read-only source review found no required contract repair; its optional Task-body wording clarification was adopted.
+
+These are bounded local I/O and model-behavior observations, without a baseline comparison, measured efficiency improvement, native-host discovery test, game execution or user acceptance. Raw case inputs, responses and receipts remain outside the public package/history. Package versions remain 0.3.2, with only the working source inventory refreshed. No installed copy, external project, commit, push or release was updated; release validation is deferred to the later combined update.
 
 ## v0.3.2 release validation
 

@@ -10,7 +10,7 @@ After a request starts in the correct project, the host loads effective project 
 
 Users usually need only say “continue the previous work” or “continue T-012”, without retelling the whole project. Ask further only when the project is unbound, work cannot be located or a substantive choice exists. When a Skill is not installed, guidance is not effectively loaded or records are not saved, do not promise that this automatic reading path is available.
 
-A blank session alone does not start implementation. For progress queries, restore enough context to answer; advance according to effective tasks and scope only when continuation is requested. For explicit fallback, users can select an actually installed flow Skill or provide a project/Task path; do not cite an uninstalled command as if it were an automatic capability.
+A new session needs a continuation request to start advancing saved work. For a standalone progress query, restore enough context to answer. During ongoing authorized execution, answer status questions and continue unless the user stops or changes that work. Users can explicitly select an installed flow Skill or provide the project/Task path when automatic discovery is unavailable.
 
 Save task records promptly at important results, scope changes, deferral/cancellation and handoff. After abrupt interruption, only persisted content and facts verifiable from the current situation can be reliably restored; automatic recovery of unsaved conversation, temporary state or decisions cannot be guaranteed. Check persistent records, effective entrypoints and new-session restoration verification separately.
 
@@ -26,8 +26,6 @@ When enumerating candidates with paginated tools, finish the relevant query befo
 With multiple candidates, compare goals, scope, runtime roots and original management sources, rather than selecting by last-modified date. Offer concise choices only when substantive ambiguity remains, listing actual work identifiers and differences.
 
 Also read the original Task's current advancement constraints: explicitly deferred or cancelled work cannot execute automatically merely because it remains in a list. Select directly when existing priorities, dependencies and current intent suffice; multiple candidates alone do not necessarily require a question. Explicit resumption of a Task can lift that user deferral; other necessary conditions continue to apply.
-
-The current request may only query status or may change original scope. A status question during active execution does not automatically revoke the original implementation request; an independent read-only status request does not automatically authorize subsequent implementation.
 
 <a id="2-核对当前现场"></a>
 ## 2. Check the current situation
@@ -45,6 +43,8 @@ When restoring or switching worktrees, compare currently effective guidance/entr
 ## 3. Restore sufficient context
 
 Read the Task's current results, unfinished items and next step first, then relevant Epic/Spec/design and evidence/decisions required by the current action. Read history only when differences need explanation; restoration does not justify loading every Task, log and parking lot.
+
+Restore any saved [AR execution policy](../../../shared/execution-policy.md) from this Task or its referenced Stage/goal, including its scope and user-reserved decisions. A continuation request carries that selection forward until its scope ends or the user changes it.
 
 When original work cites [PDP](../../../shared/phased-development.md), read only the current Stage and necessary adjacent prerequisites, continuing under the original Task's Epic ownership. Complete relevant entrypoints when missing sources affect stage/version route arrangements; independent local repairs do not thereby migrate the entire project.
 

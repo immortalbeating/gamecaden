@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gamecaden.local/schemas/review-manifest-v1.json",
+  "title": "Gamecaden review manifest v1",
+  "type": "object",
+  "required": ["schema", "review", "items"],
+  "properties": {
+    "schema": { "const": "gamecaden.review-manifest.v1" },
+    "review": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "round": { "type": ["integer", "string"] },
+        "language": { "type": "string", "description": "BCP 47 tag; zh* selects Chinese controls, anything else English." },
+        "generatedAt": { "type": "string" },
+        "baseline": {
+          "type": "object",
+          "properties": {
+            "label": { "type": "string" },
+            "refs": { "type": "array", "items": { "$ref": "#/$defs/ref" } }
+          }
+        },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "backdrops": {
+          "type": "array",
+          "description": "In-game screenshots offered as stage backgrounds.",
+          "items": { "type": "object", "required": ["id", "url"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "url": { "type": "string" } } }
+        },
+        "context": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label"],
+            "properties": { "label": { "type": "string" }, "status": { "type": "string" }, "url": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "label": { "type": "string" } } }
+    },
+    "aspects": {
+      "type": "object",
+      "description": "Aspect choices keyed by group id or media kind; the group key wins.",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "label": { "type": "string" } } }
+      }
+    },
+    "specs": {
+      "type": "object",
+      "description": "Check thresholds keyed by group id; item.spec overrides them.",
+      "additionalProperties": { "$ref": "#/$defs/spec" }
+    },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": { "label": { "type": "string" }, "path": { "type": "string" }, "sha256": { "type": "string" }, "url": { "type": "string" } }
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "alphaThreshold": { "type": "integer", "minimum": 1, "maximum": 255, "description": "Minimum alpha counted as visible for bounds, foot and drift; above 1 also reports pixels outside those bounds." },
+        "allowStray": { "type": "boolean", "description": "false turns pixels outside the threshold bounds into a warning." },
+        "allowSemiTransparent": { "type": "boolean" },
+        "maxColors": { "type": "integer", "minimum": 1 },
+        "footTolerance": { "type": "number", "minimum": 0 },
+        "tileX": { "type": "boolean" },
+        "seamTolerance": { "type": "number", "minimum": 0 },
+        "maxLeadMs": { "type": ["number", "null"], "description": "null disables the leading-silence warning (for music)." },
+        "tileY": { "type": "boolean" },
+        "palette": { "type": "array", "items": { "type": "string", "pattern": "^#?[0-9a-fA-F]{6}$" }, "description": "Allowed RGB colours; other visible pixels are counted and can be highlighted." },
+        "previewSizes": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Longest-side sizes at which an image is shown downscaled, as the game displays it." },
+        "groundTolerance": { "type": "number", "minimum": 0, "description": "Model units the lowest point may sit away from y = 0." },
+        "targetLufs": { "type": ["number", "null"], "description": "Integrated loudness target (BS.1770); without it loudness is reported only." },
+        "lufsTolerance": { "type": "number", "minimum": 0 },
+        "loopLevelDb": { "type": "number", "minimum": 0, "description": "Allowed level change across the loop point of looping audio." }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["url"],
+      "description": "A file the media depends on; its sha256 joins the candidate digest.",
+      "properties": { "url": { "type": "string" }, "sha256": { "type": "string" }, "label": { "type": "string" } }
+    },
+    "item": {
+      "type": "object",
+      "required": ["id", "candidates"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "group": { "type": "string" },
+        "set": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "description": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "meta": { "type": "object" },
+        "spec": { "$ref": "#/$defs/spec" },
+        "refs": { "type": "array", "items": { "$ref": "#/$defs/ref" } },
+        "candidates": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/candidate" } }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "required": ["id", "media"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "sha256": { "type": "string", "description": "File digest for file media (must equal media.sha256 when both are given); an explicit content identity for other kinds." },
+        "source": { "$ref": "#/$defs/ref" },
+        "media": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["kind", "url", "frameWidth", "frameHeight", "frameCount"],
+              "properties": {
+                "kind": { "const": "sprite" }, "url": { "type": "string" }, "sha256": { "type": "string" }, "bytes": { "type": "integer" },
+                "width": { "type": "integer" }, "height": { "type": "integer" },
+                "frameWidth": { "type": "integer", "minimum": 1 }, "frameHeight": { "type": "integer", "minimum": 1 }, "frameCount": { "type": "integer", "minimum": 1 },
+                "fps": { "type": "number", "exclusiveMinimum": 0 }, "frameDurationsMs": { "type": "array", "items": { "type": "number" } }, "loop": { "type": "boolean" },
+                "pivot": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                "frameBounds": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 } },
+                "markers": { "type": "array", "items": { "type": "object", "required": ["frame"], "properties": { "frame": { "type": "integer" }, "label": { "type": "string" } } } }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "url"],
+              "properties": {
+                "kind": { "const": "image" }, "url": { "type": "string" }, "sha256": { "type": "string" }, "bytes": { "type": "integer" }, "width": { "type": "integer" }, "height": { "type": "integer" },
+                "normalUrl": { "type": "string", "description": "Tangent-space normal map for lighting preview and normal checks." },
+                "normalSha256": { "type": "string" },
+                "slice": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 4, "maxItems": 4, "description": "Nine-slice margins: left, top, right, bottom." }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "languages"],
+              "properties": {
+                "kind": { "const": "text" },
+                "languages": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" }, "description": "Text per language tag; the first one is the placeholder reference." },
+                "markup": { "enum": ["none", "bbcode", "tmp"] },
+                "speaker": { "type": "string" },
+                "box": { "type": "object", "properties": { "width": { "type": "number", "exclusiveMinimum": 0 }, "height": { "type": "number", "exclusiveMinimum": 0 }, "padding": { "type": "number", "minimum": 0 } } },
+                "font": { "type": "object", "properties": { "family": { "type": "string" }, "url": { "type": "string" }, "sha256": { "type": "string" }, "size": { "type": "number", "exclusiveMinimum": 0 }, "lineHeight": { "type": "number", "exclusiveMinimum": 0 } } },
+                "maxLines": { "type": "integer", "minimum": 1 },
+                "maxChars": { "type": "integer", "minimum": 1 }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "url"],
+              "properties": {
+                "kind": { "const": "model" }, "url": { "type": "string", "description": "glTF 2.0 (.glb, or .gltf with resolvable resources), FBX or OBJ." }, "sha256": { "type": "string" }, "bytes": { "type": "integer" },
+                "format": { "enum": ["glb", "gltf", "fbx", "obj"], "description": "Defaults to the URL extension." }, "poster": { "type": "string" },
+                "budget": { "type": "object", "properties": { "triangles": { "type": "integer", "minimum": 1 }, "materials": { "type": "integer", "minimum": 1 }, "textures": { "type": "integer", "minimum": 0 } } }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "layers"],
+              "properties": {
+                "kind": { "const": "layers" },
+                "layers": {
+                  "type": "array", "minItems": 1,
+                  "items": { "type": "object", "required": ["id", "url"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "url": { "type": "string" }, "sha256": { "type": "string" }, "parallax": { "type": "number" } } }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "url"],
+              "properties": { "kind": { "const": "audio" }, "url": { "type": "string" }, "sha256": { "type": "string" }, "bytes": { "type": "integer" }, "loop": { "type": "boolean", "description": "Looping audio also gets a loop-seam check." } }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "url"],
+              "properties": {
+                "kind": { "const": "video" }, "url": { "type": "string", "description": "A format the browser decodes (WebM, MP4/H.264)." }, "sha256": { "type": "string" }, "bytes": { "type": "integer" },
+                "width": { "type": "integer" }, "height": { "type": "integer" }, "fps": { "type": "number", "exclusiveMinimum": 0, "description": "Frame stepping rate; 30 is assumed when absent." },
+                "durationMs": { "type": "number", "exclusiveMinimum": 0 }, "loop": { "type": "boolean" }, "poster": { "type": "string" }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "url"],
+              "properties": {
+                "kind": { "const": "tilemap" }, "url": { "type": "string", "description": "Tiled JSON map (.tmj); tilesets may be embedded or external .tsj." }, "sha256": { "type": "string" },
+                "files": { "type": "array", "items": { "$ref": "#/$defs/file" }, "description": "Tilesets and images the map uses; undeclared ones are reported as outside the digest." },
+                "poster": { "type": "string" }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "url"],
+              "properties": {
+                "kind": { "const": "embed" }, "url": { "type": "string", "description": "Same-origin preview page built with the project's own runtime (Spine, Live2D, DragonBones, engine web export)." },
+                "sha256": { "type": "string" }, "files": { "type": "array", "items": { "$ref": "#/$defs/file" }, "description": "Reviewed content files the page loads (skeleton, atlas, textures)." },
+                "width": { "type": "integer" }, "height": { "type": "integer" }, "poster": { "type": "string" }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind"],
+              "properties": {
+                "kind": { "const": "data" }, "text": { "type": "string" }, "fields": { "type": "object" },
+                "images": { "type": "array", "items": { "type": "object", "required": ["url"], "properties": { "label": { "type": "string" }, "url": { "type": "string" }, "sha256": { "type": "string" } } } }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

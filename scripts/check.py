@@ -43,7 +43,7 @@ def main():
         node = shutil.which('node')
         if not node:
             parser.error('Node.js is needed for --suite all (JavaScript regression).')
-        if not run([node, '--test', str(ROOT / 'tests/test_panel_refresh.mjs')]):
+        if not run([node, '--test', str(ROOT / 'tests/test_review_kit.mjs'), str(ROOT / 'tests/test_review_identity.mjs')]):
             return 1
         (ROOT / 'dist').mkdir(exist_ok=True)
         folder = Path(tempfile.mkdtemp(prefix='rebuild-', dir=ROOT / 'dist'))

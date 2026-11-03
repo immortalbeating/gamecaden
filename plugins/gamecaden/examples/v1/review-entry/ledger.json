@@ -1,0 +1,6 @@
+{
+  "version": "sample-ledger-r1",
+  "items": [
+    {"id": "sample-hero", "candidateId": "sample-v1", "title": "Sample hero", "file": "media/sample.png"}
+  ]
+}

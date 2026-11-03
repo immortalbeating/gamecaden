@@ -5,7 +5,7 @@ mode: "{{actual_mode}}"
 kind: "{{kind}}"
 status: "{{actual_status}}"
 epic: null
-# Add depends_on and related as actually needed; omit dependencies when none exist.
+# Add depends_on and related only when needed. For user-selected autonomous execution, add extensions.execution_policy: autonomous-review.
 ---
 
 # {{title}}

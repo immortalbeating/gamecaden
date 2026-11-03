@@ -41,11 +41,13 @@ Read init only for these adoption/location needs; it returns roots, original sou
 
 Reuse the original Task for repairs, supplementary checks and local adjustments. For creation, splitting or changed organization, use [Task modes](../../shared/records.md#selecting-the-management-mode); for restoration, use the [continuation reference](references/resume.md).
 
-Read known sources directly. Use [derived views](../../shared/panel-workflow.md) for cross-record discovery or overviews when needed, then read back original sources and matching constraints.
+When the current request or original work selects autonomous execution with consolidated review (**AR**, `autonomous-review`), apply the [execution policy](../../shared/execution-policy.md) to its Task, Stage or goal, retaining the selected scope during continuation.
+
+Keep known carrier paths for subsequent reads/updates. Use [derived views](../../shared/source-reading.md) for cross-record discovery or overviews when needed, then read back original sources and matching constraints.
 
 When the user adds content, changes goals, requests deferral or abandonment of ongoing work, read [Change handling](references/change-work.md). Handle the relationship to the original delivery first, then decide on expansion, upgrade, splitting, replacement or cancellation; do not treat every new message as a new task.
 
-Coordinate independently deliverable results through an Epic when shared scope/integration needs it. Discussion, one-off status answers and maintenance of management objects do not create Tasks automatically. The model chooses mode by real maintenance needs; verification is a separate judgment. Retain external systems' original conventions and lifecycle.
+Coordinate independently deliverable results through an Epic when shared scope/integration needs it. Persistent brainstorm uses its [discussion-record rules](../brainstorm/SKILL.md#persistent-brainstorm-records); other discussion, one-off status answers and maintenance of management objects do not create Tasks automatically. The model chooses mode by real maintenance needs; verification is a separate judgment. Retain external systems' original conventions and lifecycle.
 
 <a id="4-选择本次动作并实际推进"></a>
 ## 4. Choose and actually advance the current action
@@ -55,22 +57,24 @@ Use changed objects, actual consumers and delivery stage to select effective gro
 | Request and materials | Current action |
 |---|---|
 | Only asking about or reviewing current state | Read relevant facts and answer/review |
-| Core direction still needs comparison | Read [brainstorm](../brainstorm/SKILL.md), resolve relevant differences and save to the corresponding location |
+| The user needs to explore or choose a direction | Read [brainstorm](../brainstorm/SKILL.md), resolve relevant differences and save to the corresponding location |
 | Requirements exist but a necessary solution is missing; or explicit design/solution review request | Read [design](../design/SKILL.md), form or review this arrangement |
-| A selected large solution needs phased delivery, or an explicit phased development plan request | Read design and [PDP](../../shared/phased-development.md), reuse the original solution and arrange Epic/Stage/Task; pure planning does not automatically implement |
+| Several deliveries need shared orchestration, or the user explicitly requests an upper-level phased development plan | Read design and [PDP](../../shared/phased-development.md), reusing the original solution and work |
 | Executable design exists or an explicit engineering quick change | Read [develop](../develop/SKILL.md), implement and perform necessary verification directly; do not load brainstorm/design merely to complete a sequence |
 | Content production, reuse, revision, or delivery after review | Read [assets](../assets/SKILL.md), produce and retain for the specific use; coordinate with develop when integration is included |
 | Engineering integration or reference repair of existing materials | Use develop and check asset handoff and allowed scope; no need to produce again |
 | Verification, review, or checking whether delivery is possible | Read [verify](../verify/SKILL.md), judge coverage and results for the specified target; do not automatically expand into release |
 | Closing a Task/Epic or handling closure conditions | Read [close](../close/SKILL.md), retain actual commitments, valid evidence and existing authorization |
 
-Before first performing a responsibility selected above, load its guidance, including when switching responsibilities within one long session. Use an available host Skill invocation or read the linked SKILL.md and applicable references; naming a route or loading flow/resume alone does not load those bodies. Reuse guidance already in context and still applicable; after context loss, restore what the next action needs. The quick execution exception below remains applicable.
+Before first performing a selected responsibility, invoke its available host Skill or read its SKILL.md. Follow only references triggered by the current action. Reuse applicable guidance already in context, and restore the needed parts after context loss. Known source paths and section links support focused reads without reopening their navigation documents.
 
-Reuse supplied design and explicit choices to skip brainstorm. Investigate facts and decide ordinary reversible choices within scope. Clarify unresolved scope, compatibility, permission or acceptance tradeoffs only; prepare concrete objects/versions/differences before acceptance questions. Handle record IDs and persistence under source conventions.
+Reuse supplied design and explicit choices to skip brainstorm. Investigate facts and decide ordinary reversible choices within scope. Under a selected autonomous policy, decide delegated tradeoffs and record them; otherwise clarify unresolved scope, compatibility, permission or acceptance tradeoffs only; prepare concrete objects/versions/differences before acceptance questions. Handle record IDs and persistence under source conventions.
 
 Use actually available host entrypoints and specialized capabilities. Read [installation guidance](../../INSTALL.md) for installation/discovery questions only; missing tools or inputs pause dependent actions, not unrelated work.
 
-Having all responsibility modules does not mean calling each one every time. An explicit quick change with sufficient checks can complete lightweight closure in the current execution; load corresponding verify/close guidance when coverage checks, independent review, complex closure or an explicit user request requires it.
+When a project tool would help the user with the next action, follow [project tool reminders](../../shared/delivery.md#project-tool-reminders).
+
+Choose further responsibilities for unresolved work. Straightforward deliveries with sufficient evidence can finish in the current execution under [common closure rules](../../shared/records.md#6-current-facts-closure-and-aggregation), including within standard Tasks or AR. Read verify for unresolved coverage, independent verification, or an explicit verification request. Read close for complex closure/writeback or an explicit closure request.
 
 When the original request requires implementation and inputs/capabilities suffice, continue execution after routing; “develop selected” does not complete the original request. Routing itself does not require a new session or subagent; collaboration follows current authorization and actual benefit.
 

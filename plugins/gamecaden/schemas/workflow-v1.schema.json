@@ -269,6 +269,12 @@
         "adapter": {
           "type": "string",
           "minLength": 1
+        },
+        "exclude": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1},
+          "description": "Relative output-directory patterns excluded from discovery; direct reads remain raw and read-only."
         }
       },
       "required": [
@@ -278,7 +284,8 @@
         "path",
         "owner"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [{"if": {"required": ["exclude"]}, "then": {"properties": {"kind": {"const": "collection"}}}}]
     },
     "RuleSource": {
       "type": "object",
@@ -1931,7 +1938,8 @@
         },
         "target": {
           "$ref": "#/$defs/Ref"
-        }
+        },
+        "details": {"type": "object"}
       },
       "required": [
         "code",

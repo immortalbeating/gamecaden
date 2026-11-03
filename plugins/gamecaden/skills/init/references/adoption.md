@@ -41,7 +41,7 @@ Adoption results must locate current vision, rules/baseline, necessary route and
 
 New entrypoints may coexist when old and new scopes are clearly separate. If two instruction sets or automatic entrypoints rewrite the same work, handle that specific overlap before switching the object; other independent work can continue.
 
-Map only sources related to this delivery and confirmed project scope; choose primary documents/indexes and narrow collections under [Collection scope](../../../shared/workspace.md#2-portable-fields), and register report entrypoints under [Retention and indexing](../../../shared/records.md#retention-indexing-and-versions). scope does not filter out receipts or historical payloads. For panel-assisted location, read derived results under [Panel continuation](../../../shared/panel-workflow.md), then original text; views do not automatically adopt anything.
+Map only sources related to this delivery and confirmed project scope; choose primary documents/indexes and narrow collections under [Collection scope](../../../shared/workspace.md#2-portable-fields), and register report entrypoints under [Retention and indexing](../../../shared/records.md#retention-indexing-and-versions). scope does not filter files; explicit collection exclude patterns may omit pure producer-output directories while formal records remain indexed. For derived-view location, read derived results under [Source reading](../../../shared/source-reading.md), then original text; views do not automatically adopt anything.
 
 <a id="repair依据实际缺口修复"></a>
 ## repair: repair according to actual gaps

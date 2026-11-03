@@ -18,9 +18,9 @@ When content delivery belongs to a [PDP](../../shared/phased-development.md) Sta
 
 Retain original Task, effective design and authorization; distinguish candidate exploration, reusable packages, revisions and runtime integration. Locate [original sources](../../shared/workspace.md#1-locations-and-resolution) and select [applicable rules](../../shared/rules.md#1-select-sources-for-current-work).
 
-Check consumer-required identity, use, presentation/technical requirements, references permitted for inheritance and existing acceptance scope. Investigate facts first for insufficient inputs; supplement production design through relevant [design](../design/SKILL.md) parts only, without redoing established settings.
+Apply any user-selected [execution policy](../../shared/execution-policy.md) to delegated content choices, retaining explicit user-reserved acceptance. Check consumer-required identity, use, presentation/technical requirements, references permitted for inheritance and existing acceptance scope. Investigate facts first for insufficient inputs; supplement production design through relevant [design](../design/SKILL.md) parts only, without redoing established settings.
 
-Before formal production/integration, check [triggered domain inputs](../../shared/material-requirements.md#domain-triggers). Use [derived views](../../shared/panel-workflow.md) when candidate/use discovery or an overview needs them, then read back ledgers and original decisions.
+Before formal production/integration, check [triggered domain inputs](../../shared/material-requirements.md#domain-triggers). Use [derived views](../../shared/source-reading.md) when candidate/use discovery or an overview needs them, then read back ledgers and original decisions.
 
 Retain complete scope of formal delivery requests; verification may start with samples before expansion, but samples do not replace complete delivery themselves. Exploration-only requests provide candidates and understanding against exploration goals without automatic formal integration.
 
@@ -29,7 +29,7 @@ Retain complete scope of formal delivery requests; verification may start with s
 
 Check existing materials, sources and variants first, then choose reuse, purchase/introduction, manual editing, procedural generation, AI generation or mixed processing. Read matching specialized Skills according to user-specified channels, project conventions and actual host capabilities; a tool listed in documentation is not assumed callable.
 
-When establishing binary storage, arranging repeated outputs, or reviewing retained payloads, follow [Asset storage](../../shared/asset-storage.md); inherit sufficient existing arrangements for local repairs.
+For the first production area or pipeline, or when its destinations or rules change, follow the [project layout](../../profiles/project-structure.md#project-layout-agreement) to configure and check actual source, candidate and temporary-output destinations and ignore rules before generation. For a new batch in an established pipeline, reuse its actual destinations, ignore rules and storage arrangement. When establishing storage, adding output categories or reviewing retained payloads, apply [Asset storage](../../shared/asset-storage.md) for inclusion, versioning and retention.
 
 Assign 2D characters/maps, action videos, 3D models, audio and engine-native resources to suitable capabilities, retaining their parameters/interfaces and consumer conventions. Do not reproduce preservable outputs.
 
@@ -51,7 +51,11 @@ Register asset identities needing tracking, candidate versions, sources and mani
 
 Review materials specify objects, versions, uses and aspects requiring judgment; directly display comparable candidates and known defects. For human acceptance, prepare materials before asking about actual choices only; retain explicit acceptance and adoption authorization directly. When the model chooses, record actual selector and authorization grounds, without claiming users viewed or approved it.
 
-The panel is a reading/operation entrypoint for the same source. Browser checkboxes, feedback drafts, exported files or button animations do not automatically constitute repository decisions; use existing supported writeback and read back original records. Without writeback, explain actual saved location and next action.
+Review-kit feedback and exported files do not automatically constitute repository decisions; use supported writeback and read back original records. Without writeback, explain the saved location and next action.
+
+When content or criteria affect an adopted review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
+
+When a candidate comparison would help the user decide, follow [project tool reminders](../../shared/delivery.md#project-tool-reminders).
 
 <a id="5-按原承诺交付或接入"></a>
 ## 5. Deliver or integrate against original commitments
@@ -59,6 +63,8 @@ The panel is a reading/operation entrypoint for the same source. Browser checkbo
 For candidate/content-package-only goals, deliver corresponding files, previews, checks and remaining limits, closing under their own conditions. For runtime integration, check current version and allowed scope, then use [develop](../develop/SKILL.md) for actual consumer wiring and runtime checks; delivering material directories cannot replace game outcomes.
 
 Handoff uses the same Task: content identity/version, effective inputs/acceptance scope, concrete consumers, delivery files/manifest, check evidence, integration arrangements and unresolved issues. Handle new production versions, local rejection or partial integration under asset handoff conventions, retaining valid history.
+
+At asset batch handoff, candidate replacement, or the end of a comparison, [settle affected outputs](../../shared/asset-storage.md#review-retention-at-actual-boundaries) against the actual consumers and review needs. Reuse the producer inventory and record any remaining retention exceptions in the existing batch result.
 
 State production completion, technical passes, appearance/experience acceptance, designated selection and actual integration separately. Missing necessary acceptance pauses dependent actions only; independent work within allowed scope continues.
 
@@ -69,4 +75,4 @@ Use [verify](../verify/SKILL.md) for dedicated check-coverage, evidence-applicab
 
 Save candidates, check/acceptance results, selection changes and handoff facts to their original sources under [common writeback rules](../../shared/records.md#6-current-facts-closure-and-aggregation). Ledgers, manifests, Decision, Evidence and engineering consumers each maintain their own facts; [retention rules](../../shared/records.md#retention-indexing-and-versions) govern reports.
 
-After production, checks and necessary acceptance meet delivery conditions, continue [closure](../../shared/records.md#6-current-facts-closure-and-aggregation) when explicitly requested or complete delivery authorized; use [close](../close/SKILL.md) for complex closure. Retain partial-content/no-closure limits and synchronize only affected current facts. Continue remaining integration/content commitments in original work; splitting later Tasks cannot make it falsely complete.
+After production, checks and necessary acceptance meet delivery conditions, complete simple [closure](../../shared/records.md#6-current-facts-closure-and-aggregation) within this responsibility when authorized and the results provide sufficient grounds. Use [close](../close/SKILL.md) for complex conditions or writeback, or when the user explicitly requests close. Retain partial-content/no-closure limits and synchronize only affected current facts. Continue remaining integration/content commitments in original work; splitting later Tasks cannot make it falsely complete.

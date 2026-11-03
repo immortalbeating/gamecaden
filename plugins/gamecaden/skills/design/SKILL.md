@@ -20,10 +20,10 @@ Reuse user requirements, selected solutions, original Task/Epic and effective pr
 - Users only want existing solutions reviewed: deliver grounded problems and recommendations, preserving original files; save to corresponding sources when modifying/implementing design is requested.
 - Users requested implementation/production: continue the original request after sufficient design, without requiring a fresh implementation request midway.
 - Executable design exists: check relevant differences and reuse, entering the next action directly as needed.
-- Selected large solutions need phased execution, or explicit upper-level phased development documents are requested: read [Phased Development Plan](../../shared/phased-development.md) and arrange current Epic/Stage and ownership destinations. PDP may be saved before real work exists, without fictitious Epics for plan storage.
-- Core experience or commitments have genuine unresolved tradeoffs: handle that disagreement only, reading [brainstorm](../brainstorm/SKILL.md) as needed without reinterviewing all content.
+- Multiple deliveries need coordinated execution, or users explicitly request an upper-level phased development plan: read [Phased Development Plan](../../shared/phased-development.md) and arrange current Epic/Stage and ownership destinations. For steps within a single delivery, prefer the original Task plan. PDP may be saved before real work exists, without fictitious Epics for plan storage.
+- Core experience or commitments have genuine unresolved tradeoffs: decide within a user-selected [autonomous policy](../../shared/execution-policy.md); otherwise handle that disagreement only, reading [brainstorm](../brainstorm/SKILL.md) as needed without reinterviewing all content.
 
-Retain original work under [record conventions](../../shared/records.md#creation-and-saving); moving from discussion to design does not create a new Task. Independent design deliveries needing retention or handoff may use a design Task; pure planning or maintenance of a management object writes back to that object.
+Retain original work under [record conventions](../../shared/records.md#creation-and-saving); moving from discussion to design does not create a new Task. When `brainstorm.md` already records the discussion, read its relevant choices and unresolved matters and reuse its owning Task within the original scope. Independent design deliveries needing retention or handoff may use a design Task; pure planning or maintenance of a management object writes back to that object.
 
 <a id="2-先核对现状与消费者"></a>
 ## 2. Check current state and consumers first
@@ -34,7 +34,7 @@ Explain what must change, needs verification or remains under investigation. Rea
 
 Before solutions, select matching requirements under [rule selection](../../shared/rules.md#1-select-sources-for-current-work), respecting effective agreements, default recommendations and historical experience. Use actual runtime roots/versions and available specialized Skills within current design/execution scope.
 
-Distinguish gaps: investigate project-accessible technical facts; offer explicit design recommendations for undefined interfaces/initial values that can reasonably be selected; ask users only about unresolved tradeoffs materially changing player outcomes or commitments. Materials omitting fields or input actions do not automatically require technical answers from users.
+Investigate project-accessible facts and select reasonable initial interfaces or values within scope. Resolve delegated choices under the selected execution policy. Ask about remaining user-reserved tradeoffs that materially affect player outcomes or commitments.
 
 With insufficient current data, design paths for completing corresponding sources/interfaces rather than defaulting to reduced user outcomes. Simplifications changing feature meaning remain explicit recommendations; “easier to implement now” is not evidence users selected that replacement.
 
@@ -43,7 +43,7 @@ For cross-scene, shared-state, lifecycle or multi-system interface design, read 
 <a id="3-确定必要内容和表达"></a>
 ## 3. Determine necessary content and expression
 
-For gameplay, character, map, UI, feedback, save or production-input changes, check [triggered responsibilities](../../shared/material-requirements.md#domain-triggers) and matching [material entries](references/game-deliverables.md#use-entrypoints). Use [derived views](../../shared/panel-workflow.md) when source discovery or an overview needs them, then read back originals.
+Read sufficient original inputs directly for gameplay, character, map, UI, feedback, save or production-input changes. When material responsibilities are unclear or inputs are missing, check [domain triggers](../../shared/material-requirements.md#domain-triggers), then read only the matching details. Use [derived views](../../shared/source-reading.md) when source discovery or an overview needs them, then read back originals.
 
 For UI unification, reusable UI design or evidenced cross-interface drift, apply [UI families](../../shared/ui-families.md) within current scope, proactively organizing the arrangement when the requested outcome includes it.
 
@@ -53,16 +53,18 @@ Design explanations or diagrams required by current commitments should actually 
 
 Gaps constrain dependent actions only. For grayboxing or bounded experiments next, use purpose-fitting inputs; formal production/adoption rules and acceptance requirements still follow original agreements, without replacing final delivery with experimental results.
 
+When designing a review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
+
 <a id="4-形成方案实施安排和验证路径"></a>
 ## 4. Form solutions, implementation arrangements and verification paths
 
-Explain current changes and boundaries, relevant state, each part's responsibility, how data/state/resources reach consumers, failure/recovery and important tradeoffs.
+Explain current changes and boundaries, relevant state, each part's responsibility, how data/state/resources reach consumers, failure/recovery and important tradeoffs. For first engineering setup, new modules/production pipelines or changed directory responsibilities, apply the [project layout](../../profiles/project-structure.md#project-layout-agreement); save actual path choices in its existing project section and use the matching engine example when useful.
 
 Organize implementation around observable results and actual dependencies, prioritizing unknowns that block delivery. Investigate technical facts first; when experiments are necessary, explain the question, allowed change scope and observation grounds. For document-only requests, deliver experiment arrangements without running unauthorized prototypes.
 
 Match verification to actual commitments: normal player paths, state transitions, consumer integration and necessary human acceptance. Explain evidence coverage without inventing commands, runtime results or adoption status.
 
-The model handles ordinary reversible implementation and local presentation choices under existing agreements; clarify only disagreements materially changing outcomes, compatibility, permissions or agreed costs. For conflicting user requirements, explicitly recommend with reasons rather than silently dropping scope.
+Handle ordinary reversible implementation and local presentation choices under existing agreements. Clarify unresolved user-reserved outcomes, compatibility, permissions or costs. For conflicting user requirements, recommend a resolution with reasons while retaining their actual scope.
 
 <a id="5-保存与一致性检查"></a>
 ## 5. Save and check consistency

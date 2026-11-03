@@ -1,11 +1,11 @@
 <a id="安装升级与回滚"></a>
 # Installation, Upgrades, and Rollback
 
-This is Gamecaden 0.3.2, clarifying retention dispositions, real restore paths, focused verification and long-job handling without program-interface or schema changes. It retains source I/O and panel fixes, gameplay-data and UI family conventions, scoped continuation, and the unified tool-environment entry point. First-party code and documentation are provided under [MIT](LICENSE); see [notices](THIRD_PARTY_NOTICES.md) for third-party licenses. The plugin provides eight responsibilities: flow / init / brainstorm / design / develop / assets / verify / close. The standalone Skill reads these through the package-root [gamecaden entry point](SKILL.md). Read actual names back from the host. Workflow records retain adopted projects' own locations, defaulting to `game-workflow/`, schema v1.
+This is Gamecaden 0.4.0, adding the project overview, independent review kit, prepared delivery entries, collection exclusions and AR execution shorthand. The former live panel, HTTP host and bridge are retired; migrate their launchers to the corresponding prepared entries. Upgrade all workspace readers before adopting collection `exclude`. First-party code and documentation are provided under [MIT](LICENSE); see [notices](THIRD_PARTY_NOTICES.md) for third-party licenses. The plugin provides eight responsibilities: flow / init / brainstorm / design / develop / assets / verify / close. The standalone Skill reads these through the package-root [gamecaden entry point](SKILL.md). Read actual names back from the host. Workflow records retain adopted projects' own identities and locations, defaulting to `game-workflow/`, schema v1.
 
 Upgrade tools used by all clients sharing a project's operation store together. Current tools read legacy receipts and may write losslessly compressed large settled receipts; versions before 0.3.0 cannot read that format. Package rollback does not convert stored receipts. Project documents retain their existing identities and locations.
 
-The same complete Gamecaden plugin/package serves English and Chinese users; there is no separate locale installer. English workflow text is complete, with a [Chinese usage guide](https://github.com/immortalbeating/gamecaden/blob/main/README.zh-CN.md). New material documents default to the user's current language, regardless of the language of Skills, templates, input references, or other project files; only an explicit current/user or effective project document-language preference selects another language, and current explicit instructions override older preferences. Existing documents retain their language unless conversion is requested. Set project communication and document preferences separately under [language preferences](shared/workspace.md#6-language-preferences). English is the canonical workflow development and maintenance language; panel controls currently remain Chinese.
+The same complete Gamecaden plugin/package serves English and Chinese users; there is no separate locale installer. English workflow text is complete, with a [Chinese usage guide](https://github.com/immortalbeating/gamecaden/blob/main/README.zh-CN.md). New material documents default to the user's current language, regardless of the language of Skills, templates, input references, or other project files; only an explicit current/user or effective project document-language preference selects another language, and current explicit instructions override older preferences. Existing documents retain their language unless conversion is requested. Set project communication and document preferences separately under [language preferences](shared/workspace.md#6-language-preferences). English is the canonical workflow development and maintenance language.
 
 <a id="codex插件安装与更新"></a>
 ## Codex Plugin Installation and Updates
@@ -17,7 +17,7 @@ codex plugin add "gamecaden@gamecaden" --json
 
 Ordinary installation tracks the repository's default main branch. To update, run `codex plugin marketplace upgrade gamecaden`, then `codex plugin add gamecaden@gamecaden --json`; no new version number is needed, and this does not mean background automatic updates.
 
-Optionally use `--ref v0.3.2` to pin a version; updates to a pinned tag still read that tag. To switch an existing pinned source to the default branch, explicitly remove the old gamecaden marketplace registration before adding it with the commands above; handle other local trial sources separately. See [public installation instructions](https://github.com/immortalbeating/gamecaden/blob/main/docs/installation.md) for complete steps.
+Optionally use `--ref v0.4.0` to pin a version; updates to a pinned tag still read that tag. To switch an existing pinned source to the default branch, explicitly remove the old gamecaden marketplace registration before adding it with the commands above; handle other local trial sources separately. See [public installation instructions](https://github.com/immortalbeating/gamecaden/blob/main/docs/installation.md) for complete steps.
 
 <a id="claude-code插件"></a>
 ## Claude Code Plugin
@@ -41,12 +41,12 @@ npx skills update gamecaden --global
 
 This is an npm-provided installer, not Gamecaden's own npm registry package. Alternatively, clone with Git and copy this entire directory to the host's Skill directory; copying only the eight responsibility directories loses shared documents and tools. See [public installation instructions](https://github.com/immortalbeating/gamecaden/blob/main/docs/installation.md) for installation scope, copy mode, and manual updates.
 
-After installation, open a new session to check entry points and actual versions. Projects adopt through explicit Gamecaden invocation or effective project guidance, usually completing adoption with init; a single responsibility invocation stays within current scope. Codex project guidance uses AGENTS.md, and Claude Code uses CLAUDE.md. Reading Skills needs no Python; before actual project adoption, the first local I/O, or panel startup, separately check and prepare the environment under [tool readiness and invocation](shared/local-io.md#1-environment-and-invocation).
+After installation, open a new session to check entry points and actual versions. Projects adopt through explicit Gamecaden invocation or effective project guidance, usually completing adoption with init; a single responsibility invocation stays within current scope. Codex project guidance uses AGENTS.md, and Claude Code uses CLAUDE.md. Reading Skills needs no Python; before actual project adoption, the first local I/O, separately check and prepare the environment under [tool readiness and invocation](shared/local-io.md#1-environment-and-invocation).
 
 <a id="构建与准备安装源"></a>
 ## Build and Prepare Installation Sources
 
-Requires Python 3.12+. Distribution tools use the standard library; see [local I/O](shared/local-io.md#1-environment-and-invocation) for I/O and panel environment preparation. Fill `$python`, `$bundle`, `$releaseRoot`, and `$installRoot` with confirmed absolute paths; the output directory must not yet exist, and the caller must explicitly specify the installation root.
+Requires Python 3.12+. Distribution tools use the standard library; see [local I/O](shared/local-io.md#1-environment-and-invocation) for I/O environment preparation. Fill `$python`, `$bundle`, `$releaseRoot`, and `$installRoot` with confirmed absolute paths; the output directory must not yet exist, and the caller must explicitly specify the installation root.
 
 ```powershell
 & $python "$bundle/scripts/gamecaden.py" build --source $bundle --output $releaseRoot
@@ -68,7 +68,7 @@ Codex installs its own cache copy. Check actual paths and versions of all eight 
 
 [check_codex_discovery.py](scripts/check_codex_discovery.py) can start a new app-server for explicit codex-home / project-root paths and verify the eight actual cache entry points and file digests. It checks only host discovery, sends no model requests, and does not prove natural-language continuation executed.
 
-Bodies and templates can be read directly. Tools/panels use the bundled standard-library launcher; first check the actual installed package root:
+Bodies and templates can be read directly. Tools use the bundled standard-library launcher; first check the actual installed package root:
 
 ```powershell
 & $python -B "$pluginRoot/scripts/gamecaden_runtime.py" check
@@ -76,7 +76,7 @@ Bodies and templates can be read directly. Tools/panels use the bundled standard
 & $python -B "$pluginRoot/scripts/gamecaden_runtime.py" run contracts
 ```
 
-`$python` is Python 3.12+, and `$pluginRoot` is the actual complete installed package root. See [local I/O](shared/local-io.md#1-environment-and-invocation) for environment caching, existing-Python reuse, disabling automatic installation, and failure handling. Verify resource installation, session discovery, and tool readiness separately. Panel configuration and connection materials reside in an independent host state directory under the [panel contract](panels/README.md); this package does not automatically install an MCP service.
+`$python` is Python 3.12+, and `$pluginRoot` is the actual complete installed package root. See [local I/O](shared/local-io.md#1-environment-and-invocation) for environment caching, existing-Python reuse, disabling automatic installation, and failure handling. Verify resource installation, session discovery, and tool readiness separately. The optional [review kit](panels/review-kit/README.md) provides static review materials.
 
 <a id="升级与恢复"></a>
 ## Upgrades and Recovery

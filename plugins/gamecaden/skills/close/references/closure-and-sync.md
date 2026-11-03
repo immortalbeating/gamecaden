@@ -44,10 +44,10 @@ Unclear scope, age or temporarily unfindable evidence alone cannot establish err
 <a id="4-同步范围与写入顺序"></a>
 ## 4. Synchronization scope and write order
 
-1. Read current sources and list facts, declared baselines and owners actually requiring writeback; preserve content updated by other work.
+1. Read current sources and check actual deliverables, destination baselines and owners; complete necessary Git delivery for current commitments under [Git delivery reference](git-delivery.md). Preserve content updated by other work.
 2. Write still-valid current behavior/limits back to corresponding Spec, distinguishing target rules and actual implementation; candidate results unmerged to mainline are not mainline capabilities.
 3. Synchronize asset references, affected Epic/Roadmap, experience or later ownership as needed, without copying execution streams.
-4. Check delivery destinations, save original Task/Epic closure grounds and update lifecycle, reading back to confirm; for Git, complete necessary actions and version-control/synchronization of closure records under [Git delivery reference](git-delivery.md). This process does not move main entrypoints by default.
+4. Save original Task/Epic closure grounds and lifecycle, then read back authoritative facts and status. Version-control and synchronize the closure records themselves under the same applicable policy. This process does not move main entrypoints by default.
 5. Refresh actually existing affected current views under [Derived outputs](../../../shared/derived-outputs.md), retaining sources, scope and time; frozen snapshots save separate rounds. Retain actual paths/generation methods; ordinary closure does not generate empty view packages, and defaults apply only to genuine new creation.
 
 This is logical order, not a claim that cross-file transaction tools exist. When others change sources in between, recheck and merge current scope instead of overwriting new text with old snapshots; use effective atomic-write/version-check protocols when tools offer them.

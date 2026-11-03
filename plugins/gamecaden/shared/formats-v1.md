@@ -21,7 +21,7 @@ Syntax source: [JSON Schema](../schemas/workflow-v1.schema.json); writing bluepr
 | Independent Decision | Markdown + frontmatter; batch cases may use JSON with the same metadata shape | events store decisions and supplemental/withdrawal/replacement events; long reasons belong in the body |
 | Asset Ledger | assets/ledger.yaml | Asset identity, candidate references, and designated uses; existing Markdown ledgers may remain in use |
 | manifest | Prefer the specialist tool's native format; the v1 JSON fallback may be used when none exists | File identity and technical facts, without human-acceptance or runtime-adoption switches |
-| Progress/Timeline/panel data | JSON read models and HTML display | Show sources, model scope, and generation time; new outputs do not generate MD views; saving and refreshing follow [derived outputs](derived-outputs.md) |
+| Progress/Timeline data | JSON read models and HTML display | Show sources, model scope, and generation time; new outputs do not generate MD views; saving and refreshing follow [derived outputs](derived-outputs.md) |
 
 Ordinary attachments in subdirectories of native numbered collections do not require work-record frontmatter. Filenames or content declaring formal records are still validated against the corresponding schema; attachment types cannot conceal missing fields, malformed native blocks, or duplicate formal IDs. See the [local tool documentation](local-io.md#3-normal-writes) for supported attachment reading and creation.
 
@@ -79,7 +79,7 @@ Version.kind=sha256 always means the raw-byte digest of one specific file, never
 
 The Workspace schema retains the established fields: schema_version=1, project, runtime_roots, sources, the two default work sources, and rule_sources.
 
-Each sources entry contains id/role/kind/path/owner and may contain scope, format, adapter. In this native format, format explicitly means native-markdown-v1, native-yaml-v1, native-json-v1, or external. Existing mappings omitting it remain readable, but tools should report recognized formats and actual capabilities rather than assume they can be rewritten as v1.
+Each sources entry contains id/role/kind/path/owner and may contain scope, format, adapter, and collection-only exclude patterns for producer-output directories. Excluded outputs remain path-readable and read-only; formal records stay indexed. See [workspace exclusions](workspace.md#2-portable-fields). In this native format, format explicitly means native-markdown-v1, native-yaml-v1, native-json-v1, or external. Existing mappings omitting it remain readable, but tools should report recognized formats and actual capabilities rather than assume they can be rewritten as v1.
 
 role categorizes information; scope is a readable description of scope. Current tools do not slice sections according to scope or validate whether free prose adequately fulfills Vision/Spec/Roadmap responsibilities. At formal onboarding, organize current bodies and detailed references according to the [record conventions](records.md#current-project-level-bodies). Valid legacy mapping forms and read compatibility do not mean their content already meets new onboarding requirements.
 
@@ -96,7 +96,7 @@ Optional fields: depends_on, related, extensions. Each depends_on entry expresse
 
 Epic metadata contains only id/title/status and optional related/extensions; child membership is aggregated from Task.epic. The Epic body may reference deliverables and explain responsibilities, but adds no independently editable child-status table.
 
-Pause/progression restrictions and resumption conditions remain in the Task's current continuation prose, without adding a paused lifecycle state. Tools return that original passage or the complete body for model judgment. If body headings cannot be recognized reliably, return the original text and a notice; active alone does not establish executability. The panel displays these restrictions; automatic execution must not bypass current user instructions.
+Pause/progression restrictions and resumption conditions remain in the Task's current continuation prose, without adding a paused lifecycle state. Tools return that original passage or the complete body for model judgment. If body headings cannot be recognized reliably, return the original text and a notice; active alone does not establish executability. Automatic execution must not bypass current user instructions.
 
 The body answers the current goal/boundary, necessary checks, actual results, and continuation according to [modes and record purposes](records.md#selecting-the-management-mode). Maintain solutions and steps when needed; do not mechanically determine body depth from a label. A Task's plan.md owns its internal implementation checklist; existing Epic plans organize deliverable references for that Epic. Project/version-level orchestration uses [PDP](phased-development.md). Its S identifiers and Roadmap M identifiers are document-local anchors, without new management IDs. Keep detailed parameters and original reports at their original references.
 
@@ -130,7 +130,7 @@ Tools must check event_id uniqueness and preserve effective events. replaces may
 
 When locating by consumer is necessary, Subject may include use (runtime_id/consumer/purpose and, when needed, baseline), checked against readable scope. Items in the same batch may correspond to different uses; omitting use does not permit all consumers.
 
-actor:user is only data, not proof that the user actually decided. decision.record must rely on actual user input, trusted panel identity/events, or an adopted automatic policy. The recorder and decision-maker should be distinguishable. A chat link alone cannot recover a decision's meaning; conclusion itself must be understandable.
+actor:user is only data, not proof that the user actually decided. decision.record must rely on actual user input, trusted host identity/events, or an adopted automatic policy. The recorder and decision-maker should be distinguishable. A chat link alone cannot recover a decision's meaning; conclusion itself must be understandable.
 
 <a id="7-内嵌记录与提取"></a>
 ## 7. Embedded records and extraction
@@ -184,4 +184,4 @@ JSON Schema checks types, required fields, and defined enums. Parsers/tools or t
 
 Place unknown native fields in extensions with an explicit purpose; retain unknown legacy/future-version content when reading. If reliable modification is impossible, report read-only/adaptation required; do not discard fields and claim a successful upgrade.
 
-Passing schema only establishes valid form. Actual read/write/recovery is validated separately by local tools, with current support documented there. Neither schemas, templates, nor local tests prove panel bridging, engine adaptation, or host installation is complete.
+Passing schema only establishes valid form. Actual read/write/recovery is validated separately by local tools, with current support documented there. Neither schemas, templates, nor local tests prove host integration, engine adaptation, or host installation is complete.

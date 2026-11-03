@@ -57,8 +57,8 @@ Local cancellation does not prove remote termination; retain unknowns honestly w
 <a id="5-让审阅对应实际决定"></a>
 ## 5. Match review to actual decisions
 
-Prepare object-fitting review: continuous animation playback and necessary frames, overall maps and key regions, necessary model angles/actions, and audible audio samples. Fixed thumbnails do not inherently suffice for every quality goal.
+Prepare object-fitting review: continuous animation playback and necessary frames, overall maps and key regions, necessary model angles/actions, and audible audio samples. Fixed thumbnails do not inherently suffice for every quality goal. When a project needs a browsable review entry for many images, sprites, layers or sounds, reuse its existing entry or instantiate the [review kit](../../../panels/review-kit/README.md) with a manifest generated from the project's own records; follow [review entry maintenance](../../../shared/delivery.md#review-entry-maintenance) for updating the entry and handling feedback.
 
 Explain what acceptance is requested, such as character identity, hit-reaction appearance, adoption for a use or explicitly listed batch members. Reuse existing decisions for identical objects/scopes directly; acceptance of reference images does not automatically expand to all new actions.
 
-See [Asset handoff and adoption](../../../shared/asset-handoff.md) for ownership of panel feedback, batch decisions, new versions and withdrawal facts. Cite reports/receipts already produced by specialized tools directly, supplementing genuinely missing object/scope explanations only.
+See [Asset handoff and adoption](../../../shared/asset-handoff.md) for ownership of review feedback, batch decisions, new versions and withdrawal facts. Cite reports/receipts already produced by specialized tools directly, supplementing genuinely missing object/scope explanations only.

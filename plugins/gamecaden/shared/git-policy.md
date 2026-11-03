@@ -22,7 +22,7 @@ Prioritize existing project rules and the user's current explicit instructions. 
 
 Even while long-term policy is undecided, currently authorized Git actions with clear targets may proceed; keep this round's arrangements in the original work record. Design, implementation, and verification continue within original scope. First establish permissions or targets actually needed and missing for the current Git action; clarify only what existing authorization cannot determine. Existing protection conditions still apply. Ordinary local work does not require rerunning init because complete project-adoption files are missing.
 
-For formal binary assets or a missing large-file policy, use [Asset storage](asset-storage.md#versioning-storage-and-recovery) for the Git/LFS default, exact inclusion rules, actual object checks and recovery arrangements. That storage choice does not expand Git-action permissions or migrate existing history.
+For binary assets or a missing inclusion/storage policy, use [Asset storage](asset-storage.md#versioning-storage-and-recovery) to decide what belongs in version history and when LFS is needed. Its [hosting rules](asset-storage.md#hosting-and-backups) govern Git/LFS destinations and recovery; a storage choice does not expand Git-action permissions or migrate existing history.
 
 <a id="2-需要长期策略时提供方案"></a>
 ## 2. Provide Options When Long-term Policy Is Needed
@@ -44,7 +44,7 @@ First fill in discoverable facts and existing decisions, then ask the user to ch
 
 Prefer Git conventions in existing authoritative locations such as AGENTS/project standards; do not copy another active policy. When a new project needs a standalone body, default to rules/git.md within the workflow directory, referenced by workspace.rule_sources or the actual project entry. Existing short rules may remain in their original location when sufficient.
 
-Project-level policy stores only explicitly adopted long-term scope, including option, permitted actions, integration/push destinations or determination rules, PR/protection conditions, cleanup scope, and adoption grounds. Put this round's Git arrangements in the existing original work record; for direct init without an original Task, explain them in the current adoption result without creating a Task or automatically promoting them to long-term conventions. Keep unknowns truthful rather than filling template examples as project facts. Leave machine schemas to actual tool protocols; this page requires no new Task frontmatter fields.
+Project-level policy stores only explicitly adopted long-term scope, including option, permitted actions, integration and Git/LFS upload destinations or determination rules, PR/protection conditions, cleanup scope, and adoption grounds. Put this round's Git arrangements in the existing original work record; for direct init without an original Task, explain them in the current adoption result without creating a Task or automatically promoting them to long-term conventions. Keep unknowns truthful rather than filling template examples as project facts. Leave machine schemas to actual tool protocols; this page requires no new Task frontmatter fields.
 
 Read current branch, ahead/behind, uncommitted differences, execution progress, and operation results from Git/original Tasks rather than copying another dynamic Git ledger. AGENTS and index retain only necessary entry points and invariants, without repeating complete rules.
 
@@ -58,6 +58,8 @@ When a new policy differs from old provisions in the same scope, identify the ad
 Combine project policy and Task goals to identify this delivery's destination. Current explicit user exceptions (such as “commit only this time; do not push”) apply to the current Task and are saved in original work; without a request for long-term change, do not rewrite project defaults.
 
 Execute actions sufficiently covered by existing policy directly, without asking again for each action. Supplement choices only for missing specific targets or permissions, substantive conflicts, uncovered external effects, and similar gaps. All actual operations remain limited to changes owned by this work, protecting others' staged/uncommitted work.
+
+Before a commit, inspect this work's staged changes for unintended temporary outputs, duplicate payloads and unrelated files. For a new large asset batch, check its file count and bytes from the existing inventory or affected paths, applying the inclusion rules above. Reuse adequate checks; this adds no repository-wide scan, per-file form or mandatory hook.
 
 Policy determines permitted Git-action scope; it cannot silently reduce business commitments. When the original task explicitly requires mainline integration or remote delivery beyond current policy coverage, explain the specific difference and resolve the missing decision; a branch commit alone cannot be claimed as fulfillment of the original goal.
 

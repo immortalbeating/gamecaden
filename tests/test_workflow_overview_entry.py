@@ -1,0 +1,279 @@
+import hashlib
+import http.client
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from argparse import Namespace
+from unittest.mock import Mock, patch
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/gamecaden/scripts"))
+
+from overview_actions import ActionError, CURRENT_PLATFORM, OverviewActions, project_path, read_targets
+from overview_entry import OverviewServer, OverviewSession, PreparedEntry, prepare
+from overview_sources import OverviewSources, SourceError
+from workflow_project import Project
+from workflow_formats import yaml_load, yaml_dump
+
+PACKAGE = Path(__file__).resolve().parents[1] / "plugins/gamecaden"
+REPORT = "deliveries/reviews/T-002-feedback/r1/review.md"
+
+
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+def request_json(port, method, path, value=None, headers=None):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    try:
+        connection.request(method, path, None if value is None else json.dumps(value), headers or {})
+        response = connection.getresponse()
+        return response.status, json.loads(response.read())
+    finally:
+        connection.close()
+
+
+class OverviewEntryTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="gamecaden-overview-")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "project"
+        shutil.copytree(PACKAGE / "examples/v1/project", self.root)
+        self.declaration = self.root / "targets.json"
+        self.current = {"id": "current", "title": "Fixture", "kind": "web",
+                        "url": "http://127.0.0.1:4173/r1/", "baseline": "fixture-r1",
+                        "report": REPORT, "current": True}
+        self.retained = {"id": "retained", "title": "Retained", "kind": "web",
+                         "url": "http://127.0.0.1:4173/r0/", "baseline": "fixture-r0"}
+
+    def session(self):
+        self.declaration.write_text(json.dumps({
+            "schema": "gamecaden.overview-targets.v1", "play": [self.current, self.retained]
+        }), encoding="utf-8")
+        result = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
+                                   delivery_root="deliveries", workspace="game-workflow/workspace.yaml",
+                                   targets="targets.json", language="zh-CN", platform=CURRENT_PLATFORM, port=free_port()))
+        launcher = Path(result["launcher"])
+        self.assertEqual(launcher.suffix, {"windows": ".cmd", "macos": ".command", "linux": ".sh"}[CURRENT_PLATFORM])
+        self.assertIn("open --entry", launcher.read_text(encoding="utf-8"))
+        entry = PreparedEntry(result["entry"])
+        session = OverviewSession(entry)
+        server = OverviewServer(session)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.shutdown)
+        return entry.port
+
+    def test_bound_sources_and_launch_requests(self):
+        with patch.object(OverviewSources, "summary", side_effect=AssertionError("Host startup read the source snapshot")):
+            port = self.session()
+            self.assertEqual(request_json(port, "GET", "/__overview_health__")[0], 200)
+            path = "/?" + urlencode({"delivery": REPORT})
+            with urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as response:
+                self.assertIn(b"Loading project sources", response.read())
+        _, state = request_json(port, "GET", "/api/overview")
+        self.assertEqual(state["language"], "zh-CN")
+        self.assertEqual(state["project"]["id"], "example-game")
+        record = state["sections"]["deliveries"][0]
+        self.assertEqual(record["path"], REPORT)
+        url = "/api/source?" + urlencode({"id": record["id"], "revision": state["revision"]})
+        status, detail = request_json(port, "GET", url)
+        self.assertEqual(status, 200)
+        self.assertIn("T-002 feedback", detail["text"])
+        headers = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}",
+                   "X-Gamecaden-Token": state["token"]}
+        action = {"tool": "play", "id": "current", "revision": state["revision"]}
+        self.assertEqual(request_json(port, "POST", "/api/launch", action)[0], 403)
+        self.assertEqual(request_json(port, "POST", "/api/launch", action, {**headers, "Origin": "https://foreign.invalid"})[0], 403)
+        self.assertEqual(request_json(port, "GET", "/api/overview", headers={"Host": "foreign.invalid"})[0], 403)
+        self.assertEqual(request_json(port, "POST", "/api/launch", {**action, "args": ["arbitrary"]}, headers)[0], 400)
+        status, opened = request_json(port, "POST", "/api/launch", action, headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(opened["url"], self.current["url"])
+        self.assertEqual(opened["fingerprint"], state["tools"]["play"][0]["fingerprint"])
+        (self.root / REPORT).write_text("# Changed retained report", encoding="utf-8")
+        self.assertEqual(request_json(port, "GET", url)[0], 409)
+        self.assertEqual(request_json(port, "POST", "/api/launch", {**action, "id": "retained"}, headers)[0], 409)
+        self.assertEqual(request_json(port, "POST", "/api/refresh", {}, headers)[0], 200)
+        self.declaration.write_text("{}", encoding="utf-8")
+        self.assertEqual(request_json(port, "POST", "/api/refresh", {}, headers)[1]["error"], "entry_changed")
+
+    def test_native_build_dependencies_and_same_process(self):
+        program = self.root / ("fixture.exe" if CURRENT_PLATFORM == "windows" else "fixture")
+        payload = self.root / "fixture.pck"
+        program.write_bytes(b"executable fixture")
+        payload.write_bytes(b"build data")
+        program.chmod(0o755)
+        row = {"id": "native", "title": "Native", "kind": "native", "platform": CURRENT_PLATFORM,
+               "program": program.name, "sha256": hashlib.sha256(program.read_bytes()).hexdigest(),
+               "baseline": "fixture-native", "args": ["--safe-fixture"],
+               "files": {payload.name: hashlib.sha256(payload.read_bytes()).hexdigest()}}
+        targets = read_targets(json.dumps({"schema": "gamecaden.overview-targets.v1", "play": [row]}).encode(), self.root)
+        actions = OverviewActions(self.root, targets)
+        self.assertEqual(actions.describe({}, verify=True)["play"][0]["status"], "ready")
+        process = Mock()
+        process.poll.return_value = None
+        with patch("overview_actions.subprocess.Popen", return_value=process) as spawn, \
+                patch.object(process, "wait", side_effect=subprocess.TimeoutExpired("fixture", .15)):
+            self.assertEqual(actions.launch("play", "native", {})["status"], "started")
+            self.assertEqual(actions.launch("play", "native", {})["status"], "reused")
+            self.assertEqual(spawn.call_args.args[0], [str(program), "--safe-fixture"])
+            payload.write_bytes(b"changed")
+            self.assertEqual(actions.describe({}, verify=True)["play"][0]["code"], "build_changed")
+            with self.assertRaisesRegex(ActionError, "dependency changed"):
+                actions.launch("play", "native", {})
+            self.assertEqual(spawn.call_count, 1)
+        with self.assertRaises(ActionError):
+            project_path(self.root, ".git./config")
+        with self.assertRaises(ActionError):
+            project_path(self.root, ".game-workflow-io /data")
+
+    def test_failed_refresh_keeps_the_previous_snapshot_and_source_guard(self):
+        result = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
+                                   delivery_root="deliveries", workspace="game-workflow/workspace.yaml",
+                                   targets=None, language="en", platform=CURRENT_PLATFORM, port=free_port()))
+        session = OverviewSession(PreparedEntry(result["entry"]))
+        original = session.overview()
+        sources = session.sources
+        task = next(row for row in original["sections"]["work"] if row["kind"] == "task")
+        path = self.root / task["path"]
+        path.write_bytes(path.read_bytes() + b"\nUpdated")
+        with patch.object(session.actions, "describe", side_effect=ActionError("unavailable", "Fixture failure")):
+            with self.assertRaises(ActionError):
+                session.refresh()
+        self.assertIs(session.overview(), original)
+        self.assertIs(session.sources, sources)
+        with self.assertRaises(SourceError) as error:
+            session.source(task["id"], original["revision"])
+        self.assertEqual(error.exception.code, "revision_conflict")
+        refreshed = session.refresh()
+        self.assertNotEqual(refreshed["revision"], original["revision"])
+        self.assertIn("Updated", session.source(task["id"], refreshed["revision"])["text"])
+        mapping = self.root / "game-workflow/workspace.yaml"
+        changed = yaml_load(mapping.read_text(encoding="utf-8"))
+        changed["project"]["root"] = "../.."
+        mapping.write_text(yaml_dump(changed), encoding="utf-8")
+        with patch.object(OverviewSources, "summary", side_effect=AssertionError("Foreign sources were collected")):
+            with self.assertRaisesRegex(ActionError, "another project"):
+                session.refresh()
+        self.assertIs(session.overview(), refreshed)
+
+    def test_preflight_binds_an_original_report_and_checks_the_served_web_build(self):
+        served_build = self.current["baseline"]
+        requests = []
+
+        class BuildIdentity(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                requests.append(self.path)
+                self.send_response(200 if self.path == "/build-id.json" else 404)
+                self.end_headers()
+                self.wfile.write(json.dumps({"buildId": served_build}).encode())
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), BuildIdentity)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.shutdown)
+        original = "game-workflow/tasks/retained-review.md"
+        retained_bytes = b"# Retained report\n\nOriginal evidence stays here.\n"
+        (self.root / original).write_bytes(retained_bytes)
+        self.current.update(url=f"http://127.0.0.1:{server.server_port}/play", report=original,
+                            build_id_path="/build-id.json")
+        self.declaration.write_text(json.dumps({
+            "schema": "gamecaden.overview-targets.v1",
+            "reports": [{"scope": "legacy", "round": "r7", "path": original,
+                         "sha256": hashlib.sha256(retained_bytes).hexdigest()}],
+            "play": [self.current, {**self.retained, "report": REPORT}],
+        }), encoding="utf-8")
+        prepared = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
+                                     delivery_root="deliveries", workspace="game-workflow/workspace.yaml",
+                                     targets="targets.json", language="en", platform=CURRENT_PLATFORM, port=free_port()))
+        session = OverviewSession(PreparedEntry(prepared["entry"]))
+        with patch.object(Project, "source_inventory", side_effect=AssertionError("preflight scanned project records")):
+            checked = session.preflight(original)
+            self.assertEqual(checked["status"], "ready")
+            self.assertEqual([row["id"] for row in checked["tools"]["play"]], ["current"])
+            self.assertEqual(requests, ["/build-id.json"])
+            self.assertEqual(session.preflight(REPORT)["status"], "unverified")
+            served_build = "unexpected-build"
+            checked = session.preflight(original)
+            self.assertEqual(checked["status"], "blocked")
+            self.assertEqual(checked["tools"]["play"][0]["code"], "build_changed")
+        self.assertEqual((self.root / original).read_bytes(), retained_bytes)
+        self.assertTrue(any(row["path"] == original for row in session.overview()["sections"]["deliveries"]))
+        with self.assertRaises(ActionError) as error:
+            session.launch("play", "current", session.snapshot["revision"])
+        self.assertEqual(error.exception.code, "build_changed")
+        (self.root / original).write_bytes(b"# Different report\n")
+        checked = session.preflight(original)
+        self.assertEqual(checked["diagnostics"][0]["code"], "report_changed")
+
+    def test_graph_version_root_freshness_and_missing_index(self):
+        stub = {"version": "0.12.1", "root": str(self.root), "freshness": "metadata_match", "indexed": True}
+
+        class Lens(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def send_json(self, value):
+                payload = json.dumps(value).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def do_GET(self):
+                self.send_json({"version": stub["version"]})
+
+            def do_POST(self):
+                call = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                name = call["params"]["name"]
+                if name == "index_status" and not stub["indexed"]:
+                    self.send_json({"result": {"isError": True, "content": [{"text": "Project not found"}]}})
+                    return
+                data = ({"root_path": stub["root"], "status": "ready"} if name == "index_status"
+                        else {"paths": [{"freshness": stub["freshness"]}]})
+                self.send_json({"result": {"content": [{"text": json.dumps(data)}]}})
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Lens)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.shutdown)
+        program = self.root / "codebase-memory-mcp.exe"
+        program.touch()
+        graph = {"id": "graph", "title": "Graph", "program": str(program), "version": "0.12.1",
+                 "port": server.server_port, "index": "fixture", "freshness_paths": ["game/runtime.example.json"]}
+        actions = OverviewActions(self.root, {"graph": [graph]})
+        self.assertEqual(actions.describe({})["graph"][0]["status"], "ready")
+        stub["freshness"] = "metadata_changed"
+        self.assertEqual(actions.describe({})["graph"][0]["status"], "stale")
+        self.assertIn("project=fixture", actions.launch("graph", "graph", {})["url"])
+        stub["root"] = str(self.root.parent)
+        with self.assertRaisesRegex(ActionError, "another project"):
+            actions.launch("graph", "graph", {})
+        stub["root"] = str(self.root)
+        stub["version"] = "0.12.0"
+        with self.assertRaisesRegex(ActionError, "running Lens version"):
+            actions.launch("graph", "graph", {})
+        stub["version"] = "0.12.1"
+        stub["indexed"] = False
+        with self.assertRaisesRegex(ActionError, "Prepare this project"):
+            actions.launch("graph", "graph", {})

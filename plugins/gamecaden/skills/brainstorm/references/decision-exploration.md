@@ -26,28 +26,30 @@ Describe discovered impacts within actual scope; do not turn every future risk i
 <a id="给出意见"></a>
 ## Give an opinion
 
-Explain how each feasible direction meets user outcomes, what it gives up or adds, then recommend the direction best fitting current constraints. When opposing an idea, give concrete reasons and value that can be retained; before the user chooses, recommendations remain recommendations.
+Explain how feasible directions meet user outcomes and their main costs, then recommend the best fit. Give concrete reasons when opposing an idea. Resolve delegated AR choices under the original execution policy. For choices retained by the user, wait for their actual selection.
 
 The model handles ascertainable facts, established decisions and ordinary reversible implementation/presentation choices within authorization. For user tradeoffs changing current requirements, product commitments or material preferences, ask under the main Skill; an apparently better recommendation does not replace user choice. Do not ask users to decide ascertainable APIs, file paths, ordinary control positions or internal implementation details.
 
 <a id="问题组织与退出"></a>
 ## Organizing questions and exit
 
-Ordinary clarification resolves the current concrete disagreement; in-depth follow-up continues through decision branches within current scope that change outcomes. When users explicitly request comprehensive examination, cover key branches of the entire solution; do not end early merely because one main path can be implemented.
+Use the questioning sequence below for unresolved user decisions. Under AR, the same branches guide the executor's comparison of delegated options. When users request comprehensive examination, cover the key branches of the selected scope, including relevant consequences and conflicts.
 
 <a id="连续深入追问"></a>
 ### Continuous in-depth follow-up
 
-1. List key unresolved branches and dependencies from existing goals and materials, using the main Skill's [Depth judgment table](../SKILL.md#choose-question-depth-from-unresolved-matters) for current coverage. Distinguish ascertainable facts, user tradeoffs and experience assumptions requiring experiments; the list supports current reasoning and, when retained, goes into unresolved items in original records.
+1. List key unresolved branches and dependencies from existing goals and materials, using the main Skill's [Depth judgment table](../SKILL.md#choose-question-depth-from-unresolved-matters) for current coverage. Distinguish ascertainable facts, user tradeoffs and experience assumptions requiring experiments; retained open matters belong in the discussion's `brainstorm.md` under [discussion records](../SKILL.md#persistent-brainstorm-records).
 2. Handle upstream choices that alter subsequent questions first. Follow the main Skill's question cadence to explain this question, relevant alternatives and recommendation grounds, choosing suitable expression; present only the current question and necessary context, each question focused on one decision. Leave details dependent on unanswered content to the next round instead of dumping the entire design tree.
 3. Wait for an actual answer. For explanation requests, free discussion or deferral of choice, clarify first; the original tradeoff remains unresolved. After a decision, check consistency with existing agreements and test boundaries through concrete player situations, counterexamples, failure/retry paths or resource conflicts. When users say “both”, establish respective scopes and conflict priority without deleting one yourself.
-4. Promptly update established conclusions under brainstorm record ownership, retaining precise boundaries, numbers, exceptions and negative requirements; recommendations and experimental assumptions retain original identities. For explicit chat-only requests, organize within the session only. No new document or Decision is needed per round.
+4. Update the same discussion record with meaningful changes and route adopted conclusions under the main Skill's recording rules. Retain precise boundaries, numbers, exceptions and negative requirements; recommendations and experimental assumptions retain original identities. Explicit chat-only requests stay in the session. Reuse the Task and attachment across rounds rather than creating another record for each answer.
 5. Reassess unresolved branches; while tradeoffs affecting current discussion remain, ask the next currently decidable question. New facts or answers revealing relationships, omissions or conflicts deepen affected branches; do not end early because initial classification was light. Revisit only affected parts when users change goals; reuse existing answers and let the model judge ordinary reversible implementation details.
 
 <a id="收敛与暂停"></a>
 ### Convergence and pausing
 
 Before entering design or implementation preparation, current goals, affected objects, commitment boundaries, key tradeoffs and observable acceptance results should be clear; user tradeoffs affecting current results must be resolved. Keep asking when blocking decisions remain; merely registering “awaiting tradeoff” cannot establish convergence.
+
+For persistent discussion, read back the attachment and affected destinations, checking key choices, grounds and retained constraints. Report remaining synchronization briefly in the Task; this check does not require a separate disposition table or another approval round.
 
 Handle technical facts through investigation and experience/performance assumptions through bounded experiments. Unknowns in later batches can be deferred only with clear ownership and no actual blockage of current delivery; deferral does not cancel complete goals or turn unverified assumptions into facts.
 

@@ -10,7 +10,7 @@ from unittest.mock import patch
 from workflow_formats import WorkflowError, revision, validate, yaml_dump, yaml_load
 from workflow_io import Workflow
 from workflow_project import Project
-from workflow_panel_data import PanelData, PanelDataError
+from workflow_read_model import WorkflowReadModel, WorkflowReadError
 from workflow_storage import filesystem_path
 
 
@@ -190,7 +190,7 @@ class SourceIO(unittest.TestCase):
         self.assertTrue(any(row["code"] == "invalid_scope" for row in after.diagnostics))
 
     def test_panel_recovers_unreadable_source_without_membership_change(self):
-        panel = PanelData(self.root)
+        panel = WorkflowReadModel(self.root)
         failed = self.root / "game-workflow/spec/combat.md"
         original = Project.read_bytes
 
@@ -205,7 +205,7 @@ class SourceIO(unittest.TestCase):
             # Stable failed-source diagnostics remain pageable.
             panel.snapshot(first["next_cursor"], limit=1)
             self.assertFalse(any(row["path"] == str(failed) for row in panel.snapshot_all()["records"]))
-        with self.assertRaises(PanelDataError) as error:
+        with self.assertRaises(WorkflowReadError) as error:
             panel.snapshot(first["next_cursor"], limit=1)
         self.assertEqual(error.exception.code, "stale_cursor")
         restored = panel.snapshot_all()
@@ -216,17 +216,17 @@ class SourceIO(unittest.TestCase):
         workspace = self.root / "game-workflow/workspace.yaml"
         original = workspace.read_bytes()
         workspace.unlink()
-        panel = PanelData(self.root)
+        panel = WorkflowReadModel(self.root)
         first = panel.snapshot(limit=1)
         self.assertFalse(first["project"]["configured"])
         workspace.write_bytes(original)
-        with self.assertRaises(PanelDataError) as error:
+        with self.assertRaises(WorkflowReadError) as error:
             panel.snapshot(first["next_cursor"], limit=1)
         self.assertEqual(error.exception.code, "stale_cursor")
         self.assertTrue(panel.snapshot_all()["project"]["configured"])
 
     def test_partial_collection_scan_failure_remains_readable_and_recovers(self):
-        panel = PanelData(self.root)
+        panel = WorkflowReadModel(self.root)
         original = Project.source_inventory
         failed = self.root / "game-workflow/spec/combat.md"
 
@@ -422,7 +422,7 @@ class SourceIO(unittest.TestCase):
         self.assertEqual(stale["errors"][0]["code"], "stale_cursor")
 
     def test_panel_snapshot_follows_all_pages_with_same_query(self):
-        panel = PanelData(self.root)
+        panel = WorkflowReadModel(self.root)
         cursor, rows, revisions = None, [], []
         while True:
             page = panel.snapshot(cursor, limit=3)
@@ -437,7 +437,7 @@ class SourceIO(unittest.TestCase):
         self.assertEqual(len({row["key"] for row in rows}), len(rows))
 
     def test_panel_snapshot_detects_change_outside_revision_page(self):
-        panel = PanelData(self.root)
+        panel = WorkflowReadModel(self.root)
         original = Project.check_snapshot
         checked = False
         changed = self.root / "game-workflow/vision.md"
@@ -451,7 +451,7 @@ class SourceIO(unittest.TestCase):
             return original(project)
 
         with patch.object(Project, "check_snapshot", change_before_final_check):
-            with self.assertRaises(PanelDataError) as error:
+            with self.assertRaises(WorkflowReadError) as error:
                 panel.snapshot(limit=3)
         self.assertEqual(error.exception.code, "revision_conflict")
 

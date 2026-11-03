@@ -16,7 +16,7 @@ Resolve links from this Skill's directory; ../../shared/ is the package's shared
 
 Locate actual projects, original sources and requested Task/Epic/milestone scope; read current goals, acceptance, results, unresolved matters and decisions. Close current scope only; one completed Task does not automatically close its Epic or all related work.
 
-For repository changes or Git delivery in Git projects, read [Git delivery and closure](references/git-delivery.md), retaining adopted policy and checking explicit current exceptions and delivery destinations. Check actual Git for results, branches and remote state, without asking policy again at each closure or treating unadopted recommendations as authorization.
+When Git actions form part of this delivery, read [Git delivery and closure](references/git-delivery.md) for its actual endpoint and adopted policy. For local-file delivery, check the relevant worktree and owned changes. Check remote state when a remote commitment or a fact needed for the current judgment requires it.
 
 For closure-possibility questions, explicit read-only or check-only requests, provide judgment and missing conditions. For explicit closure or original complete-delivery requests, continue corresponding records without a uniform extra “may I close it?”. Existing explicit approvals still follow their objects and scope.
 
@@ -27,9 +27,11 @@ For explicit abandonment, replacement or deferral, use flow's [Change handling](
 
 Check correspondence of necessary requirements and evidence under [Verification conventions](../../shared/verification.md). Reuse sufficient still-valid results directly; read [verify](../verify/SKILL.md) for actual gaps, without rerunning unchanged full checks for closure alone.
 
-Limit material conditions to [triggered responsibilities](../../shared/material-requirements.md#domain-triggers). Read known requirements/evidence directly; use [derived views](../../shared/panel-workflow.md) when discovery or an overview needs them, then read back originals. Closure rests on those sources.
+Limit material conditions to [triggered responsibilities](../../shared/material-requirements.md#domain-triggers). Read known requirements/evidence directly; use [derived views](../../shared/source-reading.md) when discovery or an overview needs them, then read back originals. Closure rests on those sources.
 
 Distinguish actual commitments for design delivery, content packages, engineering implementation, runtime adoption and release. Tasks own their scoped results only; retain unfinished work for missing necessary scoped acceptance/verification. See [Closure and synchronization](references/closure-and-sync.md) for specific scope changes, Epics and historical closure.
+
+Include a consolidated review when this work reaches its selected [AR scope's delivery point](../../shared/execution-policy.md#delivery-and-feedback). Reuse the current round's adequate review and verify its links as part of the delivery conditions.
 
 For explicit scope/acceptance adjustments, save original requirements, adjustment grounds and later ownership before judging new conditions; unverified remains unverified and original failures remain. General “close out” does not waive every missing condition automatically.
 
@@ -58,13 +60,17 @@ Synchronize Roadmap summaries and original grounds when results affect product o
 
 Retain clear conclusions in original records: delivery/baseline, necessary verification/acceptance grounds, actual undone parts or scope adjustments, synchronized locations and remaining destinations. Check current references under [Evidence retention and indexing](../../shared/records.md#retention-indexing-and-versions); Quick may finish briefly without independent closeout.md or Note.
 
-Update lifecycle after necessary authoritative writebacks and required Git delivery are satisfied, then read back to confirm; commit/synchronize closure records themselves under the same policy when needed. New formats retain IDs and main entrypoint paths; old management sources follow real conventions without forced migration at closure. For partial writes, integration or synchronization, retain actual facts and pending steps without claiming full closure success.
+First check the delivered product's target baseline and required Git delivery, then save authoritative closure facts and lifecycle and read them back. Complete any required commit/synchronization of the closure records themselves under the same policy. Preserve original identities and maintenance locations. If required writeback or synchronization fails, retain actual progress, correct inconsistent closure state, and record the recoverable next step under [closure recovery](references/closure-and-sync.md#4-synchronization-scope-and-write-order).
 
 Refresh only existing affected current views under [derived outputs](../../shared/derived-outputs.md#refresh-and-retention) after original updates. Report view-refresh failure separately from authoritative closure failure; restoration follows the closure/synchronization reference.
+
+When closure affects a current review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
+
+Refresh affected adopted overview entries after recording original outcomes under [project overview maintenance](../../shared/delivery.md#project-overview-maintenance).
 
 <a id="6-交付收尾结果"></a>
 ## 6. Deliver closure results
 
-Explain objects actually closed or not closed, reasons, fact synchronization and remaining obligations; provide original record entrypoints. Distinguish fulfilled actual delivery and incomplete closure writeback.
+Link the prepared delivery materials and explain which objects closed, their grounds, synchronization, and remaining obligations. Use original record entrypoints for any pending closure work.
 
 Explain whether results actually remain local, on task branches, target branches or remotes; check Git actions individually under delivery reference. Directory organization, worktree cleanup, packaging and publishing each follow actual requirements and authorization; when original requests include them, continue corresponding parts instead of stopping at status changes.

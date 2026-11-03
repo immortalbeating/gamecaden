@@ -18,7 +18,7 @@ Locate actual roots, original Task/Epic, requirements and evidence under [source
 
 For status-only or explicit read-only requests, read/report within scope; when actual verification is allowed, run corresponding checks and produce necessary evidence. Verification permission does not automatically include production implementation changes, clearing player saves, publishing or operations on other projects.
 
-Read matching effective conditions through [rule selection](../../shared/rules.md#1-select-sources-for-current-work). Retain explicit scope and acceptance decisions directly; “reacceptance” does not justify another general approval round or reduced goals.
+Read matching effective conditions through [rule selection](../../shared/rules.md#1-select-sources-for-current-work). Retain explicit scope and acceptance decisions directly; authorized [autonomous choices](../../shared/execution-policy.md) do not create an extra human-approval requirement; “reacceptance” does not justify another general approval round or reduced goals.
 
 <a id="2-对照要求审查现有证据"></a>
 ## 2. Review existing evidence against requirements
@@ -29,7 +29,7 @@ Judge reusable, invalid or missing conclusions under common verification convent
 
 Choose sufficient checks for uncovered/doubtful parts. For game inputs, scenes, assets, saves, performance or target platforms, read [Game check scope](references/game-checks.md) as needed. Do not expand unrelated domains.
 
-Associate material gaps with actual actions under [material responsibilities](../../shared/material-requirements.md#domain-triggers). Read known original requirements/evidence directly; use [derived views](../../shared/panel-workflow.md) for cross-record discovery or overviews, then read back sources. Derived status is not verification evidence.
+Associate material gaps with actual actions under [material responsibilities](../../shared/material-requirements.md#domain-triggers). Read known original requirements/evidence directly; use [derived views](../../shared/source-reading.md) for cross-record discovery or overviews, then read back sources. Derived status is not verification evidence.
 
 <a id="3-完成必要检查或独立核验"></a>
 ## 3. Complete necessary checks or independent verification
@@ -41,6 +41,10 @@ Verification may produce reports, caches or isolated test materials; use applica
 Judge need for independent executors under common conventions; ordinary use of verify does not necessarily delegate another agent. When independent verification is genuinely required, retain executor, baseline and coverage grounds; absent capabilities mean missing conditions, not fabricated independent conclusions.
 
 After passes, expand/repeat only for new changes, failures or specific uncovered requirements. For unavailable checks, record reasons and alternative-evidence coverage; a pending checklist cannot masquerade as results.
+
+When verifying a review entry or exported feedback, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
+
+For an adopted overview entry, verify the actual target and its corresponding source. Run delivery preflight for a linked round under [project overview maintenance](../../shared/delivery.md#project-overview-maintenance).
 
 <a id="4-给出范围准确的判断"></a>
 ## 4. Give accurately scoped judgments
@@ -54,10 +58,12 @@ Overall conclusions cover verified scope only. Local, machine or model-review pa
 <a id="5-保存结论并继续原工作"></a>
 ## 5. Save conclusions and continue original work
 
-Save current conclusions and Evidence/Decision references under [Retention, indexing and versions](../../shared/records.md#retention-indexing-and-versions), writing back original Task/Epic. Synchronize Roadmap for product outcome/overall judgment impacts and original [PDP](../../shared/phased-development.md) for Stage orchestration impacts; summaries cite actual grounds. Deliver in conversation for read-only or explicit no-persistence requests. Formal exits, independent reviews or version comparisons use locatable reports; cite complete existing reports directly.
+After a run with bulk captures, traces, checkpoints, or disposable test environments, [settle the batch outputs](../../shared/verification.md#settle-batch-outputs). Preserve the needed result and any still-used evidence before the owning executor cleans up its scratch.
+
+Save current conclusions and Evidence/Decision references under [Retention, indexing and versions](../../shared/records.md#retention-indexing-and-versions), writing back original Task/Epic. Synchronize Roadmap for product outcome/overall judgment impacts and original [PDP](../../shared/phased-development.md) for Stage orchestration impacts; summaries cite actual grounds. Deliver in conversation for read-only or explicit no-persistence requests. For formal exits, independent reviews and version comparisons, follow these retention rules; an adequate original Task section or existing report is sufficient.
 
 For Stage/milestone verification, recheck actual conditions and necessary combined results within scope. Shared conditions cite original Task/Epic; unique conditions are judged in corresponding PDP/Roadmap. Counts and created records do not prove passes. Stage/PDP do not call record.transition or add human acceptance per item.
 
 For implementation-inclusive requests, return failures by cause to [develop](../develop/SKILL.md) or [assets](../assets/SKILL.md), repairing and supplementing verification in original work; check-only requests report problems/recommendations. Return locally to corresponding responsibility for necessary design/scope changes, continuing independent work.
 
-After all necessary conditions are met, continue under [close](../close/SKILL.md) when closure is explicitly requested or complete delivery authorized. For verification-only or explicitly no-closure requests, report conclusions and retain scope without automatic lifecycle changes. A verify pass does not itself close a Task, Epic or release version.
+After necessary conditions are met, complete authorized delivery under [common closure rules](../../shared/records.md#6-current-facts-closure-and-aggregation). Read [close](../close/SKILL.md) for complex conditions/writeback or an explicit closure request. Verification-only requests finish with their scoped conclusions.

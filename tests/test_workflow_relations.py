@@ -50,17 +50,17 @@ class RelationsTests(fixtures.GovernanceTests):
 
     def embedded(self, kind, model, identity):
         from workflow_formats import yaml_dump
-        from workflow_panel_data import PanelData
-        guard=PanelData(self.root)._project()
+        from workflow_read_model import WorkflowReadModel
+        guard=WorkflowReadModel(self.root)._project()
         original=guard.resolve({'id':'EV-001' if kind=='evidence' else 'D-001'})
         metadata=copy.deepcopy(original.metadata);metadata['id']=identity
         text='\n<!-- workflow:record '+kind+' '+identity+' -->\n```yaml\n'+yaml_dump(metadata)+'```\n'+block(model)+'\n<!-- workflow:endrecord '+identity+' -->\n'
         self.path.write_text(self.path.read_text(encoding='utf-8')+text,encoding='utf-8')
 
     def reversed_view(self):
-        from workflow_panel_data import PanelData
+        from workflow_read_model import WorkflowReadModel
         from workflow_governance import Governance
-        panel=PanelData(self.root);snapshot=panel.snapshot
+        panel=WorkflowReadModel(self.root);snapshot=panel.snapshot
         def reversed_snapshot(**kwargs):
             page=snapshot(**kwargs);page['records']=list(reversed(page['records']));return page
         panel.snapshot=reversed_snapshot
@@ -202,14 +202,14 @@ class RelationsTests(fixtures.GovernanceTests):
     def test_revision_consistency_includes_definitions(self):
         from unittest.mock import patch
         from workflow_relations import build_relations
-        from workflow_panel_data import PanelDataError
+        from workflow_read_model import WorkflowReadError
         self.flow()
         def changing(governance):
             result=build_relations(governance)
             self.path.write_text(self.path.read_text(encoding='utf-8')+'\nchanged',encoding='utf-8')
             return result
         with patch('workflow_relations.build_relations',side_effect=changing):
-            with self.assertRaises(PanelDataError) as raised:
+            with self.assertRaises(WorkflowReadError) as raised:
                 self.view()
         self.assertEqual(raised.exception.code,'revision_conflict')
 

@@ -4,25 +4,37 @@ Use this when establishing storage for formal asset production, arranging repeat
 
 ## Establish the current arrangement
 
-Locate the current sources, candidates, runtime outputs, evidence, temporary work, and recovery dependencies. Reuse their existing inventories and maintenance locations. When arrangements are missing, save the choices needed for this batch in the original Task; reusable project rules belong in existing Git/development rules or the relevant Spec. A short table can suffice; this introduces no mandatory storage document, asset grade, or per-file form.
+Locate the current sources, candidates, runtime outputs, evidence, temporary work, and recovery dependencies under the [project layout](../profiles/project-structure.md#project-layout-agreement). Reuse their existing inventories and maintenance locations. This contract owns versioning and retention; the project layout owns directory destinations, and [delivery](delivery.md) owns user-facing package organization. When arrangements are missing, save the choices needed for this batch in the original Task; reusable project rules belong in existing Git/development rules or the relevant Spec. A short table can suffice; this introduces no mandatory storage document, asset grade, or per-file form.
 
 The arrangement identifies storage/versioning destinations, which real bytes must remain available, rebuild or restore methods, applicable resource constraints, and the next review point. Asset uses come from the [original ledger and consumers](asset-handoff.md), not a second asset database. Production-only masters, editable sources, and failure reproductions may remain necessary even when the game never loads them.
 
 ## Versioning, storage, and recovery
 
-For a Git project entering formal binary-asset production without an adequate existing binary policy, default to **Git plus Git LFS** for versioned creative sources and substantial binary payloads. Preserve an applicable existing Git policy or alternative version system, such as Perforce. Concept discussion and work without Git do not require repository creation. Tool selection follows current setup/implementation scope; [Git action permissions](git-policy.md) still govern staging, commits, history changes, and remote delivery.
+For a Git project without an adequate binary policy, recommend **Git, with Git LFS where needed**. First select what needs version history, then choose ordinary Git or LFS by size, change frequency and established path/type rules. Preserve a suitable existing policy or alternative system, such as Perforce. Concept discussion and work without Git do not require repository creation. [Git action permissions](git-policy.md) still govern staging, commits, history changes and remote delivery.
 
 | Material | Default arrangement, adapted to actual consumers |
 |---|---|
-| Code, text configuration, manifests, ledgers, and decision/evidence indexes | Ordinary Git when the project versions these materials; reference existing inventories directly |
-| Versioned binary creative sources and required deliverables | Project-scoped LFS path/type rules, or the established equivalent; keep required current bytes accessible to production and runtime readers |
-| Temporary probes, decoded intermediates, diagnostic captures, caches, and duplicate builds | Separate local working outputs with explicit retention; exclude from Git and engine import when consumers permit |
-| Historical payloads still needed for comparison, reuse, rollback, or reproduction | Stable online versions or a documented archive with a tested restoration path; protect unique source and hand-edited work |
-| Independent backups | A separate recoverable destination and its own retention policy; snapshots/backup tools supplement versioning and working-output management |
+| Maintained code, scenes, configuration/identity metadata, lockfiles, tests/tools, effective documents, manifests, ledgers and decision/evidence indexes | Ordinary Git; reference existing authoritative sources and inventories |
+| Small, infrequently changed binary assets | Ordinary Git is sufficient; retain a suitable consistent project rule |
+| Large or regularly changing binary masters, original assets, runtime content and candidates that need version history | Project-scoped LFS path/type rules, or the established equivalent |
+| Temporary trials, diagnostic captures, browser profiles, caches, reliably rebuildable exports/intermediates and duplicate builds | Local working outputs with explicit retention, excluded from Git and engine import where consumers permit; retain necessary source/evidence exceptions |
+| Historical payloads still needed for comparison, reuse, rollback or reproduction | Reference the required version or a documented archive with a tested restoration path; preserve unique sources and hand work |
 
-Check actual attributes/ignore behavior on representative intended and excluded paths. For LFS, verify real pointer OID/size, required local objects, and agreement with the asset bytes/digests; installing the CLI or writing `.gitattributes` alone is insufficient. Keep a known restore route before treating another copy as dispensable. A pointer alone does not prove payload availability, and local-only LFS objects may be the only confirmed copy. Existing Git history, remote availability, and LFS-cache reclamation are separate matters; forward configuration is not a historical migration.
+Classify by purpose: temporary scripts and generated JSON do not become maintained sources through their extensions; AI outputs and hand-edited masters may be unique despite being described as generated. Pending review and production needs can justify retention before runtime adoption. Keeping bytes available does not itself require putting every attempt in Git/LFS.
 
-Git ignore, engine import exclusions, and physical retention have different effects. Ignore rules leave existing files and tracked history in place. Catalogue/preview interfaces are optional; retain a single authoritative ledger and version system. Configure the chosen tool under existing authorization rather than introducing a paid service, history migration, or second asset catalogue as an implicit dependency.
+Before the first output in a new production, test or build area, configure actual destinations and ignore/LFS rules under the project layout. `.gitignore` controls exclusion; `.gitattributes` selects storage for included paths. Apply LFS to the intended asset areas/types, keeping trial and cache areas excluded. Check representative intended and excluded paths; reuse sufficient existing arrangements for ordinary changes.
+
+For affected LFS files, verify real pointer OID/size, required local objects and agreement with asset bytes/digests; installing the CLI or writing `.gitattributes` alone is insufficient. Keep a known restore route before treating another copy as dispensable. A pointer alone does not prove payload availability, and objects held only in the working repository/cache may be the only confirmed copy.
+
+Git ignore, engine import exclusions and physical retention have different effects. Ignore rules leave existing tracked files and history in place; deleting a working file does not reclaim historical or remote objects. LFS versions still consume storage. Local cache pruning, history migration and remote-object reclamation remain separate operations under existing authorization. Catalogue/preview interfaces are optional; retain one authoritative ledger and version system.
+
+### Hosting and backups
+
+Git and LFS may use different hosts. Normally keep code and asset pointers in one repository so a commit binds their versions; separate storage does not require separate repositories. The provider is a project choice. On first setup or a relevant change, record Git/LFS destinations, permitted upload scope, applicable storage/cost constraints and backup/restore arrangements in the existing Git/storage rules, referencing actual configuration without credentials. Reuse adequate choices without recurring provider selection or billing checks.
+
+Unselected hosting does not block authorized local work. Normal `git push` may upload LFS objects, and an unset LFS endpoint normally follows the Git remote. Before first or changed remote delivery, check effective destinations, the commit history being sent and required payload availability; a push sends commits, not selected file types. Skipping LFS upload is not a guarantee of successful code-only delivery. Report missing asset delivery rather than claiming a complete remote recovery path.
+
+Independent backups include Git history, required real LFS objects and necessary unique inputs at a separate recoverable destination, which may be offline. A pointer-only clone or another folder on the same working disk is insufficient. Follow the existing backup/retention arrangement rather than adding a second asset catalogue or an implicitly paid service.
 
 ## Bound a batch without capping the goal
 
@@ -45,10 +57,12 @@ When requirements or production routes change, update the original plan and roll
 | Moment | Appropriate action |
 |---|---|
 | Before and during production | Choose storage once, reuse valid versions, avoid duplicate payloads, and remove consumed rebuildable intermediates only under the existing retention scope |
-| A production/review batch reaches a clear conclusion | Reconcile current uses, pending comparisons, source/reproduction needs, and the batch's retained outputs |
+| A production, review, or verification batch reaches a clear conclusion | Settle this batch's outputs against current uses, pending comparisons, and source/reproduction needs |
 | A consumer/version is replaced, review ends, or a reproduction is resolved | Reassess the affected historical materials and their recovery dependencies, without a repository-wide sweep |
 
-Choose a disposition for affected outputs under the purposes below; reuse an adequate unchanged arrangement.
+Use the producer's existing output list or bounded run directory to settle affected outputs. Keep the delivered and adopted versions that still serve their uses, along with required unique sources and manual edits. For a necessary nonrepeatable generated source, preserve the actual bytes or a verified recovery copy. Treat reproducible frames, masks, previews, and superseded exports as scratch when no current consumer, pending review, or recovery commitment needs them.
+
+Complete routine scratch cleanup within the adopted policy once the work has finished and required outputs are stable. Record only material exceptions and outcomes in the existing batch record or tool receipt. Give temporary exceptions a concrete use and a point for reconsideration, such as the end of a comparison. An existing batch-level record or cleanup receipt suffices for routine scratch.
 
 Candidate registration or selection for one use **does not retire other candidates**. Pending comparison, acceptance, revision, and other uses can still depend on their bytes. A rejected attempt may contain useful source, hand work, or failure evidence; status or absence from runtime alone is not a deletion criterion.
 
@@ -56,8 +70,9 @@ Candidate registration or selection for one use **does not retire other candidat
 |---|---|
 | Current consumers, required production sources, or pending review | Keep the actual necessary members accessible; a log or thumbnail cannot replace promised review/reproduction coverage |
 | Historical comparison, reuse, rollback, or failure reproduction | Keep the needed version online or archive its bytes with digest/location and an actual restore method |
+| Run-owned scratch with no outstanding use | Reclaim within the adopted temporary-output policy after required results are secured |
 | Unreferenced duplicates or consumed, demonstrably rebuildable intermediates | Deduplicate or reclaim within the adopted scope, protecting the retained source and its readers |
-| Explicitly discarded payloads with no remaining consumption, review, reuse, or required reproduction purpose | Retire under the adopted policy; retain sufficient identity, reason, conclusions, and representative grounds |
+| Explicitly discarded versions or payloads with prior decision or evidence significance | Retire under the adopted policy when uses end. Preserve the identity, reason, and grounds needed to explain the recorded conclusion |
 
 For an actual move/deletion, check current references and undeclared recovery/backup dependencies as well as Git tracking. Bind the affected paths/versions, disposition, reasons and restoration/rebuild grounds in the existing batch record or tool inventory; a batch can share one rationale. For unresolved uses, identify the specific consumer, review or recovery relationship to investigate, protecting unknown-purpose and unique required inputs until resolved. A generic possible future use is not a disposition. Existing authorization may cover routine cleanup; selecting a candidate or closing a Task does not grant additional destructive scope.
 

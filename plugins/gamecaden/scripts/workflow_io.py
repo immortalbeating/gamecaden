@@ -17,17 +17,24 @@ from pathlib import Path
 import re
 import sys
 import threading
+import time
 
 import yaml
 
 from workflow_formats import (Document, PREFIXES, WorkflowError, canonical, forward_block, json_load,
-                              normalized_id, plain, rebase, rebase_markdown, record_block, request_digest,
+                              normalized_id, plain, primary_record_path, rebase, rebase_markdown, record_block, request_digest,
                               require, revision, validate, walk_refs, yaml_dump)
 from workflow_project import DEFAULTS, Project
 from workflow_storage import Store, file_revision, filesystem_path, plan_write
 
 
 READS = {"workspace.inspect", "record.list", "record.read", "record.resolve", "operation.status"}
+
+
+def readonly_request(request):
+    operation = request.get("operation") if isinstance(request, dict) else None
+    return isinstance(operation, str) and (operation in READS or operation == "view.build" and
+        isinstance(request.get("payload"), dict) and not request["payload"].get("output_path"))
 
 
 def now():
@@ -53,12 +60,20 @@ class Workflow:
     The CLI does not impersonate a user or expose this callback in request JSON.
     fault is a library-only test hook; it is not a request or CLI capability.
     """
-    def __init__(self, project_root, *, actor=None, decision_authorizer=None, fault=None):
+    def __init__(self, project_root, *, actor=None, decision_authorizer=None, fault=None, progress=None):
         self.root = Path(project_root).resolve(strict=True)
         self.actor = actor or {"kind": "agent", "id": "local-cli"}
         self.authorize_decision = decision_authorizer
         self.fault = fault
+        self.progress = progress
         self.call_lock = threading.RLock()
+
+    def report_progress(self, stage):
+        if self.progress:
+            try:
+                self.progress(stage)
+            except Exception:
+                pass  # Reporting must never change request outcomes.
 
     def response(self, request, status="ok", data=None, writes=None, errors=None, receipt=None, replayed=False):
         operations = READS | {"workspace.configure", "record.create", "record.update", "record.transition", "record.extract",
@@ -88,14 +103,15 @@ class Workflow:
         self.preconditions, self.covered = {}, set()
         self.touched = []
         try:
+            self.report_progress("Checking request")
             validate("Request", request)
-            self.project = Project(self.root, request["context"])
+            self.project = Project(self.root, request["context"], progress=self.report_progress)
             self.store = Store(self.root, self.project.path, self.fault)
             op = request["operation"]
-            readonly = op in READS or op == "view.build" and not request["payload"].get("output_path")
+            readonly = readonly_request(request)
             with self.store.lock(write=not readonly):
                 # Re-read mappings after obtaining the lock; previous context grants no stale capability.
-                self.project = Project(self.root, request["context"])
+                self.project = Project(self.root, request["context"], progress=self.report_progress)
                 self.store.guard = self.project.path
                 if op == "operation.status":
                     value = self.store.load(request["payload"]["request_id"])
@@ -114,27 +130,32 @@ class Workflow:
                         return self.response(request, existing["receipt"]["outcome"], existing["data"],
                                              existing["writes"], existing["errors"], existing["receipt"], True)
                 if readonly:
+                    self.report_progress("Reading sources")
                     data = self.read_operation(op, request["payload"])
                     self.check_read_snapshot()
                     return self.response(request, data=data)
                 if op not in ("record.update", "record.transition"):
-                    self.project.scan()
+                    self.project.ensure_scan()
                 for condition in request["preconditions"]:
                     path = self.ref_path(condition["target"])
                     require(path not in self.preconditions, "invalid_record", "Duplicate precondition target")
                     self.preconditions[path] = condition["expected_revision"]
                 for subject in request.get("expected_subjects", []):
                     self.project.check_subject(subject, self.project.base)
+                self.report_progress("Preparing writes")
                 data = self.write_operation(op, request["payload"])
                 for pending in self.store.pending():
                     owned = {Path(plan["path"]) for plan in pending["plans"]}
                     require(not owned.intersection({Path(p["path"]) for p in self.plans}), "operation_pending", "An earlier operation owns this file; resume it first")
                 # All supplied conditions, including non-write dependencies, must hold.
                 for path, expected in self.preconditions.items():
-                    require(file_revision(path) == expected, "revision_conflict", "Precondition no longer holds", {"path": str(path)})
+                    current = file_revision(path)
+                    require(current == expected, "revision_conflict", "Precondition no longer holds", {"path": str(path)},
+                            {"expected_revision": expected, "actual_revision": current, "conflict_kind": "precondition"})
                     self.project.observed[str(path)] = expected
                 self.check_read_snapshot()
                 value = self.store.prepare(request, digest, self.plans, self.allocations, self.project.observed, data)
+                self.report_progress("Applying writes")
                 value = self.store.apply(value)
                 return self.response(request, value["receipt"]["outcome"], value["data"], value["writes"], value["errors"], value["receipt"])
         except (WorkflowError, ValueError, TypeError, KeyError, OSError, yaml.YAMLError) as exc:
@@ -166,17 +187,20 @@ class Workflow:
     def write(self, path, data, *, allocated=False):
         path = self.project.path(path)
         self.touched.append(path)
+        require(not self.project.excluded_output(path), "unsupported_write",
+                "Excluded output directories are read-only through workflow I/O; keep records outside them.", {"path": str(path)})
         require(not path.is_dir(), "invalid_scope", "Write target is a directory")
         current = file_revision(path)
         require(path in self.preconditions or allocated and current is None,
                 "precondition_required", "Provide a precondition for this actual file", {"path": str(path)})
         expected = self.preconditions.get(path)
-        require(expected == current, "revision_conflict", "File does not match expected revision", {"path": str(path)})
+        require(expected == current, "revision_conflict", "File does not match expected revision", {"path": str(path)},
+                {"expected_revision": expected, "actual_revision": current, "conflict_kind": "write_target"})
         require(not any(Path(p["path"]) == path for p in self.plans), "invalid_record", "Multiple writes to one file in a request")
         self.plans.append(plan_write(path, current, data))
 
     def allocate(self, kind, wanted=None, path=None):
-        self.project.scan()
+        self.project.ensure_scan()
         blockers = [d for d in self.project.diagnostics if d["code"] not in ("unsupported_format",)]
         require(not blockers, "invalid_record", "Cannot allocate with unresolved native source/identity errors")
         used = {normalized_id(r.id) for r in self.project.records + self.project.forwards if r.id}
@@ -260,6 +284,8 @@ class Workflow:
     def new_destination(self, path, kind, *, allow_unmapped=False):
         path = self.project.path(path)
         source = self.project.source_for(path)
+        require(not self.project.excluded_output(path, source), "unsupported_write",
+                "Excluded output directories are read-only through workflow I/O; keep records outside them.", {"path": str(path)})
         require(source is None and allow_unmapped or source is not None and source.get("format", "").startswith("native-"),
                 "unsupported_write", "Destination has no suitable native source")
         require(not path.exists(), "revision_conflict", "Creation target already exists", {"path": str(path)})
@@ -287,7 +313,7 @@ class Workflow:
 
     def read_operation(self, operation, payload):
         if operation == "workspace.inspect":
-            self.project.scan()
+            self.project.ensure_scan()
             return {"project_root": str(self.root), "workspace": str(self.project.workspace),
                     "configured": self.project.mapping is not None, "mapping": plain(self.project.mapping),
                     "sources": [{**s, "resolved_path": str(self.project.source_path(s))} for s in self.project.sources],
@@ -296,7 +322,7 @@ class Workflow:
             # A located carrier resolves directly; ID-only refs still need the
             # complete identity set, including embedded records and forwards.
             if "path" not in payload["target"]:
-                self.project.scan()
+                self.project.ensure_scan()
             record = self.project.resolve(payload["target"])
             self.pending_for(record)
             return self.project.read_record(record, payload.get("include_body", True))
@@ -308,7 +334,7 @@ class Workflow:
 
     def list_records(self, payload):
         import base64
-        records = self.project.scan()
+        records = self.project.ensure_scan()
         source_revisions = [{"ref": {"path": p}, "revision": rev} for p, rev in sorted(self.project.observed.items())]
         diagnostics = copy.deepcopy(self.project.diagnostics)
         if self.store.pending():
@@ -352,7 +378,7 @@ class Workflow:
                             "diagnostic_count": len(diagnostics), "diagnostic_counts": counts}}
 
     def build_view(self, payload):
-        records = self.project.scan()
+        records = self.project.ensure_scan()
         if payload.get("scope_refs"):
             records = [self.project.resolve(ref) for ref in payload["scope_refs"]]
         kinds = {"progress": {"task", "epic"}, "timeline": {"task", "epic", "decision", "evidence"}, "assets": {"asset"}}[payload["view"]]
@@ -403,6 +429,8 @@ class Workflow:
     def check_view_destination(self, path, *, snapshot_recovery=False):
         require(path.suffix == ".json", "unsupported_format", "The local view builder saves JSON projections")
         source = self.project.source_for(path)
+        require(not self.project.excluded_output(path, source), "unsupported_write",
+                "Excluded output directories are read-only through workflow I/O; keep records outside them.", {"path": str(path)})
         require(source is None or path.is_relative_to(self.project.home / "views") and source["id"] == "support",
                 "invalid_scope", "A derived view cannot overwrite an authoritative source")
         require(snapshot_recovery or not path.is_relative_to(self.project.home / "views" / "snapshots") or file_revision(path) is None,
@@ -456,6 +484,9 @@ class Workflow:
                 require(source is None or source["role"] == "development-plan", "invalid_scope",
                         "Development plan target belongs to another source role; select an unmapped location or explicitly adjust its source mapping",
                         {"path": str(path)})
+            if kind in ("design", "plan", "history", "attachment"):
+                require(not primary_record_path(path) and not re.match(r"(?:T|E|EV|D|A)-\d+", path.stem, re.I), "invalid_record",
+                        "Filename is reserved for a formal record; use a safe content filename such as notes.md", {"path": str(path)})
             path = self.new_destination(path, kind, allow_unmapped=True)
             if kind == "attachment":
                 require(path.is_relative_to(self.project.work_directory(owner)), "invalid_scope", "Attachment must stay in its owner's directory")
@@ -752,6 +783,8 @@ class Workflow:
         require(value["request"]["context"] == self.request["context"], "invalid_scope", "Replay context changed")
         for plan in value["plans"]:
             path = self.project.path(plan["path"])
+            require(not self.project.excluded_output(path), "unsupported_write",
+                    "Excluded output directories are read-only through workflow I/O; keep records outside them.", {"path": str(path)})
             if self.request["operation"] == "workspace.configure":
                 require(path == self.project.workspace, "invalid_scope", "Workspace target changed")
             elif self.request["operation"] == "view.build":
@@ -766,20 +799,89 @@ class Workflow:
             self.authorize_event(self.request["payload"]["event"])
 
 
+class ProgressReporter:
+    """Delayed, bounded stderr feedback; clock and output are injectable for tests."""
+    def __init__(self, output=None, clock=time.monotonic, delay=5.0, interval=10.0):
+        self.output = output or sys.stderr
+        self.clock, self.delay, self.interval = clock, delay, interval
+        self.started = clock()
+        self.stage = "Starting"
+        self.shown = False
+        self.next_report = self.started + delay
+        self.stop_event = threading.Event()
+        self.lock = threading.Lock()
+        self.thread = None
+
+    def update(self, stage):
+        with self.lock:
+            self.stage = stage
+
+    def tick(self):
+        with self.lock:
+            now = self.clock()
+            if now < self.next_report:
+                return
+            try:
+                print(f"Gamecaden: {self.stage} ({now - self.started:.0f}s elapsed)", file=self.output, flush=True)
+                self.shown = True
+            except Exception:
+                pass
+            self.next_report = now + self.interval
+
+    def start(self):
+        def run():
+            while not self.stop_event.wait(0.25):
+                self.tick()
+        self.thread = threading.Thread(target=run, daemon=True)
+        self.thread.start()
+
+    def close(self):
+        self.stop_event.set()
+        if self.thread:
+            self.thread.join()
+        with self.lock:
+            if self.shown:
+                try:
+                    print(f"Gamecaden: finished in {self.clock() - self.started:.1f}s", file=self.output, flush=True)
+                except Exception:
+                    pass
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Bound-project v1 JSON I/O; does not run game engines or Git delivery.")
     parser.add_argument("--project-root", required=True, help="Host-authorized absolute project root")
-    parser.add_argument("--request", default="-", help="UTF-8 JSON request file, or - for stdin")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--request", help="UTF-8 JSON request file, or - for stdin (default)")
+    group.add_argument("--requests", help="UTF-8 JSON array of read requests, or - for stdin")
+    parser.add_argument("--quiet-progress", action="store_true", help="Disable delayed progress on stderr")
     parser.add_argument("--actor-id", default="local-cli", help="Local agent identity; cannot claim user identity")
     args = parser.parse_args(argv)
+    reporter = None if args.quiet_progress else ProgressReporter()
+    if reporter:
+        reporter.start()
     try:
-        text = sys.stdin.read() if args.request == "-" else Path(args.request).read_text(encoding="utf-8-sig")
+        path = args.requests if args.requests is not None else (args.request or "-")
+        text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8-sig")
         request = json_load(text)
-        result = Workflow(args.project_root, actor={"kind": "agent", "id": args.actor_id}).execute(request)
+        workflow = Workflow(args.project_root, actor={"kind": "agent", "id": args.actor_id},
+                            progress=reporter.update if reporter else None)
+        if args.requests is not None:
+            require(isinstance(request, list), "invalid_request", "Batch must be a JSON array")
+            if any(isinstance(item, dict) and isinstance(item.get("operation"), str) and not readonly_request(item) for item in request):
+                result = [workflow.response(item, "rejected", errors=[{"code": "invalid_request", "message": "Batch accepts read operations only; no requests were executed"}]) if isinstance(item, dict) else
+                          {"status": "rejected", "errors": [{"code": "invalid_request", "message": "Batch accepts read operations only; no requests were executed"}]} for item in request]
+            else:
+                result = [workflow.execute(item) for item in request]
+        else:
+            result = workflow.execute(request)
     except (WorkflowError, ValueError, OSError) as exc:
         result = {"status": "rejected", "errors": [{"code": "invalid_request", "message": str(exc)}]}
+    finally:
+        if reporter:
+            reporter.close()
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
-    return 0 if result["status"] == "ok" else 2
+    success = all(item.get("status") == "ok" for item in result) if isinstance(result, list) else result["status"] == "ok"
+    return 0 if success else 2
 
 
 if __name__ == "__main__":

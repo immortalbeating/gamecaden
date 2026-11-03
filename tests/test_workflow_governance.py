@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil, tempfile, unittest
 from workflow_formats import yaml_dump, yaml_load, revision
 from workflow_io import Workflow
-from workflow_panel_data import PanelData
+from workflow_read_model import WorkflowReadModel
 from workflow_governance import Governance, source_excerpt
 BUNDLE=(Path(__file__).resolve().parents[1] / "plugins" / "gamecaden")
 RUN=BUNDLE.parents[1]/"work/governance-eval/tests"
@@ -52,7 +52,7 @@ class GovernanceTests(unittest.TestCase):
         self.seq=0
 
     def view(self):
-        return Governance(PanelData(self.root)).build("T-004")
+        return Governance(WorkflowReadModel(self.root)).build("T-004")
 
     def call(self,operation,payload):
         self.seq+=1
@@ -112,7 +112,7 @@ class GovernanceTests(unittest.TestCase):
 
     def test_source_excerpt_embedded_evidence_keeps_its_owner(self):
         path=self.root/"game-workflow/tasks/T-004-map.md"
-        metadata=dict(PanelData(self.root)._project().resolve({"id":"EV-001"}).metadata)
+        metadata=dict(WorkflowReadModel(self.root)._project().resolve({"id":"EV-001"}).metadata)
         metadata["id"]="EV-990"
         embedded="<!-- workflow:record evidence EV-990 -->\n```yaml\n"+yaml_dump(metadata)+"```\n## Embedded result\nEvidence only.\n<!-- workflow:endrecord EV-990 -->\n"
         path.write_text(path.read_text(encoding="utf-8").replace("## 当前安排",embedded+"\n## 当前安排"),encoding="utf-8")
@@ -178,43 +178,18 @@ class GovernanceTests(unittest.TestCase):
 
     def test_legacy_mapping_is_not_automatic_adoption(self):
         root=self.folder/"old-project";make_case(root,legacy=True)
-        v=Governance(PanelData(root)).build()
+        v=Governance(WorkflowReadModel(root)).build()
         self.assertEqual(v["conditions"][0]["state"],"unknown")
         self.assertEqual(v["materials"][0]["state"],"located")
         legacy_nodes=[n for n in v["nodes"] if n.get("interpretation")=="raw"]
         self.assertTrue(legacy_nodes)
         self.assertTrue(all(n["kind"]=="document" and n.get("status") is None for n in legacy_nodes))
         self.assertFalse(any(e["relation"]=="contains" and e["to"] in {n["key"] for n in legacy_nodes} for e in v["edges"]))
-        external=PanelData(root,external_sources=[{"id":"notes","label":"旧草案","role":"spec","path":"legacy/old-map-notes.md"}])
+        external=WorkflowReadModel(root,external_sources=[{"id":"notes","label":"旧草案","role":"spec","path":"legacy/old-map-notes.md"}])
         v=Governance(external).build()
         self.assertFalse(v["coverage"]["structured"])
         self.assertTrue(any(d["code"]=="governance_unmapped" for d in v["diagnostics"]))
 
-    def test_http_task_review_decision_and_resume_projection(self):
-        from test_workflow_panel_server import BridgeTests
-        host=BridgeTests("test_session_origin_csrf_and_endpoint_bounds")
-        host.setUp()
-        self.addCleanup(host.stop)
-        # Copy only Task contract; rebase its fixture subject to the HTTP-owned project.
-        text=(self.root/"game-workflow/tasks/T-004-map.md").read_text(encoding="utf-8")
-        text=text.replace(str(self.root).replace("\\","\\\\"),str(host.root).replace("\\","\\\\"))
-        (host.root/"game-workflow/tasks/T-004-map.md").write_text(text,encoding="utf-8")
-        shutil.copyfile(self.root/"fixtures/blueprint.md",host.root/"fixtures/blueprint.md")
-        before=host.get("governance")
-        self.assertEqual(before["conditions"][1]["state"],"unknown")
-        row=host.row("asset")
-        c=host.get("candidates/"+row["key"]+"/C-001")
-        prepared=host.post("review/prepare",{"asset_key":row["key"],"candidate_id":"C-001","expected_revision":c["ledger_revision"],
-                                           "expected_version":c["version"],"scope":"面板演练选用"})
-        body={"ticket":prepared["ticket"],"request_id":"governance-path","conclusion":"accept","note":"工具夹具路径；不是用户美术接受。"}
-        first=host.post("review/commit",body)
-        self.assertEqual(first["result"]["status"],"ok",first)
-        second=host.post("review/commit",body)
-        self.assertTrue(second["result"]["replayed"])
-        after=host.get("governance")
-        self.assertEqual(after["conditions"][1]["state"],"satisfied")
-        self.assertEqual(after["conditions"][0]["state"],"unknown")
-        self.assertEqual(first["record"]["metadata"]["events"][0]["actor"]["kind"],"tool")
 
 if __name__=="__main__":
     unittest.main()

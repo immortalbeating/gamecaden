@@ -1,0 +1,81 @@
+# Local Project Overview
+
+The optional overview reads an adopted workspace, the original project records, and retained delivery reports. Design, plans and work, assets, issues and feedback, and deliveries have separate pages. Open a row to read its original source. Refresh collects a new snapshot and checks source bytes, collection membership, and pending operations before publication. It publishes the source model, reports, and tool state together. A failed refresh leaves the last successful snapshot available, with its original time. Opening a row or tool checks the relevant current bindings again.
+
+Reopening while the local service is running reuses its in-memory summary. A new service process reads the registered sources again. Refresh remains explicit, and ordinary page navigation uses the loaded summary.
+
+### Source scope and refresh cost
+
+When adopting an overview or investigating a slow refresh, check the registered source scope once. Broad Task collections can include large producer reports and historical captures that do not contribute rows to the overview. Retain formal records and maintained entry documents, then use existing [collection exclusions](../../shared/workspace.md#2-portable-fields) for confirmed producer-output directories. Check formal and embedded identities, forwards, and unresolved parse diagnostics before selecting exclusions. Raw materials remain available through original path references. All clients using the workspace need readers that support the adopted mapping fields.
+
+Measure the first collection, reopening with the same service, a new service process, and a refresh after one Task changes. Count all file reads, including revision hashes and operation receipts. Use those results to decide whether further caching would improve the actual bottleneck. Current refresh reads registered bytes and validates them again before publication.
+
+## Prepare on the target machine
+
+From the installed Gamecaden package, use a ready runtime. The following command uses the default workspace and delivery locations. Set `--workspace`, `--delivery-root`, or `--entry` when the project already uses other locations.
+
+```sh
+python scripts/gamecaden_runtime.py run --no-install overview -- prepare --root /path/to/project
+```
+
+The output identifies the prepared entry and its launcher. Windows uses `open-project.cmd`, macOS uses `open-project.command`, and Linux uses `open-project.sh`. Choose `--language zh-CN` for a Chinese interface. Opening the launcher starts or reuses the bound loopback service and opens the overview in the default browser. The prepared entry records local paths. Prepare it again after moving the project, changing the installed runtime, or copying to another machine. For a terminal entry use `overview -- open --entry <entry-directory>` after the runtime's `run --no-install`. For diagnostics use `serve` with the same entry in the foreground.
+
+## Register prepared tool targets
+
+Give `prepare` a project-owned JSON declaration with `--targets <project-relative-path>`. Register only the targets that serve this project. The launcher binds the declaration bytes at preparation time. Update the declaration when a delivery changes its entry, prepare again, and open the launcher. Keep old builds, manifests, and reports at their own retained locations.
+
+The default port follows the local entry path. Reopening after preparation lets the previous host for that entry retire. The browser keeps local drafts for that address. Export any draft you need before moving the entry or changing its port. A port occupied by another service requires a free port.
+
+```json
+{
+  "schema": "gamecaden.overview-targets.v1",
+  "play": [
+    {
+      "id": "demo-r1",
+      "title": "Demo r1",
+      "kind": "web",
+      "url": "http://127.0.0.1:4173/demo-r1/",
+      "baseline": "demo-r1",
+      "report": "deliveries/reviews/demo/r1/review.md",
+      "current": true
+    }
+  ]
+}
+```
+
+- **Play.** Register a prepared HTTP(S) URL or a native target. A native target uses `kind: "native"`, a project-relative `program`, `platform` (`windows`, `macos`, or `linux`), and its lowercase `sha256`. Supply optional `cwd`, an argument string list `args`, and a `files` object mapping build dependencies to their SHA-256 digests. Include build data, such as a separate pack file, when it determines the delivered behavior. The start action checks the registered files. The Web action opens its declared URL. Use a versioned deployment URL and evidence for a retained Web baseline. An executable start or a browser handoff has its own result separate from game verification. An owned live process for the same target can be reported as still running.
+- **Review.** Register `id`, `title`, the project-relative prepared `entry`, and the lowercase `manifest_sha256`. A bound selection adds the manifest's `item` and optional `candidate`. An asset-version action also declares `asset` as the original ledger ID and uses the same candidate ID in the ledger and review manifest. Prepare the entry with the current [review kit](../review-kit/README.md). Review links are checked again by the review page when it reads its manifest.
+- **Code graph.** Register `id`, `title`, the absolute CBM `program`, exact `version`, local Lens `port`, and `index` name. Supply project-relative `root` for a runtime root, or use the project root by default. Optional `freshness_paths` lists up to 32 paths relative to that root for coverage probes. Prepare the named index using [CBM Lens](https://github.com/DeusData/codebase-memory-mcp#cbm-lens-beta-code-visualization-and-source-navigation). The overview opens the bound index after verifying its root and running version. The explicit refresh action on a stale index starts a native Lens job for that root. Follow progress in Lens. Use CBM's own installation and update flow, then reprepare the version binding. A service with an incompatible response or another root requires correction at its original entry.
+
+Set `current: true` for the explicit default play target and for a current review target when applicable. A `report` is a normalized project-relative path to the actual retained report. An early prototype or independent review can be opened using an entry without a report. Report-only rounds remain available as records.
+
+### Register retained reports
+
+New reports are found under `deliveries/reviews/<scope>/r<round>/review.md`, using the chosen delivery root. Add a `reports` array to the same target declaration to include existing UTF-8 Markdown reports in other locations.
+
+```json
+{
+  "schema": "gamecaden.overview-targets.v1",
+  "reports": [
+    {"scope": "T-042", "round": "r1", "path": "game-workflow/tasks/T-042/evidence/final-review.md"}
+  ]
+}
+```
+
+Each entry uses a stable scope, a round such as `r1`, and the normalized project-relative report path. An optional lowercase `sha256` pins the report bytes. Two paths claiming one round, one path claiming two rounds, or conflicting hashes produce an error. A missing or changed pinned report is shown in diagnostics. A registered report can appear in Deliveries on its own. To link play or review, set that target's `report` to the same path.
+
+The current delivery and each round's detail show any marked controls, checks, suggested playtest actions, and coverage limits from that round's [review report](../../shared/delivery.md#consolidated-review). Open a round in Deliveries or use the current delivery's detail link to get its local URL. That URL selects the exact report at the prepared overview address, requires the overview service on the same machine, and does not start a game on load. Share the launcher alongside it for a cold start.
+
+### Check a delivery round
+
+After preparing the overview, check the selected report and its bound targets before sharing the round.
+
+```sh
+python scripts/gamecaden_runtime.py run --no-install overview -- preflight --entry /path/to/project/deliveries/entries/overview --report deliveries/reviews/demo/r1/review.md
+```
+
+The command reads the prepared declaration and the selected report. It checks round conflicts, report availability and any registered report digest, native executable and dependency digests, and the review manifest and candidate identifiers. It leaves project files, processes, and the browser alone. It does not scan Task and evidence collections.
+
+A Web target can declare `build_id_path`, such as `/demo-r1/build-id.json`, on the same origin as its URL. The endpoint must return a JSON object whose `buildId` matches the registered `baseline`. Preflight and launch use this check without following redirects. With a URL alone, preflight reports `unverified` and the existing URL can still open. The command returns 0 for `ready` and 2 for `blocked` or `unverified`. Invalid entry or conflicting round errors return 1. These results establish only the registered identity checks. Check actual gameplay, review media, and user acceptance separately.
+
+The overview reuses prepared outputs. The local host opens the page before reading the first source snapshot. The page shows progress during that read. Refresh checks sources and availability again. Tool buttons invoke registered targets. Building games, running tests, preparing media, and indexing remain explicit operations in their responsible tools. On the browser side, only the exact registered action and target are sent. Local Play feedback exports are drafts. Record authorized results in the original project sources using the project's I/O and revision checks.
