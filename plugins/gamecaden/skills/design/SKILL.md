@@ -43,7 +43,7 @@ For cross-scene, shared-state, lifecycle or multi-system interface design, read 
 <a id="3-确定必要内容和表达"></a>
 ## 3. Determine necessary content and expression
 
-Read sufficient original inputs directly for gameplay, character, map, UI, feedback, save or production-input changes. When material responsibilities are unclear or inputs are missing, check [domain triggers](../../shared/material-requirements.md#domain-triggers), then read only the matching details. Use [derived views](../../shared/source-reading.md) when source discovery or an overview needs them, then read back originals.
+Read sufficient original inputs directly for gameplay, character, map, UI, feedback, save or production-input changes. When choosing material forms or production specifications, follow [material selection](../../shared/material-requirements.md#selecting-materials-and-specifications), then read the matching domain and detailed branch. Reuse sufficient, unchanged inputs directly. Use [derived views](../../shared/source-reading.md) when source discovery or an overview needs them, then read back originals.
 
 For UI unification, reusable UI design or evidenced cross-interface drift, apply [UI families](../../shared/ui-families.md) within current scope, proactively organizing the arrangement when the requested outcome includes it.
 
@@ -71,7 +71,7 @@ Handle ordinary reversible implementation and local presentation choices under e
 
 Keep simple design in the original Task, using its design.md for extensive text or independent consumption. Split plan.md only under [implementation-arrangement rules](../../shared/records.md#implementation-arrangements-and-planmd); main records retain current explanation and references. Epic holds shared cross-Task design; Task holds this delivery's arrangements.
 
-Long-term rules update current Spec overview and corresponding domain sources by scope, separately from implementation facts of declared baselines; choosing future implementation alone does not become current capability. When design changes complete direction or outcome arrangements, write back current Vision/Roadmap under [Change handling](../flow/references/change-work.md#4-synchronize-actually-affected-content); local design remains with original work. Future branches go to parking lots; valuable experience enters Notes as needed.
+Long-term rules update current Spec overview and corresponding domain sources by scope, separately from implementation facts of declared baselines; choosing future implementation alone does not become current capability. When design changes complete direction or outcome arrangements, write back current Vision/Roadmap under [Change handling](../flow/references/change-work.md#4-synchronize-actually-affected-content); local design remains with original work. Future branches go to parking lots; valuable experience enters [Notes](../../shared/notes.md#capture-and-revise-lessons) as needed.
 
 Check correspondence among goals, solutions, materials, plans and verification, and duplicated state or equivalent primary text. For changed, replaced or paused scope, save destinations under [Flow change rules](../flow/references/change-work.md), retaining valid history.
 

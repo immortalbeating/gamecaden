@@ -20,7 +20,7 @@ Retain original Task, effective design and authorization; distinguish candidate 
 
 Apply any user-selected [execution policy](../../shared/execution-policy.md) to delegated content choices, retaining explicit user-reserved acceptance. Check consumer-required identity, use, presentation/technical requirements, references permitted for inheritance and existing acceptance scope. Investigate facts first for insufficient inputs; supplement production design through relevant [design](../design/SKILL.md) parts only, without redoing established settings.
 
-Before formal production/integration, check [triggered domain inputs](../../shared/material-requirements.md#domain-triggers). Use [derived views](../../shared/source-reading.md) when candidate/use discovery or an overview needs them, then read back ledgers and original decisions.
+Before formal production/integration, check the original production requirements and [triggered domain inputs](../../shared/material-requirements.md#domain-triggers). When forms, coverage or consumer specifications need selecting or revising, use [material selection](../../shared/material-requirements.md#selecting-materials-and-specifications) and the applicable production reference; reuse established inputs for unchanged work. Use [derived views](../../shared/source-reading.md) when candidate/use discovery or an overview needs them, then read back ledgers and original decisions.
 
 Retain complete scope of formal delivery requests; verification may start with samples before expansion, but samples do not replace complete delivery themselves. Exploration-only requests provide candidates and understanding against exploration goals without automatic formal integration.
 

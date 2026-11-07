@@ -51,7 +51,7 @@ Read authoritative current text before checking actual changes; preserve new con
 
 Express stable state as independently understandable text, citing evidence and detailed background; do not copy entire Task history into Spec or replace current explanation with a closed-task link alone. Behavior established only in a worktree/candidate version cannot become adopted mainline/release behavior.
 
-Asset selection, technical facts, acceptance and runtime integration retain divisions under [Asset handoff](../../shared/asset-handoff.md). Extract Notes only for grounded reusable understanding; uncommitted future ideas belong to parking lots. Update actually affected Vision/Roadmap/Epic content only, without rewriting every document for one closure.
+Asset selection, technical facts, acceptance and runtime integration retain divisions under [Asset handoff](../../shared/asset-handoff.md). Capture or revise [Notes](../../shared/notes.md#capture-and-revise-lessons) only for grounded reusable understanding; uncommitted future ideas belong to parking lots. Update actually affected Vision/Roadmap/Epic content only, without rewriting every document for one closure.
 
 Synchronize Roadmap summaries and original grounds when results affect product outcomes/current overall judgment; synchronize corresponding [PDP](../../shared/phased-development.md) parts for Stage arrangements. Stage/milestone save scoped judgments only without new lifecycles. Existing-view refresh and genuinely needed independent handoff paths/versions follow [Derived outputs](../../shared/derived-outputs.md); ordinary closure does not export by default.
 

@@ -15,7 +15,7 @@ When creating/modifying new native records, read the corresponding sections of t
 - Epic: bounded change, shared conventions, and overall acceptance. Its own management may be maintained directly; concrete implementation belongs to Tasks.
 - Task: one concrete delivery; the main record explains goal, solution, acceptance, current results, and next steps, splitting details as needed.
 - Parking lot: future ideas outside commitments. Committed later work stays in goals/routes; parking does not reduce scope.
-- Notes: evidence-backed reusable understanding with applicability conditions; not automatically approval or project rules.
+- Notes: evidence-backed reusable understanding with applicability conditions; use [project experience lookup and reuse](notes.md), preserving original approval and project-rule responsibilities.
 
 Organize user-provided design packages by responsibility and preserve sources. File formats and directory names do not automatically determine maturity, effectiveness, or runtime adoption.
 

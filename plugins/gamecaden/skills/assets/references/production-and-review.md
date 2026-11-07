@@ -8,16 +8,34 @@ Read only current content types and actually arising batch, long-job or review p
 
 | Content | Focus before production and at delivery |
 |---|---|
-| Characters, actions and sprites | Adopted identity/proportions, directions/viewpoints, frame boundaries, anchors/root points, action timing and runtime consumers; explicitly inherit locked materials |
-| Map images, tiles and props | Topology/scale grounds, layers, seams/transparency, slicing, and ownership of collision/navigation; background images do not automatically become runtime geometry |
-| Models, materials and rigged animation | Units/axes, origins, topology/materials, skeletons/actions, necessary proxies and target import requirements; distinguish static-file checks and engine display |
+| Characters, actions and sprites | Adopted identity/proportions, directions/viewpoints, frame boundaries, anchors/root points, action timing and runtime consumers; use [structural inputs](../../design/references/character-and-prop-inputs.md#structure-and-viewpoints) or [motion inputs](../../design/references/motion-production-inputs.md#consumer-driven-motion) when corresponding requirements need choosing |
+| Map images, tiles and props | Topology/scale grounds, layers, seams/transparency, slicing, and ownership of collision/navigation; for reusable pieces, select [representation and assembly inputs](../../design/references/modular-production-inputs.md#representation-and-assembly); background images do not automatically become runtime geometry |
+| Models, materials and rigged animation | Units/axes, origins, topology/materials, skeletons/actions, necessary proxies and target import requirements; select applicable [model and material specifications](#models-and-materials) and distinguish static-file checks from engine display |
 | Effects | Trigger/end/re-entry, timing, spatial attachment, readability and impact scope; preview and actual combat-background observation have separate coverage |
-| Audio and voice | Content/sound direction, duration/loop, loudness/format, event triggers and concurrency/interruption; playable files do not prove correct game triggering |
+| Audio and voice | Content/sound direction, duration/loop, loudness/format, event triggers and concurrency/interruption; choose [production specifications](#audio-production-specifications) separately from playback Cue rules; playable files do not prove correct game triggering |
 | UI images, text and data content | Applicable [family/variant and production sources](../../../shared/ui-families.md#production-and-implementation), dimension/layout semantics, states/languages and actual readers; content data and program rules have explicit separate owners |
 
 These are information responsibilities, not mandatory forms for every task. Dimensions, frame counts, directions, encoding, image counts and performance budgets follow actual use; future content unnecessary for current consumption does not block established work.
 
 Engineering layouts and mechanism configuration retain their [data-maintenance owners](../../../profiles/common.md#data-maintenance); use asset records only for content needing independent identity, selection or review.
+
+<a id="models-and-materials"></a>
+### Models and materials
+
+When model/material production or import requirements change, inspect the actual DCC sources, engine importer, material/shader interpretation and target consumers. Select only the specifications affected by that delivery:
+
+- Shape and assembly: units, axes, origins/pivots, scale, topology and required variants or connections.
+- Surfaces: UV use, texture channels/color interpretation, resolution/compression and material assignments needed by the adopted pipeline.
+- Motion and runtime use: applicable rig/deformation and clips, level-of-detail behavior, collision/navigation proxies, dependencies and target budgets.
+
+Use original project configuration or supported tool/engine contracts for concrete values and formats. Existing models and settings may fulfill them directly. For a new design, save chosen assumptions and checks in the original work; for a changed pipeline, identify which inherited specifications remain valid. Inspect representative combinations affected by the change and validate the actual delivered members and import path.
+
+<a id="audio-production-specifications"></a>
+### Audio production specifications
+
+Choose content requirements by use: a one-shot's identity and useful duration, a music piece's sections/loop/layers, or a voice line's text, language, speaker and performance. Check the actual playback consumer for file format, channel layout, level/loop conditions and interruption behavior. Original Cue and mixing sources continue owning triggering and concurrency.
+
+For recording or a changed export route, establish applicable capture/editing conditions, sample rate, bit depth, channels and source-to-delivery processing from the real pipeline. For suitable existing audio, reuse its valid content and processing grounds and check the changed requirements. Production specifications guide the files; audible results and actual event playback need their corresponding checks.
 
 <a id="2-复用生成与加工"></a>
 ## 2. Reuse, generation and processing

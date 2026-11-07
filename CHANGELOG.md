@@ -2,6 +2,16 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.4.1 — 2026-11-08
+
+Compatibility: workflow guidance retains the eight responsibilities, existing record identities, schema v1 and tool interfaces. Package updates do not automatically rewrite project guidance, adopted materials or experience entries.
+
+- Add lightweight project experience lookup and reuse: locate relevant lessons by current objects/actions, inspect applicability and evidence, cite meaningful uses in original work, and revise affected lessons after later results. Reuse existing entry points and keep adopted rules with their original owners.
+
+- Connect material preparation and continued use through conditional situations, a maintained Spec entry and a short project-guidance pointer. Add purpose/route defaults and coherent primary material entries; retain the existing execution, production review and change contracts.
+
+- Refine material selection from the current action and consumer through source coverage, expression and concrete specifications. Preserve existing domains and material uses, add focused production-input references and improve conditional navigation for models, modular content, motion, audio and teaching flows. Reuse original specifications and record owners without adding mandatory material packages.
+
 ## v0.4.0 — 2026-11-04
 
 Compatibility: the former live panel, HTTP host and bridge are retired; prepare overview/review entries for projects using those launchers. Upgrade all workspace readers before adopting collection `exclude`. Existing record identities, Task paths, schema v1 and operation receipt formats retain their supported readers. Installation updates the package; project entry preparation and runtime verification remain separate adoption work.

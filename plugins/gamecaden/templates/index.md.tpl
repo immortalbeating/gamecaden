@@ -11,6 +11,11 @@
 ## Continuing work
 {{how_to_locate_original_work_and_current_restrictions}}
 
+<!-- Include when reusable experience exists; link the existing entry or a short trigger-to-source list. -->
+<a id="reusable-experience"></a>
+## Reusable experience
+{{existing_experience_entry_or_brief_work_trigger_to_original_lesson_refs_omit_if_none}}
+
 <a id="详细输入与历史来源"></a>
 ## Detailed, input, and historical sources
 {{specific_source_uses_versions_adopted_scope_and_retained_owners_without_overlapping_current_responsibility_or_omit}}

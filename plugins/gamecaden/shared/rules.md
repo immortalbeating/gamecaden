@@ -17,6 +17,8 @@ Select portions matching the current scope from the following sources rather tha
 - Engines/frameworks/platforms: select by actual runtime root, confirmed version, and target; browser targets may combine Phaser, Three.js, or browser outputs of engines such as Godot/Unity/Cocos Creator. For other targets, check actual runtime/build conditions and reliable sources; collect preview and actual-delivery evidence separately.
 - Project standards: currently effective specific conventions, adopted references, and applicable rules derived from historical issues.
 
+When selecting or changing a design, production or implementation approach, use the current objects, actions and consumers to locate matching [project experience](notes.md#locate-relevant-experience). Follow known source references or the maintained experience entry, read the matching lessons and check applicability; reuse valid context already read.
+
 When a Godot game includes an HTML approval panel, select rules separately for the game and panel; do not identify a side tool as the main game engine. If a new project has no selected engine yet, use only common and confirmed domain requirements to compare options; do not record future options as adopted profiles.
 
 When common engineering, directory, or engine/platform rules are needed, read the current branch from the [profile selection entry](../profiles/README.md#select-what-this-work-needs). Reuse existing versions and scopes while they remain applicable; reassess matching items when the engine, target platform, consumer, or delivery action changes, without loading everything for every quick task.

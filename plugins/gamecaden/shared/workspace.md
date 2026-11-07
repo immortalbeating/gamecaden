@@ -126,7 +126,9 @@ Other new materials default to parking-lot.md, notes/, assets/ledger.yaml, and o
 <a id="入口正文与宿主段落"></a>
 ### Entry-point Bodies and Host Sections
 
-index briefly describes the project and workflow entry points, separately identifying current project-level bodies, maintenance entry points for original work/rules, and purposes/scopes of detailed/input/historical materials. First understand direction and effective scope from current bodies, then read detailed sources for the current question; do not rewrite dynamic progress. Link only existing files; describe purposes of not-yet-created collections without making nonexistent bodies active links.
+index briefly describes the project and workflow entry points, separately identifying current project-level bodies, maintenance entry points for original work/rules, the maintained [experience entry](notes.md#locate-relevant-experience) when reusable lessons exist, and purposes/scopes of detailed/input/historical materials. First understand direction and effective scope from current bodies, then read detailed sources for the current question; do not rewrite dynamic progress. Link only existing files; describe purposes of not-yet-created collections without making nonexistent bodies active links.
+
+Retain one exact project entry path for adopted grounds and usage. New Spec overviews use their existing domain entry section with the stable adopted-grounds-and-usage anchor; equivalent existing sections retain their real locations. Populate maintained source and use references during relevant adoption or maintenance.
 
 Merge a short workflow section into actually effective project guidance, adapting paths to actual project locations. Codex defaults to AGENTS.md, Claude Code uses CLAUDE.md, and other hosts use actual guidance entry points. Default illustration (Skill names use the Codex plugin as an example; reread and adapt for the actual host):
 
@@ -136,7 +138,7 @@ Merge a short workflow section into actually effective project guidance, adaptin
 - This project adopts Gamecaden. The workflow entry point is game-workflow/index.md, and project root, runtime roots, and source mappings are in game-workflow/workspace.yaml.
 - When a new session handles development, continuation, acceptance, or closure requests for this project, first use the actually installed gamecaden:flow to locate relevant entry points and original work records.
 - When the user asks to continue, locate the next action from current original Task results, progression restrictions, and the actual workspace; handle read-only status requests as read-only, and clarify multiple work items only when goals/prerequisites cannot determine the choice.
-- Read relevant rules, designs, and implementation arrangements according to current goals, changed objects, and actual consumers; directly reuse effective existing grounds.
+- For design, production or implementation affecting existing objects/uses, use game-workflow/spec/index.md#adopted-grounds-and-usage to locate maintained grounds and apply their relevant constraints in actual operations. Reuse unchanged applicable context.
 - Retain each record's maintenance source; write execution results, scope changes, progression restrictions, and next steps back to original work, while aggregate views read original facts.
 - Follow explicit current language instructions and effective project preferences; otherwise use the user's language for replies and new material documents. Preserve existing documents' language when maintaining them unless conversion is requested.
 <!-- game-workflow:end -->

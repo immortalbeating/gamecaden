@@ -4,9 +4,9 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.4.0**; previously published tags and releases retain their original contents. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.4.1**; previously published tags and releases retain their original contents. The former address remains a GitHub compatibility redirect.
 
-0.4.0 adds a project overview, independent media review and prepared delivery entries, source-scope exclusions and faster refresh, persistent brainstorm records, and the AR shorthand for autonomous execution with consolidated review. It retires the former live panel, HTTP host and bridge. Upgrade shared workspace readers before adopting collection exclusions, and migrate old panel launchers to the prepared entries. Eight responsibilities, existing Task identities and schema v1 remain supported. See the [changelog](CHANGELOG.md).
+0.4.1 connects material preparation and continued use through 33 conditional situations, a maintained project Spec entry and short host-guidance pointers. It retains the 12-domain, 69-material catalogue, adds purpose/route defaults and focused production references, and provides on-demand project experience lookup and reuse. Eight responsibilities, existing Task identities and schema v1 remain supported. The panel retirement and workspace-reader boundaries introduced in 0.4.0 still apply; see the [changelog](CHANGELOG.md) and [installation guide](docs/installation.md).
 
 Since 0.3.0, large settled operational receipts use lossless compression. Current tools read legacy receipts; versions before 0.3.0 cannot decode the compressed format. Upgrade the tools used by all clients sharing a project's operation store together; a package rollback does not convert stored receipts. Project documents retain their existing identities and locations.
 
@@ -62,7 +62,7 @@ For an adopted large scheme needing phased implementation, design uses a [Phased
 | verify | Check requirement coverage, evidence, and necessary acceptance |
 | close | Save delivery conclusions and remaining ownership, then close work |
 
-Responsibilities are selected for the request, not eight mandatory steps. Read the [Skills](plugins/gamecaden/skills), [standalone entry](plugins/gamecaden/SKILL.md), and [source conventions](plugins/gamecaden/shared/workspace.md). Notes provide basic project-local records; enhanced experience memory is not adopted. This package provides no background memory, automatic scheduler, or dedicated MCP server.
+Responsibilities are selected for the request, not eight mandatory steps. Read the [Skills](plugins/gamecaden/skills), [standalone entry](plugins/gamecaden/SKILL.md), and [source conventions](plugins/gamecaden/shared/workspace.md). [Notes](plugins/gamecaden/shared/notes.md) support on-demand project-local experience lookup and reuse through maintained source entries. This package provides no background memory, automatic scheduler, or dedicated MCP server.
 
 For a known project, persistent brainstorm reuses the same-topic Task or creates a `kind: design` Task. Its compact `brainstorm.md` retains choices, grounds and open matters while adopted conclusions return to their responsible documents. See the [recording rules](plugins/gamecaden/skills/brainstorm/SKILL.md#persistent-brainstorm-records) and [anonymous example](plugins/gamecaden/examples/v1/brainstorm.md). Chat-only requests keep the discussion in the session.
 

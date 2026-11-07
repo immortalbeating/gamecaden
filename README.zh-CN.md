@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.4.0**；已发布的标签与发行包保持原内容。原账号地址仅保留GitHub兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.4.1**；已发布的标签与发行包保持原内容。原账号地址仅保留GitHub兼容跳转。
 
-0.4.0 新增项目总览、独立内容审阅与预备好的交付入口、来源目录排除与刷新优化、持续讨论记录，以及自主执行并集中审阅的英文简称 AR。旧实时面板、HTTP host 和 bridge 退役，旧启动器需迁移到对应新入口；采用来源排除字段前，应先升级共享该 workspace 的各客户端。八个职责、原有 Task 身份和 schema v1 继续兼容，完整更新见[变更记录](CHANGELOG.md)。Codex、Claude 和完整通用包继续共用环境检查、独立依赖准备与调用入口。
+0.4.1 用 33 条条件情形连接材料准备与后续使用，由项目 Spec 明确维护已采用依据，宿主短规则指向真实入口。保留原 12 领域、69 项材料，补充按用途／路线选择的默认形式、专门生产输入和按需经验查用。八个职责、原 Task 身份和 schema v1 继续兼容；0.4.0 引入的旧面板退役及 workspace 读取器边界继续适用，完整更新见[变更记录](CHANGELOG.md)和[安装指引](docs/installation.md)。
 
 Gamecaden 是面向 Codex、Claude Code及兼容Skill宿主的游戏开发工作流：从已有目标和项目记录继续工作，把设计、实现、资产、验证和收尾接回真实来源。
 
@@ -66,7 +66,7 @@ claude plugin install gamecaden@gamecaden --scope user
 | verify | 核验要求覆盖、证据与必要接受 |
 | close | 保存交付结论和遗留归属，收尾工作 |
 
-职责按请求选择，不是八步必经流程。详细规则见 [技能目录](plugins/gamecaden/skills) 和 [来源约定](plugins/gamecaden/shared/workspace.md)。Notes 提供项目内的基础记录能力；经验增强尚未采用。当前包没有后台记忆、自动调度或专用 MCP 服务。
+职责按请求选择，不是八步必经流程。详细规则见 [技能目录](plugins/gamecaden/skills) 和 [来源约定](plugins/gamecaden/shared/workspace.md)。[Notes](plugins/gamecaden/shared/notes.md) 通过明确入口与原来源引用，支持项目内按需查找和复用经验。当前包没有后台记忆、自动调度或专用 MCP 服务。
 
 已有明确项目时，正式落盘的头脑风暴复用同主题 Task，没有对应工作才创建 `kind: design` Task。精简的 `brainstorm.md` 保存取舍、依据和未决事项，已采纳结论按职责写回原文档；明确只聊天时保留在会话中。见[记录规则](plugins/gamecaden/skills/brainstorm/SKILL.md#persistent-brainstorm-records)和[匿名示例](plugins/gamecaden/examples/v1/brainstorm.md)。
 

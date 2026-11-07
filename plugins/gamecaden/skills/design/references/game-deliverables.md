@@ -12,7 +12,31 @@ Each material explains its purpose, applicable objects/versions, explicitly effe
 
 Cover information responsibilities by current consumers; select diagrams, tables, text, configuration, models and prototypes by the question. Expand economy, narrative, skeletons, dynamic music and other special topics by actual use. Original inventories/evidence own actual production/runtime facts. Candidate Spec/GDD do not take effect from names alone; prototypes can express design, but actual observations prove experimental results.
 
+For the shared selection process, including source discovery, consumer-specific specifications and sufficiency, follow [Selecting materials and specifications](../../../shared/material-requirements.md#selecting-materials-and-specifications). When preparation timing or later reuse needs identifying, consult only matching [preparation/use situations](material-preparation-and-use.md); their material purposes refer back to this catalogue.
+
 Before new independent materials, judge what existing sources lack, why references/local supplements are insufficient and the maintenance/handoff benefit. Actually produce or cite needed diagrams; important grounds inform original solutions, rather than merely listing “files read”. Merge aliases for common names as appropriate, judge functionally distinct materials separately, and do not create files by table-row count.
+
+<a id="default-forms-and-packaging"></a>
+## Default forms and packaging
+
+These starting forms help choose material expressions when no sufficient existing source or effective project convention already answers the question. Use only the affected purposes; adjust technical parameters and necessary detail to the actual route and consumers under [material selection](../../../shared/material-requirements.md#selecting-materials-and-specifications).
+
+| Material purposes | Starting expression when new material is needed |
+|---|---|
+| Direction/gameplay | Brief text for Vision, pillars and reference differences; a flow for loops; mappings for controls/camera; relevant rule/state/event expressions for combat and transitions; a sequence/timing table for cross-object ordering; a decision table for enemy choices, expanding to a state/tree model when needed |
+| Economy/progression | Source/sink relationships, original configuration or a derived value view, reward conditions, a progression curve and unlock dependencies for the corresponding questions |
+| Visual direction | A concise style explanation with labeled adopted examples; a reference board for comparison, concepts for proposed solutions, and a target-context benchmark for the aspects under evaluation |
+| Characters/props | One readable identity/structure overview with shared/individual scope; [route-specific view defaults](character-and-prop-inputs.md#starting-forms-by-production-route), relevant scale comparisons, parts/connections and needed expression/pose examples |
+| Maps/space | Topology for connections; a scaled layout and original metrics for construction; encounter/pacing placements; a module/tileset overview with assembly rules; blockout for spatial experiments; a scene/color/light overview for visual purpose |
+| Narrative/content | Maintained setting/script content with relevant relationship and timeline/branch expressions; dialogue as the actual structured source; storyboards for shots and animatic only when timing needs demonstration |
+| UI/player journeys | Flow and affected state paths, wireframe for unresolved layout, component/family/state samples linked to actual resources, an interactive prototype for uncertain behavior, and relevant accessibility/localization/font constraints |
+| Motion/effects/audio | Action/state list, necessary key poses and route-specific direction/timing/events; layer/rig sources when used; effect references and original Cue/mix definitions; sound/voice production agreement and music section/loop explanation, with dynamic transitions only when adopted |
+| Architecture/data | Composition/responsibility relationships, relevant state/lifecycle explanation and original data/interface definitions; diagrams for relationships text cannot clearly express |
+| Saves/cross-level state | State-to-save/rebuild/reset relationships and restore order; compatibility/conversion arrangements when meaning or formats actually change |
+| Performance/networking/platforms | Measurable target/budget and check conditions; actual protocol/authority and session recovery definitions when networked; original platform/input/build settings and applicable constraints |
+| Experiments/delivery records | A bounded question/check arrangement before execution; observations, manifests, selected-use/acceptance entries and build/change records in their original formats after corresponding events |
+
+Deliver each logical material through one readable primary overview or document entry. Keep necessary purpose, applicable scope and source references together; a small material may fit one image or document. Add named detail/view exports, editable sources or consumer-specific files when resolution, use or maintenance needs them. Bind derivatives to the sources and versions actually used; current selection stays at its original owner. Split documents for independent responsibility or practical size, retaining a clear main entry. These forms do not require a separate file per material row or one physical file containing every delivery format.
 
 <a id="用途入口"></a>
 ## Use entrypoints
@@ -22,6 +46,7 @@ Before new independent materials, judge what existing sources lack, why referenc
 | Direction, loops, controls, combat or enemy behavior | [Gameplay and mechanics](#gameplay-and-mechanics) |
 | Resource flows, rewards, growth or unlocking | [Economy and progression](#economy-and-progression) |
 | Style comparison, character identity and production structure | [Visual direction](#visual-direction), [Characters and reusable units](#characters-and-reusable-units) |
+| Model/material production or engine import requirements | [Model and material specifications](../../assets/references/production-and-review.md#models-and-materials), using the actual project and tool contracts |
 | Routes, spatial construction, pacing or terrain modules | [Maps and spatial levels](#maps-and-spatial-levels) |
 | Background, characters, quests, dialogue or shots | [Narrative and content](#narrative-and-content) |
 | Pages, focus, layout or content adaptation | [UI and player journeys](#ui-and-player-journeys) |
@@ -41,6 +66,8 @@ Adjustable initial values need neither per-value user signatures nor Decisions. 
 
 For new games, focus on the core loop currently under verification; retain complete distant content in Vision/Roadmap, without requiring every chapter/value before current experiments.
 
+
+Choose a loop expression that traces the current action, outcome, feedback and return; add a meta loop when an adopted long-term relationship matters. For controls and camera, identify actual devices, mappings, observation space, camera behavior and relevant states so the intended result can be observed. For combat, combine rule text, state transitions, event timing and spatial relationships as the current question requires; each retains its original owner. For enemy behavior, choose a decision table, state model, tree or prose that explains perception, selection, action and exit in relevant situations, citing original rules and implementation with target differences.
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
@@ -74,6 +101,8 @@ Direction exploration materials support comparison; they guide corresponding pro
 
 Keep the adopted direction, its applicable scope and detailed visual grounds locatable from Vision. Existing visual sections and selected reference images may fulfill this; no separate art-bible file is required. Extract the features distinguishing the choice from plausible alternatives rather than only its medium, palette or theme. Later candidates do not revise the adopted selection; explicit changes follow the original decision and change conventions.
 
+For a style guide, select form, light and shadow, color, materials and detail density relevant to its scope; identify shared grounds and permitted variation. Select quality benchmarks for the aspects under comparison and match target camera and display conditions. Cite adopted references and their scope; a benchmark demonstrates those aspects, not acceptance of every output.
+
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
 | Art bible/style guide (Art Bible/Style Guide) | Form, color, material and presentation rules | Style/cross-asset consistency affects production | Original visual sections, adopted samples and rules |
@@ -106,6 +135,8 @@ Identity/structural consistency in formal production of one character may be ful
 | Expression/pose sheet (Expression/Pose Sheet) | Performance range and identity features | Expressions, dialogue performance or pose production | Adopted samples, models or previews; not a universally mandatory package |
 | Prop/weapon design and attachment explanation | Function, scale and connections | Independent objects or changed character-held relationships | Original models/configuration with necessary explanations |
 
+When character or prop structure, viewpoints or assembly inputs need choosing, use [structure and viewpoints](character-and-prop-inputs.md#structure-and-viewpoints) for source representations, necessary viewpoints, scale comparisons, structural breakdowns, expression/pose examples and attachment information. Cover the actual consumer's observable structure, identity, connections and use; cite existing models, layers, configuration or adopted designs where sufficient. A comparison must reveal relevant proportions under target display conditions; a pose sheet covers performance intent and does not replace motion timing.
+
 Traceable proxies may be used for physical occupancy, spatial budgets or wiring experiments; proxies do not automatically become formal character identities/final assets. Continue formal delivery goals when requested, without ending at placeholders.
 
 Accepting character references does not automatically accept all regenerated actions or runtime scales. Human-acceptance objects follow original project requirements and actual authorization, without uniform new approvals per design material.
@@ -132,12 +163,16 @@ Blueprints may be images, coordinate/topology data or readable layout explanatio
 | Greybox/blockout (Greybox/Blockout) | Operable spatial/rule proxies | Testing layout, scale or gameplay assumptions | Existing bounded prototypes; label substitution scope, observations belong to Evidence |
 | Scene concept/light and color reference | Atmosphere, composition and spatial readability | Environment visual selection/production | Original scenes/diagrams; do not automatically define collision/exits |
 
+Choose a layout expression that supports construction and checking: dimensionality, units, scale, collision/support, interaction positions and conditions follow the actual space and consumer. For modular production, select tile or mesh representation, dimensions, connectors, seams, layers and collision/navigation ownership using [representation and assembly](modular-production-inputs.md#representation-and-assembly). Reuse original scene, layout and production sources; a topology diagram or atmosphere image alone does not specify construction geometry.
+
 Verify reachability through actual entrypoints, ability state and player inputs. Initialization can set starting points; teleporting/direct scene switching during path checks proves injected results only, not natural arrival. Concrete methods follow project capabilities.
 
 <a id="叙事与内容"></a>
 ## Narrative and content
 
 Expand actual narrative delivery, linking character visuals, quest rules and state sources. State story intent, execution conditions and actual content separately; completed settings do not prove implemented runtime content.
+
+For timelines and branches, select event order, conditions, branch and convergence consequences needed to determine the current outcome; cite original quest/content data and explain intended changes where it differs.
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
@@ -156,6 +191,10 @@ When layouts, hierarchy, page relationships or multiple states affect understand
 Map experience structure to actual scenes/components and state sources. Control lists are not interaction design; static screenshots do not prove dynamics. Pure copy changes or small changes without spatial ambiguity need no additional full-screen diagrams.
 
 For coherent UI systems, reusable components or drift between related interfaces, use [UI families](../../../shared/ui-families.md) for proactive scope judgment, adaptable general/game component catalogues, family/variant selection and implementation ownership. Keep actual project definitions in their existing authoritative sources.
+
+Choose a wireframe for unresolved hierarchy, density, layout or occlusion; use an interactive prototype when operation and dynamic feedback are the question. High-fidelity designs specify the visual identity, component states and relevant target size, language, input and contextual variants needed for production. Reuse original styles, components and drafts; the selected fidelity is sufficient when it resolves the current question.
+
+For tutorial or onboarding within a User Flow, identify what is taught, the trigger and point in the player journey, required player actions, feedback and completion or exit conditions. Cite the original flow, content and state sources; cover the affected learning path without requiring a separate document.
 
 An array or placeholder field listed in materials does not prove users need only a corresponding simplified interface. For example, when maps lack position/connection information, investigate/design sources and offer suitable spatial/topological expression. If suggesting location lists instead, explicitly state changed feature meaning without treating them as already-adopted map outcomes yourself.
 
@@ -178,6 +217,10 @@ When related to gameplay/characters, establish trigger events, cancellation/retr
 
 Distinguish raw materials, production parameters, runtime references and verification materials. Effects visible in isolated previews are not necessarily correctly integrated in actual player paths and target display conditions.
 
+
+For pose, frame, direction, timing and rig choices, follow [consumer-driven motion](motion-production-inputs.md#consumer-driven-motion). Choose key phases, contact, held objects, viewpoints and transitions that reveal intent, then specify the actual route, timing, events, anchors, looping and export needs for its consumer. Existing actions, models and animation definitions remain sources; unused production routes need no additional package.
+
+For VFX, identify the effect's purpose, trigger/end, cancellation or re-entry, spatial attachment, readability against relevant backgrounds and delivery form. Cite original Cue/event definitions and production sources. For audio, Cue tables own playback conditions and interruption; sound direction, language, duration, loop and file conditions belong to the applicable [audio and voice production agreement](../../assets/references/production-and-review.md#audio-production-specifications). Choose a static loop, complete section or stems according to actual use and identify boundaries needed to check playback and seams; state-driven transitions use the dynamic music entry.
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
@@ -240,7 +283,7 @@ Maintain design inputs and subsequent facts separately; this directory only conn
 | Prototype/experiment arrangements and observations | Prototypes express design or support bounded experiments; allowed scope/questions belong to original work, actual observations to [Evidence](../../../shared/verification.md) |
 | Test/acceptance arrangements | Match goals, objects, observable paths and necessary acceptance; plans are not executed evidence |
 | Manifest/production inventories | Tools/files own actual files, versions, dimensions, frame counts, encoding and similar facts; cite inventories without manual mirrors |
-| Asset master ledger and acceptance records | Track identity, uses, candidates, selection and integration grounds under [Asset handoff](../../../shared/asset-handoff.md); judge technical passes, acceptance and runtime separately |
+| Asset master ledger and acceptance records | Track identity, uses, candidates, selection and integration grounds under [Asset handoff](../../../shared/asset-handoff.md); for third-party content, services or new pipelines, locate sources and usage conditions under [GAME-SUPPLY](../../../profiles/common.md); judge technical passes, acceptance and runtime separately |
 | Build/release and change records | Original delivery sources own actual versions, delivery environments/results; still explain design-relevant limits in advance |
 
 Concepts and design drafts may directly supply design inputs; independent identities/candidates needing sustained comparison, reuse or review may also be tracked under original ledger contracts. Temporary sketches need no individual entries, and references do not turn all design sections into assets.

@@ -1,8 +1,8 @@
 {
-  "digest": "7403a37b90d42e08a8fab3980dfecb03e8c575817f0aa330f9769ad633b42bda",
+  "digest": "4553b054ad98b8eb7662fb557f2a8c00b04bfe82d93145119da0ed6cdde8c6f7",
   "files": {
     ".claude-plugin/plugin.json": {
-      "sha256": "905fdc67caf1481ea0ffa765fc4c5009a45277422a4e57f2a0ac549dd2969b18",
+      "sha256": "a91f51aeee07ec10df49e9a841f815978a8c75be43a0fc36fbfe73f63314361b",
       "size": 328
     },
     ".codex-plugin/assets/gamecaden-icon.png": {
@@ -10,12 +10,12 @@
       "size": 1392298
     },
     ".codex-plugin/plugin.json": {
-      "sha256": "180b975da7e233c4f9b667fe084aadc4896cd95d72b2f61b267d789342c5094b",
+      "sha256": "7b516def33fcea77f2334b70ce8aef21de5d69d9a32978dfa8321a43e4cc8763",
       "size": 542
     },
     "INSTALL.md": {
-      "sha256": "e976bfe944de0b5bf50674cc41c66425f9853c8b4a3a0a78219cf03e66b732fa",
-      "size": 9669
+      "sha256": "c2ceee948237481d4f024a9c2df9bb43b3df6aab9e36255196a6cae3a5fa55cf",
+      "size": 9742
     },
     "LICENSE": {
       "sha256": "487a41972c5305e2a9c34cc0f70f706c50269952b80c2a05e88b58892eed22df",
@@ -358,7 +358,7 @@
       "size": 23114
     },
     "plugin.json": {
-      "sha256": "8c576d2bd4cee1a7109c6c366bc963f95e38af8142138b52fbf865fe163fc9f8",
+      "sha256": "6a5f7bb0324458df2dc2c47c3e93707241630b703371911cc80d9349a0d0102b",
       "size": 340
     },
     "profiles/README.md": {
@@ -546,24 +546,28 @@
       "size": 22021
     },
     "shared/material-requirements.md": {
-      "sha256": "580c83b96af5c7a4e6ccc76ca82cdaba54d95ed890d7c66be686a5266f87ef7e",
-      "size": 10884
+      "sha256": "197ea2fcb4dd511ec2e91a67fbcdbb0b4716bad768ce87b467c88106b429c084",
+      "size": 14739
+    },
+    "shared/notes.md": {
+      "sha256": "466059eb22e5ae948f337ccc00355def8d56c6c3d9e7504696215f66b5df15d7",
+      "size": 3726
     },
     "shared/phased-development.md": {
       "sha256": "ed69e523019edb74d962a1ddb766e4c4d5427c071c593028000ed432b16e3ae9",
       "size": 7556
     },
     "shared/records.md": {
-      "sha256": "c7b423e8d6672f68cb41e3d6f8d290ec8168fb41d0478cabd8528f2b0eb3ceda",
-      "size": 31277
+      "sha256": "e6a96f8d63765359e398b7d50e7a2a6de71933fe7ce636c88523e50ae59b0d19",
+      "size": 31349
     },
     "shared/relation-views.md": {
       "sha256": "606197f22dd6e1c0b1cf76a3aacd1173d9a22aab9eb88ea9593a20c646279f01",
       "size": 8599
     },
     "shared/rules.md": {
-      "sha256": "21b16f8b2b2304d2ea108135b6c41926780c914751a5c0e4cc1caf1aa451b714",
-      "size": 8993
+      "sha256": "d22e5b70df742b89af56570fb9711e69c2ed83dfeb8012c193510b410a26726d",
+      "size": 9349
     },
     "shared/source-reading.md": {
       "sha256": "83e1cb99792a1c0ba72023c1f3aa3cc229dcdbf0e8969c7dc60e75a51fd4cec2",
@@ -578,16 +582,16 @@
       "size": 11640
     },
     "shared/workspace.md": {
-      "sha256": "061eb045205c66cece4c8a622f7e67c1cc555d659d8d167be01ea9e24c6928a9",
-      "size": 20870
+      "sha256": "4d5d9119e122fa9add8b48fd2dcfcb1a048da08489398074d384ea5d5c6601a7",
+      "size": 21378
     },
     "skills/assets/SKILL.md": {
-      "sha256": "acee0ed4eb5889fe647a54969c8cf4ab04c87648fdc9c6c4f4510b318cd0763a",
-      "size": 9317
+      "sha256": "37b4ee170473ea20c15f4a82d21ed4c553217685ad2e434e922077f210862df8",
+      "size": 9623
     },
     "skills/assets/references/production-and-review.md": {
-      "sha256": "51456dfcb1be49593da014ce32a035aeb4bc1e49f04a5771b81bbe124b5af829",
-      "size": 8298
+      "sha256": "20fa78cdb288fed323f24cb04e55ab62090df09605f0a7fcc5292969f3a35d2c",
+      "size": 10835
     },
     "skills/brainstorm/SKILL.md": {
       "sha256": "ee438c715fea61554f1f46fe496c1131b8a99555ce8173d77d657bd7a8d8f9de",
@@ -598,8 +602,8 @@
       "size": 7345
     },
     "skills/close/SKILL.md": {
-      "sha256": "9ea109fa13b99c4955e9c9870bd3fec080906263853d12f834e1d65e95ffb3eb",
-      "size": 8592
+      "sha256": "5b6a64c7decdd2b752fd69fad1334a37ababf64a84e3e7a0807e9a84213fe366",
+      "size": 8654
     },
     "skills/close/references/closure-and-sync.md": {
       "sha256": "0e2971ef8690b3e5cc7790f8baecc8d1526d288ad8db43b478ae0527195deea0",
@@ -610,16 +614,32 @@
       "size": 5962
     },
     "skills/design/SKILL.md": {
-      "sha256": "e1b7aed65d0a446356808e1d241c10e1f0407dcaf2751c96d17998781ab67117",
-      "size": 11762
+      "sha256": "34e55c97ec3d098347b36722e78841542154cf9f12dfae62608f9620f492c031",
+      "size": 11893
     },
     "skills/design/references/architecture-and-readiness.md": {
       "sha256": "a404a25cbf6ec4b4a032af6d933dd5bee93711e8fb3306918f19c0a786382ccb",
       "size": 6274
     },
+    "skills/design/references/character-and-prop-inputs.md": {
+      "sha256": "f9af2f926cb9a627da5624ff452e6d6babf1a1bf58aa63fbd84dab4a54d7a3c0",
+      "size": 6054
+    },
     "skills/design/references/game-deliverables.md": {
-      "sha256": "5d54c2713f12558351048060b5083e87530aee2da8d2cb8e6ce81e29d64a051e",
-      "size": 29695
+      "sha256": "b48a59119f81e767e2b8fb30612ee45dbc887744fa18f19b8d981c6ec29b74b2",
+      "size": 38920
+    },
+    "skills/design/references/material-preparation-and-use.md": {
+      "sha256": "efedfc1853ecfd11b336c4f1d0c66ce2118f53f6166f086cee376b91ab2477b6",
+      "size": 17372
+    },
+    "skills/design/references/modular-production-inputs.md": {
+      "sha256": "7076db005959cfff2a64720e9c19bf7104f36af1473776f8737dffca7c50456d",
+      "size": 2969
+    },
+    "skills/design/references/motion-production-inputs.md": {
+      "sha256": "d01c067309079f8d05230d93aec0f3015f65f22c3e890f575af0f2fe1a287fcb",
+      "size": 3232
     },
     "skills/develop/SKILL.md": {
       "sha256": "ae490b3f29d6ce188e78915d796cd047253ebbb1ab1cbb4bbea6a6f455f64355",
@@ -702,16 +722,16 @@
       "size": 317
     },
     "templates/index.md.tpl": {
-      "sha256": "ff7acbffe4e7b85f892c72febf781cb242bc9a4da33525fcb78841f59a25c1d1",
-      "size": 656
+      "sha256": "395077bbaf67bd698d1fee8105aa614ca854192c8fd63a1e9c955c8abc9c5c72",
+      "size": 916
     },
     "templates/manifest.json.tpl": {
       "sha256": "cb74335424315102cab3cd2e77f8a0a5ee0d15737c9ec24f672bef5f551c3072",
       "size": 260
     },
     "templates/note.md.tpl": {
-      "sha256": "ed842a5723eeb4e4a1cfe03339f1dec11238970c9a10d90caa6217172a8a7bd5",
-      "size": 299
+      "sha256": "df327fd6a1402bc7117c4939be56f2aca71bfd3939d94aff676d5cf57edb378b",
+      "size": 466
     },
     "templates/parking-lot.md.tpl": {
       "sha256": "5e9f8d53f5941dfc85c13d138bb6874d8d33c9330fa2a71a46b6b6ba7eca4156",
@@ -738,8 +758,8 @@
       "size": 1184
     },
     "templates/spec-index.md.tpl": {
-      "sha256": "3c86003a4c520fdf7f3dfbae78e1fb1c39fb3e7e229cf179382249f81a345418",
-      "size": 534
+      "sha256": "a7870d60b5cb644f755f9377ea482001a6f6e11eff123220387f7c1a117a42b3",
+      "size": 1448
     },
     "templates/spec-page.md.tpl": {
       "sha256": "1ae9b376a4e97f255a8e0ca4527a4e372df52bdd16c5e72191c71deb96fe8bbd",
@@ -760,5 +780,5 @@
   },
   "format_version": 1,
   "name": "gamecaden",
-  "version": "0.4.0"
+  "version": "0.4.1"
 }
