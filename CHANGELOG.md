@@ -2,6 +2,17 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.4.2 — 2026-11-29
+
+Existing record identities, schema v1 and retained delivery rounds remain supported. After updating the package, reprepare affected project entries and retain frozen reports, manifests and original baselines.
+
+- Brainstorm follows consequential open choices through a concrete counterexample and gives the user an opportunity to correct the interpretation before declaring alignment.
+- Web verification uses isolated browser sessions. Repeated human playtests can use a dedicated persistent profile and stable origin for saves.
+- The overview presents the current round and its representative media, distinguishes planned outcomes from recorded judgments and gaps, and links registered external ledgers in their original format.
+- Review entries retain explicit historical selections and open the current bound candidate by default. Narrow screens give the media priority. An optional primary item link exposes project-specific actions while retaining existing feedback identity.
+- Project entry verification follows user-facing launchers and checks exported drafts at their receiving entry. Old draft recovery stays accessible at its original origin. Package verification identifies added, missing and changed paths.
+- Native CBM Lens reports its index time, watch state and sampled path count. On-demand indexing and an explicitly selected watch use the registered project root. A newly started Lens can initialize before its endpoint is verified.
+
 ## v0.4.1 — 2026-11-08
 
 Compatibility: workflow guidance retains the eight responsibilities, existing record identities, schema v1 and tool interfaces. Package updates do not automatically rewrite project guidance, adopted materials or experience entries.

@@ -109,6 +109,109 @@ class ReviewBrowser(unittest.TestCase):
         self.page.get_by_text('This link refers to a different review manifest.', exact=False).wait_for()
         self.assertEqual(self.page.locator('[data-candidate]').count(), 0)
 
+    def test_declared_entry_and_narrow_queue(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        manifest = self.root / 'review-manifest.json'
+        value = json.loads(manifest.read_text(encoding='utf-8'))
+        value['items'].append({'id': 'current', 'title': 'Current', 'candidates': [
+            {'id': 'old', 'media': {'kind': 'image', 'url': 'image.png'}},
+            {'id': 'new', 'media': {'kind': 'image', 'url': 'image.png'}}]})
+        value['review']['entry'] = {'item': 'current', 'candidate': 'new'}
+        manifest.write_text(json.dumps(value), encoding='utf-8')
+        for width in (754, 360):
+            self.context.clear_cookies()
+            self.page.set_viewport_size({'width': width, 'height': 480})
+            self.page.goto(self.origin)
+            self.page.locator('[data-candidate="1"].on').wait_for()
+            self.assertEqual(self.page.locator('.toolbar-disclosure[data-view="aids"]').get_attribute('aria-expanded'), 'false')
+            self.assertEqual(self.page.locator('.queue-toggle').get_attribute('aria-expanded'), 'false')
+            self.assertLess(self.page.locator('.stage').bounding_box()['y'], 480)
+            self.page.locator('.queue-toggle').focus()
+            self.page.keyboard.press('Enter')
+            self.assertTrue(self.page.locator('.queue-list').is_visible())
+        self.page.goto(self.origin)
+        self.page.reload()
+        self.page.locator('[data-candidate="1"].on').wait_for()
+        self.page.locator('[data-candidate="0"]').click()
+        self.assertIn('candidate=old', self.page.url)
+        self.page.reload()
+        self.page.locator('[data-candidate="0"].on').wait_for()
+        self.page.goto(self.origin + '/#item=item&candidate=v1')
+        self.page.locator('.item-title').filter(has_text='Sample').wait_for()
+        self.page.goto(self.origin + '/#item=missing')
+        self.page.get_by_text('linked review item or candidate is unavailable', exact=False).wait_for()
+        value['review']['entry']['candidate'] = 'missing'
+        manifest.write_text(json.dumps(value), encoding='utf-8')
+        self.page.goto(self.origin)
+        self.page.get_by_text('declared review entry item or candidate is unavailable', exact=False).wait_for()
+
+    def test_primary_display_flag_keeps_draft_identity_but_changes_manifest_hash(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        manifest = self.root / 'review-manifest.json'
+        value = json.loads(manifest.read_text(encoding='utf-8'))
+        value['items'][0]['refs'] = [{'label': 'Open', 'url': '/preview.html'}]
+        manifest.write_text(json.dumps(value), encoding='utf-8')
+        self.opened()
+        self.page.locator('[data-decision="accept"]').click()
+        initial = self.feedback()
+        value['items'][0]['refs'][0]['primary'] = True
+        manifest.write_text(json.dumps(value), encoding='utf-8')
+        self.page.reload()
+        self.page.locator('.item-primary').wait_for()
+        self.page.locator('[data-decision="accept"]:enabled').wait_for()
+        changed = self.feedback()
+        self.assertEqual(changed['reviewDigest'], initial['reviewDigest'])
+        self.assertFalse(changed['stale'])
+        self.assertEqual(changed['decision'], 'accept')
+        self.assertNotEqual(hashlib.sha256(manifest.read_bytes()).hexdigest(), initial['decisionManifestSha256'])
+
+    def test_narrow_queue_reveals_current_and_storage_failure(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        manifest = self.root / 'review-manifest.json'
+        value = json.loads(manifest.read_text(encoding='utf-8'))
+        value['items'] = [{'id': f'item-{i}', 'title': f'Item {i}', 'candidates': [{'id': 'one', 'media': {'kind': 'image', 'url': 'image.png'}}]} for i in range(30)]
+        value['review']['entry'] = {'item': 'item-29'}
+        manifest.write_text(json.dumps(value), encoding='utf-8')
+        self.page.set_viewport_size({'width': 360, 'height': 480})
+        self.page.add_init_script("Object.defineProperty(window, 'localStorage', {get() { throw new Error('blocked'); }});")
+        self.page.goto(self.origin)
+        self.page.locator('.draft-state.unavailable:visible').wait_for()
+        toggle = self.page.locator('.queue-toggle')
+        self.assertIn('Item 29', toggle.inner_text())
+        toggle.focus(); self.page.keyboard.press('Enter')
+        self.page.locator('.row.active').wait_for()
+        self.assertEqual(self.page.evaluate("document.activeElement.className"), 'queue-toggle')
+        self.assertGreater(self.page.locator('.queue-list').evaluate('(e) => e.scrollTop'), 0)
+        self.assertIn('item-29', self.page.locator('.row.active').inner_text())
+
+    def test_primary_reference_tracks_item_and_is_optional(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        manifest = self.root / 'review-manifest.json'
+        value = json.loads(manifest.read_text(encoding='utf-8'))
+        value['items'][0]['refs'] = [{'label': 'Open experience', 'url': '/preview.html', 'primary': True}]
+        value['items'].append({'id': 'second', 'title': 'Second', 'candidates': [{'id': 'one', 'media': {'kind': 'image', 'url': 'image.png'}}]})
+        manifest.write_text(json.dumps(value), encoding='utf-8')
+        for width in (1280, 360):
+            self.page.set_viewport_size({'width': width, 'height': 480})
+            self.page.goto(self.origin)
+            link = self.page.locator('.item-primary')
+            link.wait_for()
+            self.assertEqual(link.inner_text(), 'Open experience')
+            self.assertEqual(link.get_attribute('href'), self.origin + '/preview.html')
+            self.assertEqual(link.get_attribute('target'), '_blank')
+            self.page.goto(self.origin + '/#item=second')
+            self.page.locator('.item-title').filter(has_text='Second').wait_for()
+            self.assertFalse(link.is_visible())
+        value['items'][0]['refs'].append({'label': 'Duplicate', 'url': '/preview.html', 'primary': True})
+        manifest.write_text(json.dumps(value), encoding='utf-8')
+        self.page.goto(self.origin)
+        self.page.get_by_text('Invalid primary reference', exact=False).wait_for()
+        for ref in ({'url': 'javascript:alert(1)', 'primary': True}, {'url': 'https://', 'primary': True}, {'url': '/preview.html', 'primary': 'yes'}):
+            value['items'][0]['refs'] = [ref]
+            manifest.write_text(json.dumps(value), encoding='utf-8')
+            self.page.goto(self.origin)
+            self.page.get_by_text('Invalid primary reference', exact=False).wait_for()
+
     def test_metadata_and_actual_bytes_expire_a_decision(self):
         media = {'kind': 'sprite', 'url': 'image.png', 'sha256': hashlib.sha256(self.image).hexdigest(),
                  'frameWidth': 8, 'frameHeight': 8, 'frameCount': 1, 'fps': 6}

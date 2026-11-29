@@ -22,6 +22,10 @@ Use the Task's stable ID/slug for its scope directory. Stage scopes include the 
 
 Prepare the optional [project overview](../panels/overview/README.md) when the project adopts it or the user requests a project entry. Init identifies existing sources and entrypoints. Develop prepares real play targets for the intended platform and delivery. Assets and develop prepare needed review manifests and bind actual candidates. Code graph adoption uses the existing CBM installation and a project-bound Lens index. Prepare only the tools with actual use.
 
+Offer a code graph when someone needs to trace a concrete source relationship or asks for the tool. At first graph adoption, offer **on-demand indexing** (the default) or **automatic updates during development**. Give one reason tied to the work. Proceed on demand when no preference is expressed. Occasional exploration and a delivery snapshot suit on-demand indexing. Recommend watching when developers repeatedly change code and use updated callers or dependencies to decide their next edit, or explicitly want live updates. Carry an existing choice forward in the project's graph entry notes. Revisit it when the intended use changes.
+
+For automatic updates, explain any host-wide setting change and apply it only with the user's authorization. Bind the overview to the exact root and index that the active CBM MCP session watches. Confirm Lens reports an active watch for that index and that one relevant source change reaches the graph. For on-demand use, open the prepared index and request a native refresh when the current relationship or an explicitly promised up-to-date graph requires it.
+
 During delivery, register the selected current version and preserve historical versions and reports separately. Keep report and build references bound to the same delivery scope. Verify that the launcher and overview open the actual registered targets. Close updates original facts first and refreshes affected adopted entries. During preparation, link available entries in the existing project navigation. Reading the overview or opening a tool uses the prepared outputs.
 
 When delivering a round, check the relevant entry and share its exact delivery detail or prepared launcher with the user. Include the playable version, what to try and where to leave feedback when applicable. Report unavailable targets with the corresponding recovery action.
@@ -31,6 +35,10 @@ Use the default report location above for new rounds. For a retained report at a
 When first adopting an overview or investigating slow refreshes, check its [source scope and refresh cost](../panels/overview/README.md#source-scope-and-refresh-cost). Confirm the formal identities and maintained entry documents before excluding producer outputs, then measure affected operations on representative project sources.
 
 After preparation, run [delivery preflight](../panels/overview/README.md#check-a-delivery-round) for the exact report before sharing its link. Resolve report conflicts and missing or mismatched targets first. Use actual build evidence for unverified Web entries, and open the matching targets to check the relevant gameplay or media. Keep the preflight result separate from those runtime checks and user acceptance.
+
+On first adoption or after an entry or binding migration, start from the launcher or link actually given to the user, with its service initially stopped. Follow the current round to its intended object. If the project offers independent and round-specific review links, check the selection from each in a clean browser session. If current feedback is part of the delivery, export one isolated draft and preflight it against the receiving entry. A retained entry presented to users for draft recovery must preserve access to the old drafts and direct new decisions to the current entry. A historical round can still support decisions against its own retained baseline.
+
+When the layout changes, compare the desktop and narrow first screens with the adopted design using real round data. Check the initial goal, representative media when supplied, and primary action. Compare outcome judgments and outstanding conditions with their original records. For later changes, repeat only the affected checks. Record isolated previews and successful use through the project's formal launcher separately.
 
 Play and review feedback enter the workflow as scoped drafts. Check the exact target, baseline and evidence, then write approved outcomes to the supported original source. Report successful writeback only after readback.
 
@@ -60,6 +68,8 @@ State the scope, original work references, actual baseline and generation time, 
 2. **AI decisions:** stable local labels, the choice, main reason/meaningful alternative, and the consequence of changing it. Distinguish delegated AI choices from items still requiring the user's decision.
 3. **Review materials:** direct links to the relevant screenshot, comparison, playable state, design section or check result. Embed useful images; explain necessary controls. Supply missing material needed for judgment, without requiring a new screenshot, video or page for every item.
 4. **User input:** actual reserved questions, known gaps, and feedback by item label. State when none remain.
+
+When a current round has a representative image, mark its existing Markdown image or local image link in the report with `<!-- gamecaden:overview-image -->` on the same line. Choose a frame or comparison that shows the delivered result at its intended use. The home card can reuse a clearly labeled gameplay capture from older reports. A text-only round uses a compact card.
 
 Keep the decision list near the top and link each item directly to its material and original source. A list of document titles is insufficient navigation. Group related items without hiding delegated disputes. Detailed histories stay in their original locations; this delivery is a versioned reading aid, not another editable decision store.
 

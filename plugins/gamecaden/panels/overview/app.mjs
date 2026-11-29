@@ -6,11 +6,49 @@ const deliveryWords = {
   en: {controls:'Controls & scene',checked:'Checked',experience:'Try this',limits:'Known issues & coverage',missing:'This delivery report is unavailable.'},
   'zh-CN': {controls:'操作与进入方式',checked:'已检查',experience:'请重点体验',limits:'已知问题与覆盖范围',missing:'找不到链接指定的交付报告。'}
 };
+const homeWords = {
+  en: {
+    projectOverview: 'Project overview', objective: 'Current goal', conditions: 'Goal conditions',
+    next: 'Next', focus: 'This round’s focus', reportFocus: 'Checks & limits',
+    playRound: 'Play this build', reviewRound: 'Review this round', roundDetails: 'Delivery details',
+    chooseReview: 'Choose a review', currentRound: 'Current round', scopeEmpty: 'System outcomes have not been recorded.',
+    activeEmpty: 'No current work recorded.', issuesEmpty: 'No open issues recorded.',
+    picture: 'Delivery preview', graphReady: 'Index available', graphRefresh: 'Refresh index',
+    indexed: 'Indexed', watched: 'Watching changes', unwatched: 'Not watching', pendingWatch: 'Watch pending',
+    inactiveWatch: 'Watch registered · no polling', indexUnknown: 'Watch status unknown',
+    phaseActive: 'In progress', phaseNext: 'Planned', phaseOpen: 'Open',
+    designScope: 'Design scope', outcomeRecord: 'Recorded status', knownGap: 'Gaps & limits',
+    assessment: 'Overall assessment', plannedOutcome: 'Expected outcome', originalSources: 'Sources in their original format', originalLedgers: 'Original asset ledgers',
+    sourceUnavailable: 'Source unavailable', unsupported_type: 'This format has no text preview', too_large: 'Source exceeds the text preview limit',
+    missingSource: 'Source file missing', invalidText: 'Binary content has no text preview', invalidEncoding: 'Text preview requires UTF-8',
+    incompleteSource: 'The summary covers the sources that could be read.',
+    checkedPaths: 'Registered paths checked', noSamples: 'No freshness paths sampled',
+    met: 'Met', outstanding: 'Pending', toTry: 'To experience'
+  },
+  'zh-CN': {
+    projectOverview: '项目总览', objective: '当前目标', conditions: '目标条件',
+    next: '下一步', focus: '本轮体验要点', reportFocus: '验证与限制',
+    playRound: '启动本轮试玩', reviewRound: '审阅本轮素材', roundDetails: '交付详情',
+    chooseReview: '选择审阅轮次', currentRound: '本轮', scopeEmpty: '暂无已登记的系统成果。',
+    activeEmpty: '暂无在办工作。', issuesEmpty: '暂无已登记的未结问题。',
+    picture: '本轮画面', graphReady: '索引可用', graphRefresh: '更新索引',
+    indexed: '索引时间', watched: '正在监听', unwatched: '当前未监听', pendingWatch: '等待首次检查',
+    inactiveWatch: '已登记监听 · 尚未轮询', indexUnknown: '监听状态未知',
+    phaseActive: '进行中', phaseNext: '待推进', phaseOpen: '待处理',
+    designScope: '设计范围', outcomeRecord: '现状与依据', knownGap: '缺口与限制',
+    assessment: '整体判断', plannedOutcome: '预期成果', originalSources: '按原格式登记的资料', originalLedgers: '原始资产台账',
+    sourceUnavailable: '来源暂不可用', unsupported_type: '此格式没有文本预览', too_large: '超出文本预览大小限制',
+    missingSource: '来源文件缺失', invalidText: '二进制内容没有文本预览', invalidEncoding: '文本预览需要 UTF-8 编码',
+    incompleteSource: '结构化摘要只覆盖已读取的来源。',
+    checkedPaths: '已抽查的登记路径', noSamples: '未抽查文件时效',
+    met: '已满足', outstanding: '待完成', toTry: '仍需体验'
+  }
+};
 let data, page = 'overview', detail = null, lang = 'en', timer;
 let workFilter = 'all', issueFilter = 'all';
 let launching = false;
 const $ = selector => document.querySelector(selector);
-const t = key => words[lang][key] || key;
+const t = key => words[lang][key] || homeWords[lang][key] || key;
 const section = key => Array.isArray(data?.sections?.[key]) ? data.sections[key] : [];
 const tool = key => Array.isArray(data?.tools?.[key]) ? data.tools[key] : [];
 const display = value => value == null || value === '' ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -25,6 +63,16 @@ function button(label, action, cls = '') {
   node.type = 'button';
   node.addEventListener('click', action);
   return node;
+}
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const graphic = document.createElementNS(ns, 'svg');
+  graphic.setAttribute('class', 'icon');
+  graphic.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '#icon-' + name);
+  graphic.append(use);
+  return graphic;
 }
 function msg(message, url = '', persistent = false) {
   const notice = $('#notice');
@@ -55,11 +103,39 @@ function back() {
 function nav() {
   const root = $('#nav'); root.replaceChildren();
   for (const key of ['overview','design','work','assets','issues','deliveries']) {
-    if (key !== 'overview' && key !== page && !section(key).length && !(key === 'issues' && projectDrafts().length)) continue;
+    const hasAdditional = (key === 'issues' && projectDrafts().length) || (key === 'assets' && originalLedgers().length);
+    if (key !== 'overview' && key !== page && !section(key).length && !hasAdditional) continue;
     const item = button(t(key), () => navigate(key));
     if (page === key) item.setAttribute('aria-current', 'page');
     root.append(item);
   }
+}
+function toolContents(key, title) {
+  const copy = el('span', 'tool-copy');
+  copy.append(el('strong', '', t(key)), el('small', '', title));
+  return [icon(key), copy];
+}
+function graphFacts(target) {
+  const facts = el('div', 'graph-facts');
+  if (!['ready', 'unknown', 'stale'].includes(target.status)) return facts;
+  const stamp = new Date(target.indexed_at);
+  if (target.indexed_at && !Number.isNaN(stamp.getTime())) {
+    const time = el('time', '', t('indexed') + ' · ' + stamp.toLocaleString(lang));
+    time.dateTime = target.indexed_at;
+    facts.append(time);
+  }
+  let label = 'indexUnknown';
+  if (target.watched === false) label = 'unwatched';
+  if (target.watched === true) {
+    label = ({none: 'inactiveWatch', pending: 'pendingWatch'})[target.watch_strategy] || 'watched';
+  }
+  facts.append(el('span', '', t(label)));
+  if (Number.isInteger(target.sampled_paths) && Number.isInteger(target.requested_paths)) {
+    facts.append(el('span', '', target.requested_paths
+      ? `${t('checkedPaths')} · ${target.sampled_paths}/${target.requested_paths}` : t('noSamples')));
+  }
+  facts.append(button(t('graphRefresh'), () => launch('graph-refresh', target), 'link'));
+  return facts;
 }
 function renderTools() {
   const root = $('#tools'); root.replaceChildren();
@@ -70,9 +146,20 @@ function renderTools() {
   for (const key of ['play','review','graph']) {
     const targets = tool(key);
     if (!targets.length) continue;
-    const preferred = key === 'play' ? currentTarget()
-      : key === 'review' ? targets.find(target => target.current && !target.item) || targets.find(target => !target.item) || targets[0]
-      : targets[0];
+    if (key === 'review' && targets.length > 1) {
+      const picker = el('details', 'review-picker');
+      const select = el('summary', 'tool');
+      select.append(...toolContents(key, t('chooseReview') + ' · ' + targets.length));
+      picker.append(select);
+      for (const target of targets) {
+        const option = button(target.title, () => launch('review', target), 'review-option');
+        if (target.current) option.append(el('small', 'badge', t('currentRound')));
+        picker.append(option);
+      }
+      root.append(picker);
+      continue;
+    }
+    const preferred = key === 'play' ? currentTarget() : targets[0];
     if (!preferred) {
       const choose = button(t('play') + ' · ' + t('other'), () => {
         navigate('overview');
@@ -84,12 +171,12 @@ function renderTools() {
     }
     const item = button('', () => launch(key, preferred), 'tool');
     item.setAttribute('aria-label', `${t(key)} · ${preferred.title}`);
-    item.append(el('strong', '', t(key)), el('small', '', preferred.title), el('small','',targetStatus(preferred)));
+    const [graphic, copy] = toolContents(key, preferred.title);
+    copy.append(el('small', 'tool-status', key === 'graph' && preferred.status === 'ready'
+      ? t('graphReady') : targetStatus(preferred)));
+    item.append(graphic, copy);
     root.append(item);
-    if (key === 'graph' && preferred.status === 'stale') {
-      const title = lang === 'zh-CN' ? '更新索引 ↗' : 'Refresh index ↗';
-      root.append(button(title, () => launch('graph-refresh', preferred), 'link'));
-    }
+    if (key === 'graph') root.append(graphFacts(preferred));
   }
 }
 function targetStatus(target) {
@@ -166,9 +253,23 @@ function reportFor(target) { return section('deliveries').find(row => target.rep
 function currentTarget() { return tool('play').find(target => target.current === true); }
 function deliveryHref(report) { return `?delivery=${encodeURIComponent(report.path)}`; }
 function deliveryLink(report) {
-  const link = el('a','link',t('more'));
+  const link = el('a','link',t('roundDetails'));
   link.href = deliveryHref(report);
   return link;
+}
+function reportFigure(report) {
+  const figure = el('figure', 'delivery-image');
+  const link = el('a');
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.href = '/api/media?' + new URLSearchParams({id: report.image.id, revision: data.revision});
+  const image = el('img');
+  image.alt = report.image.label || t('picture');
+  image.addEventListener('error', () => figure.remove(), {once: true});
+  image.src = link.href;
+  link.append(image);
+  figure.append(link);
+  return figure;
 }
 function playtestSummary(parent, report) {
   if (!report?.playtest) return;
@@ -196,52 +297,167 @@ function targetDetails(parent, target) {
   parent.append(actions);
 }
 function delivery(parent) {
-  const box = el('section','panel'); box.append(el('div','eyebrow',t('current')));
+  const box = el('section', 'panel delivery-card');
   const target = currentTarget();
   const currentReview = tool('review').find(item => item.current === true);
   const report = target ? reportFor(target) : currentReview && reportFor(currentReview);
-  if (target) {
-    box.append(el('h2','delivery-title',target.title || target.id));
-    if (report?.summary) box.append(el('p','',report.summary));
-    targetDetails(box,target);
-    const review = tool('review').find(item => item.current && item.report && item.report === target.report);
-    if (review) {
-      const label = lang === 'zh-CN' ? '审阅本轮素材 ↗' : 'Review this delivery ↗';
-      box.querySelector('.actions').append(button(label, () => launch('review',review)));
-    }
-  } else if (report) {
-    box.append(el('h2','delivery-title',report.title || currentReview.title),el('p','muted',display(report.summary)));
-    const actions = el('div','actions');
-    actions.append(button(t('report'),()=>showSource(report),'link'),button(`${t('review')} · ${currentReview.title || currentReview.id}`,()=>launch('review',currentReview)));
-    box.append(actions);
-  } else {
-    box.append(el('p','empty',t('noCurrent')));
+  const review = report ? tool('review').find(item => item.current && item.report === report.path) : !target && currentReview;
+  box.append(el('div', 'eyebrow', t('current')));
+  const title = report?.headline || target?.title || review?.title || report?.title;
+  if (title) box.append(el('h2', 'delivery-title', title));
+  if (report?.summary && report.summary !== title) box.append(el('p', 'delivery-lead', report.summary));
+  if (!target && !review && !report) box.append(el('p', 'empty', t('noCurrent')));
+  const presentation = el('div', 'delivery-presentation');
+  if (report?.image) presentation.append(reportFigure(report));
+  const focus = el('div', 'delivery-focus');
+  const playtest = report?.playtest || {};
+  const tips = playtest.experience?.length ? playtest.experience : playtest.controls;
+  if (tips?.length) {
+    focus.append(el('h3', '', playtest.experience?.length ? t('focus') : deliveryWords[lang].controls));
+    const list = el('ul', 'focus-list');
+    for (const tip of tips.slice(0, 3)) list.append(el('li', '', tip));
+    focus.append(list);
   }
-  if (report) {
-    box.querySelector('.actions').append(deliveryLink(report));
-    playtestSummary(box,report);
+  const actions = el('div', 'actions round-actions');
+  if (target) {
+    const play = button(t('playRound'), () => launch('play', target), 'primary');
+    play.prepend(icon('launch'));
+    play.title = target.title;
+    actions.append(play);
+    if (target.status === 'unavailable') focus.append(el('p', 'diagnostic', targetStatus(target)));
+  }
+  if (review) {
+    const open = button(t('reviewRound'), () => launch('review', review), target ? '' : 'primary');
+    open.prepend(icon('layers'));
+    open.title = review.title;
+    actions.append(open);
   }
   const others = tool('play').filter(item => item !== target);
   if (others.length) {
-    const more = el('details','details versions'); more.append(el('summary','',t('other')));
+    const more = el('details', 'versions');
+    more.append(el('summary', '', t('other')));
     for (const item of others) {
-      const entry = el('div','version'); entry.append(el('strong','',item.title || item.id)); targetDetails(entry,item); more.append(entry);
+      const entry = el('div', 'version'); entry.append(el('strong', '', item.title || item.id));
+      targetDetails(entry, item); more.append(entry);
     }
-    box.append(more);
+    actions.append(more);
   }
-  box.append(el('div','','')); box.lastChild.id = 'launch-feedback';
+  if (actions.childElementCount) focus.append(actions);
+  if (focus.childElementCount) presentation.append(focus);
+  if (presentation.childElementCount) box.append(presentation);
+  if (report) {
+    const checks = el('section', 'round-checks');
+    const head = el('div', 'check-heading');
+    const baseline = target?.baseline || review?.baseline;
+    head.append(el('h3', '', t('reportFocus')), el('small', '', baseline || report.title), deliveryLink(report),
+      button(t('report'), () => showSource(report), 'link'));
+    checks.append(head);
+    const summaries = el('dl', 'check-summaries');
+    for (const key of ['checked', 'experience', 'limits']) {
+      if (!playtest[key]?.length) continue;
+      const cell = el('div');
+      if (key === 'experience') {
+        const count = playtest[key].length;
+        cell.append(el('dt', '', t('toTry')), el('dd', '', lang === 'zh-CN' ? `${count} 项本轮体验要点` : `${count} playtest ${count === 1 ? 'focus' : 'points'}`));
+      } else {
+        cell.append(el('dt', '', deliveryWords[lang][key]), el('dd', '', playtest[key][0]));
+      }
+      summaries.append(cell);
+    }
+    if (summaries.childElementCount) checks.append(summaries);
+    box.append(checks);
+  }
+  const feedback = el('div'); feedback.id = 'launch-feedback'; box.append(feedback);
   parent.append(box);
 }
+function factSource(fact) {
+  return [...section('design'), ...section('work')].find(row => row.id === fact?.source_id);
+}
+function openingFact(fact, label) {
+  const details = el('details', 'opening-fact');
+  const summary = el('summary');
+  if (label) summary.append(el('strong', 'fact-label', label));
+  summary.append(el('span', 'fact-text', fact.text));
+  details.append(summary);
+  const source = factSource(fact);
+  if (source) details.append(button(t('source'), () => showSource(source), 'link'));
+  return details;
+}
+function homeItem(parent, title, body, source, state = '', gap = '', plan = '') {
+  const item = el('div', 'home-item');
+  if (source) {
+    const link = button(title, () => showSource(source), 'record-link');
+    item.append(link);
+  } else item.append(el('strong', '', title));
+  if (body) item.append(el('span', 'home-summary', body));
+  if (gap) item.append(el('span', 'home-summary', t('knownGap') + ' · ' + gap));
+  if (plan && plan !== body) {
+    const expected = el('details', 'outcome-plan');
+    expected.append(el('summary', '', t('plannedOutcome')), el('p', '', plan));
+    item.append(expected);
+  }
+  if (state) item.append(el('small', 'badge', state));
+  parent.append(item);
+}
+function workItems(parent, rows, emptyLabel) {
+  if (!rows.length) parent.append(el('p', 'empty', t(emptyLabel)));
+  for (const row of rows.slice(0, 4)) {
+    const state = String(row.status || '').toLowerCase();
+    const label = {active: 'phaseActive', in_progress: 'phaseActive', 'in-progress': 'phaseActive',
+      doing: 'phaseActive', planned: 'phaseNext', todo: 'phaseNext', open: 'phaseOpen'}[state];
+    homeItem(parent, row.title, '', row, label ? t(label) : display(row.status));
+  }
+}
 function overview(main) {
-  main.append(el('h1','',t('overview')));
-  const design = section('design'); if (design[0]?.summary) main.append(el('p','intro',display(design[0].summary)));
+  const narrative = data.narrative || {};
+  const working = section('work').filter(row => ['task','epic'].includes(row.kind) && isCurrent(row));
+  const underway = working.filter(row => ['active','doing','in_progress','in-progress'].includes(String(row.status).toLowerCase()));
+  main.append(el('h1', '', t('projectOverview')));
+  if (narrative.vision?.text) main.append(openingFact(narrative.vision, ''));
+  const activeReport = reportFor(currentTarget() || tool('review').find(item => item.current) || {});
+  const boundWork = activeReport && section('work').find(row => row.meta?.id === activeReport.group);
+  const related = boundWork && working.filter(row => row === boundWork ||
+    row.meta?.id === boundWork.meta?.epic || row.meta?.epic === boundWork.meta?.id);
+  const ordered = related?.length
+    ? [boundWork, ...related.filter(row => row !== boundWork)].filter(isCurrent)
+    : [...underway, ...working.filter(row => !underway.includes(row))];
+  const currentWork = boundWork || (underway.length === 1 ? underway[0] : null);
+  const objective = narrative.objective || (currentWork && {text: currentWork.title, source_id: currentWork.id});
+  if (objective?.text) {
+    const line = el('div', 'objective-line');
+    line.append(openingFact(objective, t(narrative.objective ? 'objective' : 'active')));
+    if (objective.conditions?.length) {
+      const conditions = el('details', 'goal-conditions');
+      conditions.append(el('summary', '', `${t('conditions')} · ${objective.conditions_met}/${objective.condition_count}`));
+      const list = el('ul');
+      for (const condition of objective.conditions) {
+        list.append(el('li', '', `${t(condition.checked ? 'met' : 'outstanding')} · ${condition.text}`));
+      }
+      conditions.append(list);
+      if (objective.condition_count > objective.conditions.length) {
+        const source = factSource(objective);
+        if (source) conditions.append(button(t('source'), () => showSource(source), 'link'));
+      }
+      line.append(conditions);
+    }
+    main.append(line);
+  }
   delivery(main);
   const cols = el('div','columns'), left = el('section'), right = el('section');
-  heading(left,t('scope'),'design'); list(left,design,5);
-  heading(right,t('active'),'work'); list(right,section('work').filter(isCurrent),4);
+  heading(left,t('scope'),'design');
+  for (const assessment of narrative.assessment || []) {
+    left.append(openingFact(assessment, t('assessment')));
+  }
+  for (const system of narrative.systems || []) {
+    const label = system.kind === 'scope' ? t('designScope') : t('outcomeRecord');
+    homeItem(left, system.title, system.text, factSource(system), label, system.gap, system.plan);
+  }
+  if (!narrative.systems?.length && !narrative.assessment?.length) left.append(el('p', 'empty', t('scopeEmpty')));
+  heading(right,t('active'),'work'); workItems(right, ordered, 'activeEmpty');
+  if (objective?.next?.text) homeItem(right, t('next'), objective.next.text, factSource(objective.next));
   const attention = el('div','details');
   heading(attention,t('attention'),'issues');
-  list(attention,section('issues').filter(row => !isComplete(row)),4);
+  workItems(attention,section('issues').filter(row => !isComplete(row)), 'issuesEmpty');
   right.append(attention); cols.append(left,right); main.append(cols);
 }
 function isCurrent(row) { return ['open','active','in_progress','in-progress','doing','planned','todo','pending'].includes(String(row.status || '').toLowerCase()); }
@@ -254,8 +470,57 @@ function filters(parent, selected, options, change) {
   }
   parent.append(bar);
 }
+function originalLedgers() {
+  return section('external_sources').filter(row => row.meta?.role === 'asset-ledger');
+}
+function originalSourceList(rows) {
+  const items = el('ul', 'original-sources');
+  for (const row of rows) {
+    const item = el('li'), title = row.title || row.path;
+    if (row.meta?.readable) {
+      item.append(button(title, () => showSource(row), 'link'));
+    } else {
+      const reason = row.meta?.unavailable_reason;
+      const key = ({missing:'missingSource', unsupported_type:'unsupported_type', too_large:'too_large',
+        invalid_text:'invalidText', invalid_encoding:'invalidEncoding'})[reason] || 'sourceUnavailable';
+      item.append(el('strong', '', title), el('span', 'muted', ' · ' + t(key)));
+    }
+    if (row.path && row.path !== title) item.append(el('small', '', row.path));
+    items.append(item);
+  }
+  return items;
+}
+function sourceDiagnostics(main) {
+  const diagnostics = data.diagnostics || [];
+  if (!diagnostics.length) return;
+  const byId = new Map(section('external_sources').map(row => [row.id, row]));
+  const originals = new Set(), other = [];
+  for (const issue of diagnostics) {
+    if (issue?.code === 'unsupported_format' && byId.has(issue.source_id)) originals.add(byId.get(issue.source_id));
+    else other.push(issue);
+  }
+  const box = el('details','diagnostic');
+  box.append(el('summary', '', t('diagnostics')));
+  if (originals.size) {
+    const group = el('details');
+    group.append(el('summary', '', `${t('originalSources')} (${originals.size})`), originalSourceList(originals));
+    box.append(group);
+  }
+  for (const issue of other) {
+    const line = el('p', '', issue?.code === 'incomplete' ? t('incompleteSource') : display(issue?.message || issue));
+    const path = issue?.target?.path || issue?.path;
+    if (path && !line.textContent.includes(path)) line.append(el('small', '', path));
+    box.append(line);
+  }
+  main.append(box);
+}
 function assetsPage(main) {
-  list(main,section('assets'),0,row => {detail={type:'asset',row}; render(); $('#main').focus();});
+  const ledgers = originalLedgers(), assets = section('assets');
+  if (assets.length || !ledgers.length) list(main, assets, 0, row => {detail={type:'asset',row}; render(); $('#main').focus();});
+  if (ledgers.length) {
+    heading(main, t('originalLedgers'));
+    main.append(originalSourceList(ledgers));
+  }
 }
 function assetView(main,row) {
   const meta = row.meta || {};
@@ -278,8 +543,10 @@ function assetView(main,row) {
 }
 function deliveryView(main,row) {
   main.append(button('← '+t('back'),back,'link'),el('h1','',row.title || row.id),el('p','muted',display(row.path)));
+  if (row.headline && row.headline !== row.title) main.append(el('h2', '', row.headline));
   if (row.summary) main.append(el('p','intro',row.summary));
   main.append(button(t('report'),()=>showSource(row),'link'));
+  if (row.image) main.append(reportFigure(row));
   for (const target of tool('play').filter(x => x.report === row.path)) targetDetails(main,target);
   for (const target of tool('review').filter(x => x.report === row.path)) main.append(button(`${t('review')} · ${target.title || target.id}`,()=>launch('review',target)));
   playtestSummary(main,row);
@@ -338,20 +605,20 @@ function render() {
   nav(); renderTools();
   $('#project').textContent = data.project?.name || data.project?.id || '';
   const snapshotTime = data.generated_at ? new Date(data.generated_at).toLocaleString(lang) : '';
-  $('#revision').textContent = snapshotTime;
+  const bound = currentTarget() || tool('review').find(target => target.current);
+  const report = bound && reportFor(bound);
+  $('#revision').textContent = report?.title || '';
+  $('#revision').hidden = !report;
   $('#snapshot').textContent = snapshotTime ? `${t('snapshot')} · ${snapshotTime}` : t('snapshot');
   $('#snapshot').title = display(data.revision);
   $('#refresh').textContent = t('refresh'); document.documentElement.lang = lang;
+  $('#nav').setAttribute('aria-label', lang === 'zh-CN' ? '项目页面' : 'Project pages');
   const main = $('#main'); main.replaceChildren();
   if (detail?.type === 'source') return sourceView(main,detail.row);
   if (detail?.type === 'asset') return assetView(main,detail.row);
   if (detail?.type === 'delivery') return deliveryView(main,detail.row);
   if (detail?.type === 'draft') return draftView(main,detail.target);
-  if (Array.isArray(data.diagnostics) && data.diagnostics.length) {
-    const diagnostic = el('details','diagnostic'); diagnostic.append(el('summary','',`${t('diagnostics')} (${data.diagnostics.length})`));
-    for (const item of data.diagnostics) diagnostic.append(el('p','',display(typeof item === 'object' ? item.message || item : item)));
-    main.append(diagnostic);
-  }
+  sourceDiagnostics(main);
   if (page === 'overview') return overview(main);
   main.append(el('h1','',t(page)));
   if (page === 'work') {

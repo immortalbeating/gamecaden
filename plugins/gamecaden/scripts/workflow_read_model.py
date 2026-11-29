@@ -141,6 +141,9 @@ class WorkflowReadModel:
             raise WorkflowReadError("too_many_records", "Sources exceed the record limit for this request", 413)
         rows = [self._row(guard.read_record(record, False), record.kind)
                 for record in sorted(records, key=lambda record: (str(record.path), record.id or ""))]
+        for row in rows:
+            if row["path"] in guard.external_status:
+                row["external_status"] = guard.external_status[row["path"]].copy()
         diagnostics = copy.deepcopy(guard.diagnostics)
         if pending_items:
             diagnostics.append({"code": "operation_pending", "message": "Some records have unfinished operations"})

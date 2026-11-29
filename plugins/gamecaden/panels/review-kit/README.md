@@ -27,11 +27,13 @@ A static, build-free page for reviewing project content. A project supplies its 
 
 Raster viewers place zoom, backgrounds and basic viewing controls in the first row. A dedicated function row keeps the display-aid and comparison buttons in two stable columns, with each title/action above its full status summary. When the viewer is 480 pixels wide or narrower the buttons stack; long summaries wrap inside their own group. A single candidate uses one full-width display-aid button.
 
-The detailed settings expand in separate rows below the function row. Both are initially expanded; their expanded states are remembered in this browser for the review id and round, separately from the decision draft. Collapsing a row hides its controls without changing the active overlays, channel, comparison mode, reference or playback position. The display-aid button lists applicable enabled aids; the comparison button shows its mode and reference version. Items with one candidate have no comparison row.
+The detailed settings expand in separate rows below the function row. Narrow screens start with the queue and settings collapsed, and show the selected material on the queue button. Wider screens start with the settings expanded. The browser remembers the user's setting choices per review ID and round, independently of decision drafts. Collapsing a row keeps its active overlays, channel, comparison mode, reference and playback position. The display-aid button lists enabled aids. The comparison button shows the mode and reference for items with multiple candidates.
 
 Expand a row to change its settings. Comparison has an explicit Off option; C still toggles comparison and G toggles the pixel grid while the rows are closed. Choosing another review candidate keeps the reference distinct from it. Text and model viewers retain their own media-specific controls.
 
 ## Identity and verification
+
+The `primary` display flag does not change the `reviewDigest`; other reference content remains bound. A changed manifest still has different bytes and a different `manifestSha256`: retain frozen manifests for existing bound links, and preserve the original origin to recover its browser drafts.
 
 A `reviewDigest` hashes the canonical candidate media and interpretation, effective specification, visible metadata and review context, source reference and actual verified file hashes. It differs from the SHA-256 of an individual source file. Changed content or review criteria make old drafts stale; legacy drafts without a review digest are stale.
 
@@ -41,7 +43,9 @@ Embedded previews are always unbound: independently fetched file hashes cannot b
 
 ## Manifest
 
-`items[]` are review units. Each has a stable `id`, a `group`, optional `set` (shown as the subtitle grouping), `title`, `tags`, `meta`, `refs`, `spec`, and one or more `candidates`. A candidate has `id`, optional `label`, `sha256` and `source`, and one `media` object:
+Optional `review.entry` identifies the standalone starting item as `{ "item": "stable-id", "candidate": "optional-id" }`. Set it in the project adapter from the current delivery. Preparation validates the declaration. An explicit URL selection takes precedence and a missing selected item or candidate produces an error. For older manifests, the independent launcher can reuse the sole current selection from its sibling prepared overview when the project, entry, declaration revision and manifest hash match and the selected item and candidate exist. With no bound selection the page opens the first queue item using its saved draft candidate or its first candidate. Switching candidates updates the URL so reopening it restores the selection.
+
+`items[]` are review units. Each has a stable `id`, a `group`, optional `set` (shown as the subtitle grouping), `title`, `tags`, `meta`, `refs`, `spec`, and one or more `candidates`. An item may mark one `refs` link `{ "label": "Open related experience", "url": "...", "primary": true }` as its prominent action. It updates when the item changes and opens in a separate tab. Use an HTTP(S) or relative URL; without a primary link no action is shown. A candidate has `id`, optional `label`, `sha256` and `source`, and one `media` object:
 
 | `media.kind` | Required fields | Viewer and checks |
 |---|---|---|
@@ -57,6 +61,10 @@ Embedded previews are always unbound: independently fetched file hashes cannot b
 | `data` | `fields` and/or `images` | Field table (hex colours with swatches) and related images; image bytes are checked |
 
 Project customisation stays in the manifest: `groups` (queue sections), `aspects` (decision aspects per group or media kind), `specs` (check thresholds per group, overridable per item: `alphaThreshold` to match how the project measures visible bounds, `allowStray`, `allowSemiTransparent`, `maxColors`, `palette`, `previewSizes`, `footTolerance`, `tileX`, `tileY`, `seamTolerance`, `maxLeadMs`, `groundTolerance`, `targetLufs`, `lufsTolerance`, `loopLevelDb`), `review.language`, `review.notes`, `review.context` links, `review.backdrops` (in-game screenshots offered as stage backgrounds) and `review.baseline` refs. A reviewer can also drop a screenshot on the stage as a backdrop for the session. Use the project's [document language](../../shared/workspace.md#6-language-preferences) for titles and labels.
+
+## Retained draft recovery
+
+Reuse the prepared formal review entry for current work and preserve formal historical deep links. If a project relocates an entry, an explicitly separate recovery page may retain the old origin to let users read and export its browser drafts and link to the registered current entry. Do not make new round decisions on that recovery page; preflight and source writeback remain at the formal entry.
 
 ## Decisions and feedback
 

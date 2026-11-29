@@ -247,8 +247,9 @@ class OverviewEntryTest(unittest.TestCase):
                 if name == "index_status" and not stub["indexed"]:
                     self.send_json({"result": {"isError": True, "content": [{"text": "Project not found"}]}})
                     return
-                data = ({"root_path": stub["root"], "status": "ready"} if name == "index_status"
-                        else {"paths": [{"freshness": stub["freshness"]}]})
+                data = ({"root_path": stub["root"], "status": "ready", **stub.get("details", {})} if name == "index_status"
+                        else {"paths": [{"requested_path": stub.get("sample", "game/runtime.example.json"),
+                                         "freshness": stub["freshness"]}]})
                 self.send_json({"result": {"content": [{"text": json.dumps(data)}]}})
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), Lens)
@@ -262,9 +263,25 @@ class OverviewEntryTest(unittest.TestCase):
         graph = {"id": "graph", "title": "Graph", "program": str(program), "version": "0.12.1",
                  "port": server.server_port, "index": "fixture", "freshness_paths": ["game/runtime.example.json"]}
         actions = OverviewActions(self.root, {"graph": [graph]})
-        self.assertEqual(actions.describe({})["graph"][0]["status"], "ready")
+        states = [{"status": "standby"}, ActionError("cbm_unavailable", "initializing"), {"status": "ready"}]
+        with patch.object(actions, "graph_state", side_effect=states), patch.object(actions, "start_graph") as start:
+            self.assertEqual(actions.graph(graph)["status"], "opened")
+            start.assert_called_once_with(graph, self.root)
+        initial = actions.describe({})["graph"][0]
+        self.assertEqual(initial["status"], "ready")
+        self.assertEqual((initial["sampled_paths"], initial["requested_paths"]), (1, 1))
+        self.assertNotIn("watched", initial)
+        stub["sample"] = "unregistered.ts"
+        partial = actions.describe({})["graph"][0]
+        self.assertEqual((partial["status"], partial["sampled_paths"], partial["requested_paths"]), ("unknown", 0, 1))
+        del stub["sample"]
+        stub["details"] = {"indexed_at": "2025-01-01T10:00:00Z", "watch": {"watched": False}}
         stub["freshness"] = "metadata_changed"
-        self.assertEqual(actions.describe({})["graph"][0]["status"], "stale")
+        stale = actions.describe({})["graph"][0]
+        self.assertEqual((stale["status"], stale["watched"], stale["indexed_at"]),
+                         ("stale", False, "2025-01-01T10:00:00Z"))
+        stub["details"]["watch"] = {"watched": True, "strategy": "pending"}
+        self.assertEqual(actions.describe({})["graph"][0]["watch_strategy"], "pending")
         self.assertIn("project=fixture", actions.launch("graph", "graph", {})["url"])
         stub["root"] = str(self.root.parent)
         with self.assertRaisesRegex(ActionError, "another project"):

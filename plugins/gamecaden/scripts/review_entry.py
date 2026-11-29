@@ -40,6 +40,25 @@ def validate_manifest(data):
         if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not item['id'] or item['id'] in ids:
             raise ValueError('missing or duplicate item id')
         ids.add(item['id'])
+        refs = item.get('refs', [])
+        if not isinstance(refs, list) or any(not isinstance(ref, dict) for ref in refs):
+            raise ValueError('invalid item references: ' + item['id'])
+        primary = [ref for ref in refs if ref.get('primary') is True]
+        if any('primary' in ref and type(ref['primary']) is not bool for ref in refs) or len(primary) > 1:
+            raise ValueError('invalid primary reference: ' + item['id'])
+        if primary:
+            url = primary[0].get('url')
+            try:
+                if not isinstance(url, str) or not url or re.search(r'[\s\\\x00-\x1f\x7f]', url) or url.startswith('//'):
+                    raise ValueError('invalid URL')
+                parsed = urllib.parse.urlsplit(url)
+                if parsed.scheme and (parsed.scheme.lower() not in ('http', 'https') or not re.match(r'^https?://', url, re.I) or not parsed.hostname):
+                    raise ValueError('invalid URL')
+                if parsed.hostname and ('%' in parsed.hostname or any(c in parsed.hostname for c in '<>^|')):
+                    raise ValueError('invalid hostname')
+                _ = parsed.port
+            except ValueError:
+                raise ValueError('invalid primary reference URL: ' + item['id'])
         candidates = item.get('candidates')
         if not isinstance(candidates, list) or not candidates:
             raise ValueError('missing candidates: ' + item['id'])
@@ -48,6 +67,17 @@ def validate_manifest(data):
             if not isinstance(c, dict) or not isinstance(c.get('id'), str) or not c['id'] or c['id'] in candidate_ids or not isinstance(c.get('media'), dict) or not c['media'].get('kind'):
                 raise ValueError('invalid or duplicate candidate: ' + item['id'])
             candidate_ids.add(c['id'])
+    entry = data['review'].get('entry')
+    if entry is not None:
+        if not isinstance(entry, dict) or not isinstance(entry.get('item'), str) or not entry['item']:
+            raise ValueError('invalid review entry item')
+        item = next((item for item in data['items'] if item['id'] == entry['item']), None)
+        if item is None:
+            raise ValueError('review entry item unavailable')
+        if 'candidate' in entry and (not isinstance(entry['candidate'], str) or not any(c['id'] == entry['candidate'] for c in item['candidates'])):
+            raise ValueError('review entry candidate unavailable')
+    elif 'entry' in data['review']:
+        raise ValueError('invalid review entry item')
     return data
 
 
@@ -207,6 +237,8 @@ def serve(entry, expected=None):
                 current, current_root, config_sha = read_config(entry)
                 if current_root != root or any(current[key] != config[key] for key in ('entry', 'port', 'identity')):
                     raise ValueError('review service binding changed')
+                if self.path == '/favicon.ico':
+                    self.send_response(204); self.end_headers(); return
                 if self.path == '/__review_health__':
                     payload = json.dumps({'identity': config['identity'], 'configSha256': config_sha}).encode()
                     self.send_response(200); self.end_headers(); self.wfile.write(payload); return
@@ -249,8 +281,89 @@ def health(config, config_sha=None):
         conn.close()
 
 
+def bounded_project_file(root, path, limit):
+    """Read only physical project files, rejecting symlinks and junctions."""
+    root = root.resolve(strict=True)
+    path = Path(path)
+    relative = path.relative_to(root)
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink() or current.is_junction():
+            raise ValueError('linked project path')
+    if current.resolve(strict=True) != current:
+        raise ValueError('invalid project path')
+    with current.open('rb') as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError('project file exceeds limit')
+    return data
+
+
+def overview_selection(entry):
+    """Reuse only an exact, revision-bound sibling overview current target."""
+    try:
+        entry = Path(entry).absolute()
+        # Validate the path from its volume before trusting the declared project root.
+        config_bytes = bounded_project_file(Path(entry.anchor), entry / CONFIG, 65536)
+        config = json.loads(config_bytes)
+        declared_root = Path(config['root']).absolute()
+        root = declared_root.resolve(strict=True)
+        if declared_root != root:
+            return None
+        if bounded_project_file(root, entry / CONFIG, 65536) != config_bytes:
+            return None
+        raw_manifest = bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024)
+        manifest = validate_manifest(json.loads(raw_manifest))
+        if 'entry' in manifest['review']:
+            return None
+        overview = entry.parent / 'overview'
+        raw_config = bounded_project_file(root, overview / 'overview-entry.json', 65536)
+        if len(raw_config) > 65536:
+            return None
+        prepared = json.loads(raw_config)
+        if (prepared.get('schema') != 'gamecaden.overview-entry.v1' or
+            Path(prepared['root']).resolve(strict=True) != root or
+            root / prepared['entry'] != overview or not prepared.get('targets')):
+            return None
+        target_path = root / prepared['targets']
+        if Path(prepared['targets']).is_absolute() or '..' in Path(prepared['targets']).parts:
+            return None
+        raw = bounded_project_file(root, target_path, 8 * 1024 * 1024)
+        if prepared.get('targets_revision') != 'sha256:' + digest(raw):
+            return None
+        targets = json.loads(raw.decode('utf-8-sig'))
+        if targets.get('schema') != 'gamecaden.overview-targets.v1' or not isinstance(targets.get('review', []), list):
+            return None
+        rows = [row for row in targets['review'] if isinstance(row, dict) and row.get('current') is True]
+        if len(rows) != 1:
+            return None
+        row = rows[0]
+        if (not isinstance(row.get('entry'), str) or root / row['entry'] != entry or
+            row.get('manifest_sha256') != digest(raw_manifest) or not isinstance(row.get('item'), str)):
+            return None
+        item = next((item for item in manifest['items'] if item['id'] == row['item']), None)
+        if not item or ('candidate' in row and not any(c['id'] == row['candidate'] for c in item['candidates'])):
+            return None
+        if (bounded_project_file(root, overview / 'overview-entry.json', 65536) != raw_config or
+            bounded_project_file(root, target_path, 8 * 1024 * 1024) != raw or
+            bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024) != raw_manifest or
+            bounded_project_file(root, entry / CONFIG, 65536) != config_bytes):
+            return None
+        return row, digest(raw_manifest)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
 def open_entry(entry, no_browser):
     result = ensure_entry(entry)
+    selection = overview_selection(entry)
+    if selection:
+        row, sha = selection
+        fragment = {'item': row['item']}
+        if 'candidate' in row:
+            fragment['candidate'] = row['candidate']
+        result['url'] += '?' + urllib.parse.urlencode({'manifestSha256': sha}) + '#' + urllib.parse.urlencode(fragment)
     if not no_browser:
         webbrowser.open(result['url'])
     print(json.dumps(result))

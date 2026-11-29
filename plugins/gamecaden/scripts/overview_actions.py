@@ -399,19 +399,34 @@ class OverviewActions:
                 "The CBM index resolves to another project root.", "index_mismatch")
         if status.get("status") not in {"ready", "indexed"}:
             return {"status": "unindexed", "message": "Lens has not reported a ready index."}
-        if row.get("freshness_paths"):
+        details = {}
+        if isinstance(status.get("indexed_at"), str):
+            details["indexed_at"] = status["indexed_at"]
+        watch = status.get("watch")
+        if isinstance(watch, dict) and type(watch.get("watched")) is bool:
+            details["watched"] = watch["watched"]
+            if watch.get("strategy") in ("git", "tree", "none", "pending"):
+                details["watch_strategy"] = watch["strategy"]
+        requested = list(dict.fromkeys(row.get("freshness_paths", [])))
+        details.update(sampled_paths=0, requested_paths=len(requested))
+        if requested:
             coverage = self.cbm_call(row, "check_index_coverage",
-                                     {"project": row["index"], "paths": row["freshness_paths"]})
-            paths = coverage.get("paths", []) if coverage else []
-            if any(isinstance(path, dict) and path.get("freshness") in {
-                "metadata_changed", "content_changed", "missing"
-            } for path in paths):
-                return {"status": "stale", "message": "Some registered paths changed. Refresh the index from Lens."}
-            if len(paths) != len(row["freshness_paths"]) or any(
-                not isinstance(path, dict) or path.get("freshness") != "metadata_match" for path in paths
-            ):
-                return {"status": "unknown", "message": "The bound index is available. Freshness could not be verified."}
-        return {"status": "ready", "message": "The bound index is available. Check coverage and freshness in Lens."}
+                                     {"project": row["index"], "paths": requested})
+            samples = {}
+            for path in (coverage or {}).get("paths") or []:
+                if isinstance(path, dict):
+                    name = path.get("requested_path", path.get("path"))
+                    if name in requested:
+                        samples.setdefault(name, []).append(path.get("freshness"))
+            changed = ("metadata_changed", "content_changed", "missing")
+            details["sampled_paths"] = sum(
+                len(results) == 1 and results[0] in ("metadata_match", *changed) for results in samples.values()
+            )
+            if any(result in changed for results in samples.values() for result in results):
+                return {**details, "status": "stale", "message": "Some registered paths changed. Refresh the index from Lens."}
+            if details["sampled_paths"] != len(requested):
+                return {**details, "status": "unknown", "message": "The bound index is available. Freshness could not be verified."}
+        return {**details, "status": "ready", "message": "The bound index is available. Check coverage and freshness in Lens."}
 
     @classmethod
     def cbm_call(cls, row, tool, args):
@@ -466,12 +481,17 @@ class OverviewActions:
         reused = state["status"] != "standby"
         if not reused:
             self.start_graph(row, root)
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + 12
             while time.monotonic() < deadline:
-                state = self.graph_state(row)
-                if state["status"] != "standby":
-                    break
-                time.sleep(.1)
+                try:
+                    state = self.graph_state(row)
+                    if state["status"] != "standby":
+                        break
+                except ActionError as error:
+                    # A freshly started daemon can reserve its port before serving HTTP.
+                    if error.code != "cbm_unavailable":
+                        raise
+                time.sleep(.2)
             checked(state["status"] != "standby", "Lens did not become available on the registered port.", "cbm_start_failed")
         checked(state["status"] != "unindexed", "Prepare this project and index name in Lens before opening it from the overview.",
                 "cbm_unindexed")

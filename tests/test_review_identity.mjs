@@ -27,3 +27,11 @@ test('pending, failed, unbound and legacy drafts cannot silently become current 
   assert.equal(draftState({ sha256: 'review:1' }, current, 'first').stale, true);
   assert.equal(draftState(entry, { ...current, verification: undefined }, 'first').pending, true);
 });
+
+
+test('reference primary display flag does not alter review identity', async () => {
+  const refs = [{ label: 'Play', url: 'https://example.org/game' }];
+  const plain = await reviewDigest(candidate, {}, { refs }, verified);
+  assert.equal(await reviewDigest(candidate, {}, { refs: [{ ...refs[0], primary: true }] }, verified), plain);
+  assert.notEqual(await reviewDigest(candidate, {}, { refs: [{ ...refs[0], label: 'Changed' }] }, verified), plain);
+});

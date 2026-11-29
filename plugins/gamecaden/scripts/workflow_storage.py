@@ -5,6 +5,7 @@ The journal is operational data, never the source of task/approval state.
 from __future__ import annotations
 
 import base64
+import codecs
 import gzip
 from collections import OrderedDict
 from contextlib import contextmanager
@@ -61,9 +62,36 @@ def validate_receipt_identity(value):
             "indeterminate", "Invalid operation receipt identity")
 
 
-def file_revision(path):
+def file_observation(path, *, text_limit=None):
+    """Hash a file in bounded chunks and optionally check its UTF-8 text status."""
     physical = filesystem_path(path)
-    return revision(physical.read_bytes()) if physical.is_file() else None
+    if not physical.is_file():
+        return None, 0, "missing"
+    digest = hashlib.sha256()
+    decoder = codecs.getincrementaldecoder("utf-8-sig")("strict") if text_limit is not None else None
+    size, invalid_encoding, invalid_text = 0, False, False
+    with physical.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(128 * 1024), b""):
+            digest.update(chunk)
+            size += len(chunk)
+            if decoder is not None and not invalid_encoding:
+                invalid_text |= b"\x00" in chunk
+                try:
+                    decoder.decode(chunk, final=False)
+                except UnicodeDecodeError:
+                    invalid_encoding = True
+        if decoder is not None and not invalid_encoding:
+            try:
+                decoder.decode(b"", final=True)
+            except UnicodeDecodeError:
+                invalid_encoding = True
+    status = ("too_large" if text_limit is not None and size > text_limit else
+              "invalid_encoding" if invalid_encoding else "invalid_text" if invalid_text else None)
+    return "sha256:" + digest.hexdigest(), size, status
+
+
+def file_revision(path):
+    return file_observation(path)[0]
 
 
 def sync_directory(path):

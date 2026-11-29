@@ -20,6 +20,6 @@ for row in ledger['items']:
         {'id': row['candidateId'], 'sha256': sha,
          'source': {'path': 'ledger.json', 'sha256': hashlib.sha256((root / 'ledger.json').read_bytes()).hexdigest(), 'version': ledger['version'], 'itemId': row['id']},
          'media': {'kind': 'image', 'url': Path(os.path.relpath(file, out.parent)).as_posix()}}]})
-manifest = {'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'anonymous-sample', 'title': 'Sample review', 'baseline': {'label': ledger['version'], 'refs': [{'path': 'ledger.json', 'sha256': hashlib.sha256((root / 'ledger.json').read_bytes()).hexdigest()}]}}, 'items': items}
+manifest = {'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'anonymous-sample', 'title': 'Sample review', 'entry': {'item': items[0]['id']}, 'baseline': {'label': ledger['version'], 'refs': [{'path': 'ledger.json', 'sha256': hashlib.sha256((root / 'ledger.json').read_bytes()).hexdigest()}]}}, 'items': items}
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')

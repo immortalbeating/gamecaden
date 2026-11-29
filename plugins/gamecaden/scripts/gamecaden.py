@@ -25,9 +25,10 @@ UNSET = object()
 
 
 class DistributionError(Exception):
-    def __init__(self, code, message):
+    def __init__(self, code, message, **details):
         super().__init__(message)
         self.code = code
+        self.details = details
 
 
 def require(condition, code, message):
@@ -163,7 +164,14 @@ def verify(package):
     metadata = decode((root / MANIFEST).read_bytes())
     require(metadata.get("format_version") == 1 and metadata.get("name") == NAME, "invalid_manifest", "Unsupported package manifest")
     actual = files(root)
-    require(actual == metadata.get("files"), "package_modified", "Package file set or bytes differ from the manifest")
+    expected = metadata.get("files")
+    require(isinstance(expected, dict), "invalid_manifest", "Missing package file inventory")
+    if actual != expected:
+        raise DistributionError("package_modified", "Package file set or bytes differ from the manifest",
+                                extra=sorted(actual.keys() - expected.keys()),
+                                missing=sorted(expected.keys() - actual.keys()),
+                                changed=sorted(name for name in actual.keys() & expected.keys()
+                                               if actual[name] != expected[name]))
     digest = sha(encode(actual))
     require(digest == metadata.get("digest"), "invalid_manifest", "Package digest differs")
     version = package_checks(root)
@@ -426,7 +434,8 @@ def main(argv=None):
         print(json.dumps({"status": "ok", **data}, ensure_ascii=False, indent=2))
         return 0
     except (DistributionError, OSError, ValueError, KeyError, TypeError) as exc:
-        print(json.dumps({"status": "rejected", "errors": [{"code": getattr(exc, "code", "invalid_input"), "message": str(exc)}]}, ensure_ascii=False))
+        issue = {"code": getattr(exc, "code", "invalid_input"), "message": str(exc), **getattr(exc, "details", {})}
+        print(json.dumps({"status": "rejected", "errors": [issue]}, ensure_ascii=False))
         return 2
 
 

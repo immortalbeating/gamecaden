@@ -47,7 +47,7 @@ When adoption includes binary assets, repeated production outputs or missing inc
 
 When adoption encounters an existing review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
 
-When the project requests or already adopts a project overview, identify its original sources and prepared tool targets under [project overview maintenance](../../shared/delivery.md#project-overview-maintenance).
+When the project requests or already uses an overview or code graph, locate its sources and prepared entries. For first graph adoption or a change of intended use, follow the [project overview and graph adoption rules](../../shared/delivery.md#project-overview-maintenance).
 
 <a id="3-决定真实需要的写入"></a>
 ## 3. Decide which writes are actually needed

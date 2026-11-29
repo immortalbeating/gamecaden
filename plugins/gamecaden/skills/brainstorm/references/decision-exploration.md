@@ -49,6 +49,8 @@ Use the questioning sequence below for unresolved user decisions. Under AR, the 
 
 Before entering design or implementation preparation, current goals, affected objects, commitment boundaries, key tradeoffs and observable acceptance results should be clear; user tradeoffs affecting current results must be resolved. Keep asking when blocking decisions remain; merely registering “awaiting tradeoff” cannot establish convergence.
 
+When checking shared understanding, ground each outcome in an adopted rule, a user choice or an explicitly delegated decision. For example, knowing when an effect starts may still leave its duration open. Omit assumptions about mechanics outside the current decision. If two plausible readings of a choice the user retains would give the player different results, describe one concrete case that separates them. State what is settled and ask only about the difference.
+
 For persistent discussion, read back the attachment and affected destinations, checking key choices, grounds and retained constraints. Report remaining synchronization briefly in the Task; this check does not require a separate disposition table or another approval round.
 
 Handle technical facts through investigation and experience/performance assumptions through bounded experiments. Unknowns in later batches can be deferred only with clear ownership and no actual blockage of current delivery; deferral does not cancel complete goals or turn unverified assumptions into facts.

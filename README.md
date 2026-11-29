@@ -4,9 +4,9 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.4.1**; previously published tags and releases retain their original contents. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.4.2**; previously published tags and releases retain their original contents. The former address remains a GitHub compatibility redirect.
 
-0.4.1 connects material preparation and continued use through 33 conditional situations, a maintained project Spec entry and short host-guidance pointers. It retains the 12-domain, 69-material catalogue, adds purpose/route defaults and focused production references, and provides on-demand project experience lookup and reuse. Eight responsibilities, existing Task identities and schema v1 remain supported. The panel retirement and workspace-reader boundaries introduced in 0.4.0 still apply; see the [changelog](CHANGELOG.md) and [installation guide](docs/installation.md).
+0.4.2 improves source-backed project overview and delivery review, including round-specific presentation, explicit review selection, and native CBM Lens status. It also strengthens brainstorm alignment and stress-testing and adds isolated Web playtest guidance. Existing identities and schema v1 remain supported; new v1 fields are optional. Update prepared entries in adopted projects where affected, while preserving frozen rounds. See the [changelog](CHANGELOG.md) and [installation guide](docs/installation.md).
 
 Since 0.3.0, large settled operational receipts use lossless compression. Current tools read legacy receipts; versions before 0.3.0 cannot decode the compressed format. Upgrade the tools used by all clients sharing a project's operation store together; a package rollback does not convert stored receipts. Project documents retain their existing identities and locations.
 

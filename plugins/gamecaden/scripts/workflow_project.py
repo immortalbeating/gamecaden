@@ -10,7 +10,7 @@ import re
 
 from workflow_formats import (Document, PREFIXES, Record, WorkflowError, canonical, normalized_id,
                               json_load, plain, require, revision, validate, walk_refs, yaml_load)
-from workflow_storage import STATE_NAME, file_revision, filesystem_path
+from workflow_storage import STATE_NAME, file_observation, file_revision, filesystem_path
 
 
 DEFAULTS = {"vision": ("file", "vision.md"), "spec": ("collection", "spec"),
@@ -31,6 +31,7 @@ class Project:
         self.workspace = self.path(context.get("workspace", "game-workflow/workspace.yaml"), self.root)
         self.home = self.workspace.parent
         self.observed = {}
+        self.external_status = {}
         self.documents, self.records, self.forwards, self.diagnostics = {}, [], [], []
         self.sources, self.mapping = [], None
         self.workspace_revision = None
@@ -314,7 +315,18 @@ class Project:
                         continue
                     seen.add(file)
                     try:
-                        doc = self.document(file, source["id"])
+                        if not retain_payloads and source.get("format") == "external":
+                            file = self.path(file)
+                            source_revision, size, text_status = file_observation(file, text_limit=8 * 1024 * 1024)
+                            require(source_revision is not None, "not_found", "Source file not found", {"path": str(file)})
+                            self.path(file)
+                            self.observed[str(file)] = source_revision
+                            self.external_status[str(file)] = {"size": size, "reason": text_status}
+                            role = ("attachment" if source["kind"] == "collection" else "document") if file.suffix.lower() not in (".md", ".json", ".yaml", ".yml") else source["role"]
+                            doc = Document(file, b"", False, role, source["id"], self.collection_root(source))
+                            doc.main.body = None
+                        else:
+                            doc = self.document(file, source["id"])
                         if not retain_payloads and doc.main.kind == "attachment" and file.suffix.lower() != ".md":
                             # Read models keep identity/metadata, not producer payload copies.
                             # Direct reads use a fresh Project and retain the complete source.

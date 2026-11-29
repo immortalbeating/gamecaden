@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from overview_sources import OverviewSources, SourceError
+from overview_sources import OverviewSources, SourceError, clean_text
 
 FIXTURE = Path(__file__).resolve().parents[1] / "plugins/gamecaden/examples/v1/project"
 
@@ -65,7 +65,8 @@ class OverviewSourcesTests(unittest.TestCase):
 
         with patch.object(Path, "read_bytes", read):
             self.adapter.summary()
-        self.assertEqual(len(reads), 2)
+        # Validation hashes in bounded streaming chunks, not a second read_bytes.
+        self.assertEqual(len(reads), 1)
 
     def test_change_during_assembly_preserves_last_successful_model(self):
         previous = self.adapter.summary()
@@ -157,6 +158,219 @@ class OverviewSourcesTests(unittest.TestCase):
             "limits": ["Controller input is outside this round."],
         })
         self.assertEqual(original.read_bytes(), original_bytes)
+
+    def test_narrative_and_round_bound_images(self):
+        vision = self.root / "game-workflow/vision.md"
+        vision.write_text("---\ntitle: Editorial metadata\n---\n# Vision\n> **Reader:** Developers.\n\n"
+                          "<!-- internal\nDraft instructions.\n-->\n"
+                          "~~~~md\n```\nThis is example prose.\n~~~~\n"
+                          "## Product\nA player explores a dangerous world.\n\n"
+                          "## Gameplay\n- Combat: Learn enemy patterns.\n", encoding="utf-8")
+        folder = self.root / "deliveries/reviews/T-002-feedback"
+        first = folder / "r1/review.md"
+        second = folder / "r2/review.md"
+        second.parent.mkdir()
+        png = b"\x89PNG\r\n\x1a\nexample"
+        (first.parent / "one.png").write_bytes(png + b"1")
+        (second.parent / "two.png").write_bytes(png + b"2")
+        first.write_text("# Review\n## Historical concepts\n[Concept](one.png)\n", encoding="utf-8")
+        second.write_text("# Review\n## Materials\n<!-- gamecaden:overview-image -->\n[Current screenshot](two.png)\n", encoding="utf-8")
+        summary = self.adapter.summary()
+        self.assertEqual(summary["narrative"]["vision"]["text"], "A player explores a dangerous world.")
+        self.assertTrue(summary["narrative"]["systems"])
+        rows = {row["meta"]["round"]: row for row in summary["sections"]["deliveries"]}
+        self.assertIsNone(rows["r1"]["image"])
+        image = rows["r2"]["image"]
+        self.assertEqual(image["label"], "Current screenshot")
+        self.assertEqual(self.adapter.media(image["id"], summary["revision"]), (png + b"2", "image/png"))
+        again = self.adapter.summary()
+        self.assertEqual(again["revision"], summary["revision"])
+        self.assertEqual(again["sections"]["deliveries"][-1]["image"], image)
+        (second.parent / "two.png").write_bytes(png + b"changed")
+        with self.assertRaises(SourceError):
+            self.adapter.media(image["id"], summary["revision"])
+        second.write_text("# Review\n<!-- gamecaden:overview-image -->\n[Outside](../../../../../../outside.png)\n[Remote](https://example.com/a.png)\n", encoding="utf-8")
+        self.assertIsNone(next(row for row in self.adapter.summary()["sections"]["deliveries"] if row["meta"]["round"] == "r2")["image"])
+
+    def test_current_objective_conditions_and_roadmap_evidence(self):
+        roadmap = self.root / "game-workflow/roadmap.md"
+        roadmap.write_text(
+            "# Roadmap\n## Current delivery objective\nMake the arena playable.\n"
+            "### Completion conditions\n- [x] Start a run.\n- [ ] Check [input](input.md).\n"
+            "## Other work\n- [ ] An unrelated checkbox.\n"
+            "## Next step\nReview the input with the player.\n"
+            "| Product outcome | Evidence and next condition | Record |\n| --- | --- | --- |\n"
+            "| Arena combat | Candidate verified; feel remains unreviewed. | [Work](work.md) |\n"
+            "| Player movement | Missing controller evidence. | [Work](work.md) |\n", encoding="utf-8")
+        narrative = self.adapter.summary()["narrative"]
+        objective = narrative["objective"]
+        self.assertEqual(objective["text"], "Make the arena playable.")
+        self.assertEqual(objective["conditions"], [{"text": "Start a run.", "checked": True},
+                                                   {"text": "Check input.", "checked": False}])
+        self.assertEqual(objective["next"]["text"], "Review the input with the player.")
+        self.assertEqual([row["kind"] for row in narrative["systems"][:2]], ["record", "record"])
+        self.assertIn("unreviewed", narrative["systems"][0]["text"])
+        self.assertIn("Missing controller evidence", narrative["systems"][1]["text"])
+        self.assertEqual(narrative["systems"][0]["source_role"], "roadmap")
+
+    def test_chinese_current_delivery_and_evidence_table(self):
+        roadmap = self.root / "game-workflow/roadmap.md"
+        roadmap.write_text("# 路线\n本轮交付面向一场可训练的冒险。\n\n"
+                           "| 产品成果 | 当前依据与下一条件 | 维护记录 |\n| --- | --- | --- |\n"
+                           "| 玩家可以训练 | 已有候选验证，手感仍待确认。 | [记录](work.md) |\n", encoding="utf-8")
+        narrative = self.adapter.summary()["narrative"]
+        self.assertEqual(narrative["objective"]["text"], "本轮交付面向一场可训练的冒险。")
+        self.assertEqual(narrative["systems"][0]["kind"], "record")
+        self.assertIn("仍待确认", narrative["systems"][0]["text"])
+
+    def test_unsafe_or_historical_optional_images_are_ignored(self):
+        report = self.root / "deliveries/reviews/T-002-feedback/r1/review.md"
+        (report.parent / "old.png").write_bytes(b"\x89PNG\r\n\x1a\nold")
+        for body in ("## Screenshot\n[Screenshot](https://[broken/a.png)\n",
+                     "## Previous deliveries\n### Gameplay screenshot\n[Screenshot](old.png)\n",
+                     "## Current\n<!-- gamecaden:overview-image -->\n[Image](missing.png)\n"
+                     "## Screenshot\n[Screenshot](old.png)\n"):
+            report.write_text("# Review\n" + body, encoding="utf-8")
+            self.assertIsNone(self.adapter.summary()["sections"]["deliveries"][0]["image"])
+
+    def test_fenced_samples_and_negative_evidence_do_not_become_results(self):
+        roadmap = self.root / "game-workflow/roadmap.md"
+        roadmap.write_text("# Roadmap\n## Current objective\nBuild the arena.\n"
+                           "```\n- [x] Example only.\n## Next step\nExample only.\n```\n"
+                           "```\n| Product outcome | Evidence |\n| --- | --- |\n| Example | verified |\n```\n"
+                           "| Product outcome | Evidence |\n| --- | --- |\n"
+                           "| Arena | No evidence yet; runtime is unverified. |\n", encoding="utf-8")
+        narrative = self.adapter.summary()["narrative"]
+        self.assertEqual(narrative["objective"]["conditions"], [])
+        self.assertIsNone(narrative["objective"]["next"])
+        self.assertEqual(narrative["systems"][0]["kind"], "record")
+        self.assertIn("unverified", narrative["systems"][0]["text"])
+        self.assertEqual(narrative["systems"][0]["title"], "Arena")
+
+    def test_wide_capture_precedes_comparison_and_stale_report_rejected(self):
+        report = self.root / "deliveries/reviews/T-002-feedback/r1/review.md"
+        png = b"\x89PNG\r\n\x1a\n"
+        (report.parent / "compare.png").write_bytes(png + b"comparison")
+        (report.parent / "wide.png").write_bytes(png + b"wide")
+        report.write_text("# Review\nScope: A playable encounter, original task is linked.\n"
+                          "## Materials\n[Gameplay comparison](compare.png)\n[Wide screenshot](wide.png)\n", encoding="utf-8")
+        summary = self.adapter.summary()
+        row = summary["sections"]["deliveries"][0]
+        self.assertEqual(row["summary"], "A playable encounter")
+        self.assertEqual(row["image"]["label"], "Wide screenshot")
+        with patch.object(self.adapter.model, "check_snapshot", wraps=self.adapter.model.check_snapshot) as check:
+            self.assertEqual(self.adapter.media(row["image"]["id"], summary["revision"])[0], png + b"wide")
+            self.assertEqual(check.call_count, 1)
+        report.write_text("# Changed\n", encoding="utf-8")
+        with self.assertRaises(SourceError):
+            self.adapter.media(row["image"]["id"], summary["revision"])
+
+    def test_spec_system_table_and_plain_identifiers(self):
+        self.assertEqual(clean_text("**Combat** `Player_Sim` 2*3 ~offset~ foo_bar"),
+                         "Combat Player_Sim 2*3 ~offset~ foo_bar")
+        spec = self.root / "game-workflow/spec/index.md"
+        spec.write_text("# Spec\n| System | Recorded status | Gap |\n| --- | --- | --- |\n"
+                        "| `Player_Sim` | Candidate verified. | Controller unreviewed. |\n"
+                        "| Crafting | No evidence yet. | Input pending. |\n", encoding="utf-8")
+        systems = self.adapter.summary()["narrative"]["systems"]
+        self.assertEqual(systems[0]["title"], "Player_Sim")
+        self.assertEqual(systems[0]["source_role"], "spec")
+        self.assertEqual(systems[0]["kind"], "record")
+        self.assertIn("Controller unreviewed", systems[0]["gap"])
+        self.assertEqual(systems[1]["kind"], "record")
+        self.assertNotIn("outcome", self.adapter.summary()["narrative"])
+
+    def test_goal_progress_includes_conditions_beyond_the_preview(self):
+        roadmap = self.root / "game-workflow/roadmap.md"
+        checks = [f"- [x] Tested route {index}" for index in range(9)] + ["- [ ] Play final route"]
+        roadmap.write_text("# Roadmap\n## Current goal\nComplete the route.\n" + "\n".join(checks),
+                           encoding="utf-8")
+        goal = self.adapter.summary()["narrative"]["objective"]
+        self.assertEqual((goal["conditions_met"], goal["condition_count"]), (9, 10))
+        self.assertEqual(len(goal["conditions"]), 8)
+
+    def test_milestone_judgment_is_not_plan_and_assessment_is_sourced(self):
+        path = self.root / "game-workflow/roadmap.md"
+        path.write_text("# Roadmap\n## Milestones\n"
+                        "| 里程碑 | 成果定义 | 必要出口与原依据 | 当前判断及欠项 |\n| --- | --- | --- | --- |\n"
+                        "| <a id=\"m1\"></a>M1 Explore | Finish combat | Old checks | Candidate; review pending. |\n"
+                        "## Current overall assessment and gaps\nThe build needs human review.\n"
+                        "## Sources\nNot assessment.\n", encoding="utf-8")
+        summary = self.adapter.summary()
+        item = summary["narrative"]["systems"][0]
+        self.assertEqual((item["title"], item["text"], item["kind"]), ("M1 Explore", "Candidate; review pending.", "record"))
+        self.assertEqual(item["plan"], "Finish combat")
+        self.assertEqual(summary["narrative"]["assessment"][0]["text"], "The build needs human review.")
+        self.assertEqual(item["source_id"], summary["narrative"]["assessment"][0]["source_id"])
+
+    def test_external_source_is_readable_but_not_a_counted_asset(self):
+        workspace = self.root / "game-workflow/workspace.yaml"
+        content = workspace.read_text(encoding="utf-8")
+        content = content.replace("default_task_source:", "- id: external-ledger\n  role: asset-ledger\n  kind: file\n  path: external-ledger.json\n  owner: project\n  format: external\ndefault_task_source:")
+        workspace.write_text(content, encoding="utf-8")
+        original = self.root / "game-workflow/external-ledger.json"
+        original.write_text('{"description":"original ledger"}', encoding="utf-8")
+        self.adapter = OverviewSources(workspace, self.root / "deliveries")
+        snapshot = self.adapter.summary()
+        row = next(row for row in snapshot["sections"]["external_sources"] if row["meta"]["role"] == "asset-ledger")
+        self.assertFalse(any(row["id"] == item["id"] for item in snapshot["sections"]["assets"]))
+        diagnostic = next(item for item in snapshot["diagnostics"] if item.get("source_id") == row["id"])
+        self.assertEqual(diagnostic["code"], "unsupported_format")
+        self.assertEqual(self.adapter.read(row["id"], snapshot["revision"])["text"], original.read_text(encoding="utf-8"))
+        self.assertTrue(row["meta"]["readable"])
+        duplicate = workspace.read_text(encoding="utf-8").replace(
+            "default_task_source:", "- id: later-alias\n  role: notes\n  kind: file\n  path: external-ledger.json\n  owner: project\n  format: external\ndefault_task_source:")
+        workspace.write_text(duplicate, encoding="utf-8")
+        duplicate_snapshot = OverviewSources(workspace, self.root / "deliveries").summary()
+        self.assertEqual([item["meta"]["role"] for item in duplicate_snapshot["sections"]["external_sources"] if item["path"].endswith("external-ledger.json")], ["asset-ledger"])
+        self.assertTrue(any(item["code"] == "ambiguous_ref" for item in duplicate_snapshot["diagnostics"]))
+        workspace.write_text(content, encoding="utf-8")
+        self.adapter = OverviewSources(workspace, self.root / "deliveries")
+        snapshot = self.adapter.summary()
+        row = next(row for row in snapshot["sections"]["external_sources"] if row["meta"]["role"] == "asset-ledger")
+        original.write_text("{}", encoding="utf-8")
+        with self.assertRaises(SourceError):
+            self.adapter.read(row["id"], snapshot["revision"])
+        for content, reason in ((b"{\x00}", "invalid_text"), (b"\xff", "invalid_encoding")):
+            original.write_bytes(content)
+            read_bytes = Path.read_bytes
+            def bounded_only(path):
+                if path == original:
+                    raise AssertionError("external materialized by Path.read_bytes")
+                return read_bytes(path)
+            with patch.object(Path, "read_bytes", bounded_only):
+                bad = next(item for item in self.adapter.summary()["sections"]["external_sources"] if item["meta"]["role"] == "asset-ledger")
+            self.assertFalse(bad["meta"]["readable"])
+            self.assertEqual(bad["meta"]["unavailable_reason"], reason)
+        original.write_bytes(b"x" * 64)
+        with patch("overview_sources.MAX_EXTERNAL_BYTES", 32):
+            too_large = next(item for item in self.adapter.summary()["sections"]["external_sources"] if item["meta"]["role"] == "asset-ledger")
+        self.assertEqual(too_large["meta"]["unavailable_reason"], "too_large")
+        original.unlink()
+        missing = next(item for item in self.adapter.summary()["sections"]["external_sources"] if item["meta"]["role"] == "asset-ledger")
+        self.assertFalse(missing["meta"]["readable"])
+        self.assertEqual(missing["meta"]["unavailable_reason"], "missing")
+
+    def test_historical_milestones_do_not_override_current(self):
+        path = self.root / "game-workflow/roadmap.md"
+        path.write_text("# Roadmap\n## Historical milestones\n### Systems\n"
+                        "| Milestone | Recorded status |\n| --- | --- |\n| Old | verified |\n"
+                        "## Current milestones\n| Milestone | Recorded status |\n| --- | --- |\n"
+                        "| Current | Candidate pending review. |\n", encoding="utf-8")
+        systems = self.adapter.summary()["narrative"]["systems"]
+        self.assertEqual(systems[0]["title"], "Current")
+        self.assertFalse(any(row["title"] == "Old" for row in systems))
+
+    def test_planned_status_escaped_pipe_and_empty_judgment(self):
+        path = self.root / "game-workflow/roadmap.md"
+        path.write_text("# Roadmap\n| Milestone | Expected outcome | Current judgment |\n| --- | --- | --- |\n"
+                        "| M1 | Enter \\| leave | Verified with limits. |\n| M2 | Train | — |\n"
+                        "\n| Milestone | Expected outcome | Expected status after launch |\n| --- | --- | --- |\n"
+                        "| M3 | Explore | Will be verified. |\n", encoding="utf-8")
+        rows = self.adapter.summary()["narrative"]["systems"]
+        self.assertEqual((rows[0]["plan"], rows[0]["text"], rows[0]["kind"]), ("Enter | leave", "Verified with limits.", "record"))
+        self.assertEqual((rows[1]["text"], rows[1]["kind"]), ("Train", "scope"))
+        self.assertEqual((rows[2]["text"], rows[2]["kind"]), ("Explore", "scope"))
 
     def test_delivery_root_cannot_escape(self):
         with self.assertRaises(SourceError):

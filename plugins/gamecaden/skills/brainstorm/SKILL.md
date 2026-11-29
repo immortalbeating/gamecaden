@@ -134,7 +134,9 @@ For additions, replacements or deferral of current work, use flow's [Change rule
 <a id="5-收住当前分支并继续正确的动作"></a>
 ## 5. Close the current branch and continue the correct action
 
-Close the branch under [Tradeoff exploration](references/decision-exploration.md#convergence-and-pausing)'s convergence/pausing conditions, explaining settled conclusions, consequential unknowns and their ownership, and the next action. Keep asking while key user tradeoffs remain unresolved; stop within scope for requests to stop, retain candidates or give opinions only. Unresolved candidates do not constitute completed implementation preparation.
+Before calling a branch settled, check any inferred outcome under [Convergence and pausing](references/decision-exploration.md#convergence-and-pausing). Explain the decisions, consequential unknowns, who owns them and the next action. Report a choice the user delegated as your decision within that scope. Keep asking while key user tradeoffs remain unresolved, respecting requests to pause, retain candidates or give opinions only.
+
+After a partial answer or correction, compare the user's words with the alternatives you offered. If more than one outcome still fits, name that choice as open in the recap. “Keep the rest unchanged” preserves decisions already made. An inference in your own earlier recap remains a proposal until chosen or delegated. If the user asks to stop, give the corrected recap and stop there.
 
 With clear goals but missing practical arrangements, hand the recorded conclusions to [design](../design/SKILL.md). With an executable solution and requested implementation, continue the corresponding responsibility; discussion/design-only requests deliver those results without unilaterally performing production or engineering changes.
 

@@ -2,38 +2,42 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 from pathlib import Path
 import re
+import secrets
+from urllib.parse import unquote, urlsplit
 
-from workflow_formats import WorkflowError, canonical, revision as content_revision, yaml_load
+from workflow_formats import FRONT, WorkflowError, canonical, revision as content_revision, yaml_load
 from workflow_navigation import headings
 from workflow_read_model import WorkflowReadError, WorkflowReadModel
 
 MAX_REVIEW_ENTRIES = 10000
 MAX_REVIEW_BYTES = 2 * 1024 * 1024
+MAX_EXTERNAL_BYTES = 8 * 1024 * 1024
 PLAYTEST_HEADING = re.compile(
     r"^ {0,3}#{2,6}[ \t]+.+?[ \t]+<!-- gamecaden:playtest:(controls|checked|experience|limits) -->[ \t]*$"
 )
+CURRENT_GOAL = re.compile(
+    r"(?:current|active) (?:delivery )?(?:objective|goal|work)|(?:当前|本轮|本阶段|在办)(?:交付)?(?:目标|工作)",
+    re.I,
+)
 
 
-def document_preview(data):
-    body = data.decode("utf-8-sig", errors="replace")
-    title = next((item["text"] for item in headings(body) if item["level"] == 1), None)
-    for block in re.split(r"\r?\n\s*\r?\n", body):
-        paragraph = " ".join(block.strip().splitlines())
-        if paragraph and not paragraph.startswith(("#", "<", "---", "```", "~~~", "|", "- ",
-                                                   "Scope:", "Baseline:", "Prepared:")):
-            return title, paragraph[:240] + ("…" if len(paragraph) > 240 else "")
-    return title, ""
-
-
-def playtest_summary(data):
-    if b"<!-- gamecaden:playtest:" not in data:
-        return {}
-    groups = {}
-    active = None
+def source_lines(data):
+    """Visible document lines, including the report's inline presentation markers."""
+    body = data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+    front = FRONT.match(body)
+    if front:
+        body = body[front.end():]
     fence = None
-    for line in data.decode("utf-8-sig", errors="replace").splitlines():
+    hidden_until = None
+    for line in body.splitlines():
+        stripped = line.strip()
+        if hidden_until:
+            if hidden_until in stripped:
+                hidden_until = None
+            continue
         if fence:
             if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
                 fence = None
@@ -41,7 +45,33 @@ def playtest_summary(data):
         opening = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
         if opening:
             fence = opening[1]
+            yield ""
             continue
+        if stripped.startswith("<!-- workflow:record "):
+            hidden_until = "<!-- workflow:endrecord "
+        elif stripped == "<!-- workflow:governance -->":
+            hidden_until = "<!-- workflow:endgovernance -->"
+        elif stripped.startswith("<!--") and "-->" not in stripped:
+            hidden_until = "-->"
+        if hidden_until:
+            yield ""
+            continue
+        yield line
+
+
+def document_preview(data):
+    body = "\n".join(source_lines(data))
+    title = next((item["text"] for item in headings(body) if item["level"] == 1), None)
+    lines = narrative_lines(data)
+    return (clean_text(title) if title else None, lines[0][1] if lines else "")
+
+
+def playtest_summary(data):
+    if b"<!-- gamecaden:playtest:" not in data:
+        return {}
+    groups = {}
+    active = None
+    for line in source_lines(data):
         if re.match(r"^ {0,3}#{1,6}[ \t]+", line):
             heading = PLAYTEST_HEADING.fullmatch(line)
             active = heading[1] if heading else None
@@ -49,9 +79,225 @@ def playtest_summary(data):
         if active and item:
             rows = groups.setdefault(active, [])
             if len(rows) < 3:
-                value = item[1].rstrip()
+                value = clean_text(item[1])
                 rows.append(value if len(value) <= 240 else value[:239].rstrip() + "…")
     return groups
+
+
+IMAGE_TYPES = {".png": ("image/png", b"\x89PNG\r\n\x1a\n"),
+               ".jpg": ("image/jpeg", b"\xff\xd8\xff"),
+               ".jpeg": ("image/jpeg", b"\xff\xd8\xff"),
+               ".webp": ("image/webp", b"RIFF")}
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+def clean_text(value):
+    value = re.sub(r"<!--.*?-->", "", value)
+    value = re.sub(r"<a\b[^>]*>\s*</a>", "", value, flags=re.I)
+    value = re.sub(r"!?\[([^]]+)\]\([^)]+\)", r"\1", value)
+    parts = re.split(r"(`+[^`\n]*`+)", value)
+    for index, part in enumerate(parts):
+        if index % 2:
+            parts[index] = re.sub(r"^`+|`+$", "", part)
+        else:
+            part = re.sub(r"(?<!\w)(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", part)
+            part = re.sub(r"(?<!\w)(\*|_)(?=\S)([^\n]*?)(?<=\S)\1(?!\w)", r"\2", part)
+            parts[index] = part
+    value = "".join(parts)
+    value = re.sub(r"^\s*(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+)", "", value)
+    return " ".join(value.split()).strip()
+
+
+def narrative_lines(data):
+    result, section = [], ""
+    for line in source_lines(data):
+        if re.match(r"^\s*(?:<|>|\||---)", line):
+            continue
+        if re.match(r"^\s*#{1,6}\s", line):
+            section = clean_text(line)
+            continue
+        value = clean_text(line)
+        if not value or re.match(r"^(?:scope|baseline|prepared|status|reader|revision|hash|sha-?256|path|状态|读者|路径|版本|范围|基线|交付|生成时间)\s*[:：]", value, re.I):
+            continue
+        if re.fullmatch(r"(?:[\w./-]+|[0-9a-f]{32,})", value):
+            continue
+        result.append((section, value[:240]))
+    return result
+
+
+def objective_details(data, identity):
+    section, level, conditions, next_text = None, None, [], None
+    total = met = 0
+    for line in source_lines(data):
+        heading = re.match(r"^ {0,3}(#{1,6})\s+(.+?)\s*$", line)
+        if heading:
+            name = clean_text(heading[2])
+            depth = len(heading[1])
+            if CURRENT_GOAL.fullmatch(name):
+                section, level = "objective", depth
+            elif re.fullmatch(r"next(?: action| step)?|下一步|后续行动", name, re.I):
+                section, level = "next", depth
+            elif section == "objective" and depth > level and re.fullmatch(r"(?:completion|exit|acceptance) conditions|(?:完成|出口|验收)条件", name, re.I):
+                pass
+            else:
+                section, level = None, None
+            continue
+        if section == "objective":
+            check = re.match(r"^\s*[-*+]\s+\[([ xX])\]\s+(.+)$", line)
+            if check:
+                value = clean_text(check[2])
+                if value:
+                    checked = check[1].lower() == "x"
+                    total += 1
+                    met += int(checked)
+                    if len(conditions) < 8:
+                        conditions.append({"text": value[:240], "checked": checked})
+        elif section == "next" and next_text is None:
+            value = clean_text(line)
+            if value and not re.match(r"^\s*(?:<|>|\||---|```|~~~)", line):
+                next_text = {"text": value[:240], "source_id": identity}
+    return {"conditions": conditions, "condition_count": total, "conditions_met": met, "next": next_text}
+
+
+def roadmap_systems(data, identity, origin="roadmap"):
+    systems, columns, section, hierarchy = [], None, "", {}
+    for line in source_lines(data):
+        heading = re.match(r"^ {0,3}#{1,6}\s+(.+)", line)
+        if heading:
+            depth = len(re.match(r"^ {0,3}(#{1,6})", line)[1])
+            hierarchy = {key: value for key, value in hierarchy.items() if key < depth}
+            section = clean_text(heading[1])
+            hierarchy[depth] = section
+            columns = None
+            continue
+        if re.search(r"历史|旧版|示例|history|historical|previous|examples?", " ".join(hierarchy.values()), re.I):
+            continue
+        if not line.strip().startswith("|"):
+            columns = None
+            # Legacy heading-only milestones state goals, not current evidence.
+            if origin == "roadmap" and re.match(r"^M[- ]?\d+\b", section, re.I):
+                match = re.match(r"^\s*(?:目标|goal|objective)\s*[:：]\s*(.+)", line, re.I)
+                if match:
+                    systems.append({"title": section[:120], "text": clean_text(match[1])[:240],
+                                    "source_id": identity, "source_role": origin, "kind": "scope"})
+            continue
+        cells = [clean_text(cell.replace(r"\|", "|")) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        if columns is None:
+            title_pattern = (r"里程碑|milestone|产品成果|玩家成果|product outcomes?|player outcomes?" if origin == "roadmap"
+                             else r"系统|玩法|system|feature|gameplay")
+            title_col = next((i for i, x in enumerate(cells) if re.search(title_pattern, x, re.I)), None)
+            judgment_col = next((i for i, x in enumerate(cells) if i != title_col and re.search(
+                r"当前判断|整体判断|current (?:assessment|judgment)|recorded (?:status|outcome)", x, re.I)), None)
+            if judgment_col is None:
+                judgment_col = next((i for i, x in enumerate(cells) if i != title_col and re.search(
+                    r"当前依据|现状|证据|依据|current evidence|evidence|basis|status", x, re.I)), None)
+            plan_col = next((i for i, x in enumerate(cells) if i != title_col and re.search(
+                r"成果定义|预期成果|expected outcome|outcome definition", x, re.I)), None)
+            gap_col = next((i for i, x in enumerate(cells) if i not in (title_col, judgment_col) and re.search(r"缺口|欠项|gap|limitations?", x, re.I)), None)
+            if judgment_col is not None and re.search(r"expected|planned|future|预计|预期|计划|未来", cells[judgment_col], re.I):
+                judgment_col = None
+            if title_col is not None and (judgment_col is not None or plan_col is not None):
+                columns = (title_col, judgment_col, plan_col, gap_col)
+            continue
+        if max(index for index in columns if index is not None) >= len(cells) or all(re.fullmatch(r"[-: ]+", cell or " ") for cell in cells):
+            continue
+        title = cells[columns[0]]
+        judgment = cells[columns[1]] if columns[1] is not None else ""
+        if judgment.strip().lower() in ("-", "—", "–", "n/a", "na"):
+            judgment = ""
+        plan = cells[columns[2]] if columns[2] is not None else ""
+        gap = cells[columns[3]] if columns[3] is not None else ""
+        if not title or not (judgment or plan):
+            continue
+        item = {"title": title[:120], "text": (judgment or plan)[:240], "source_id": identity,
+                "source_role": origin, "kind": "record" if judgment else "scope"}
+        if judgment and plan:
+            item["plan"] = plan[:240]
+        if gap and gap not in ("-", "—"):
+            item["gap"] = gap[:240]
+        systems.append(item)
+        if len(systems) == 8:
+            break
+    return systems
+
+
+def roadmap_assessment(data, identity):
+    active, level, result = False, 0, []
+    for line in source_lines(data):
+        heading = re.match(r"^ {0,3}(#{1,6})\s+(.+)", line)
+        if heading:
+            depth = len(heading[1])
+            title = clean_text(heading[2])
+            if re.search(r"当前整体判断|整体判断与欠项|current overall assessment|overall assessment and gaps", title, re.I):
+                active, level = True, depth
+            elif active and depth <= level:
+                active = False
+            continue
+        if active and not re.match(r"^\s*(?:<|>|\||---)", line):
+            value = clean_text(line)
+            if value:
+                result.append({"text": value[:240], "source_id": identity})
+                if len(result) == 6:
+                    break
+    return result
+
+
+def bounded_image(guard, path):
+    path = guard.path(path)
+    with path.open("rb") as stream:
+        data = stream.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise SourceError("output_too_large", "Image exceeds the size limit", 413)
+    guard.path(path)
+    return data
+
+
+def review_image(data, report, root, guard):
+    candidates, sections, marked, has_marker = [], {}, False, False
+    for line in source_lines(data):
+        heading = re.match(r"^ {0,3}(#{1,6})\s+", line)
+        if heading:
+            depth = len(heading[1])
+            sections = {key: value for key, value in sections.items() if key < depth}
+            sections[depth] = clean_text(line)
+        marker = "<!-- gamecaden:overview-image -->" in line
+        has_marker |= marker
+        explicit = marker or marked
+        matches = list(re.finditer(r"!?\[([^]]+)\]\(([^)]+)\)", line))
+        for match in matches:
+            label, link = match.groups()
+            context = " ".join(sections.values()) + " " + label
+            if not explicit and re.search(r"历史|概念|参考|history|historical|concept|reference|previous", context, re.I):
+                continue
+            score = (100 if explicit else 30 if re.search(r"宽屏|全景|实景|wide|full.scene|panorama", label, re.I) else
+                     20 if re.search(r"实机|截图|画面|screenshot|gameplay|capture|in.game", context, re.I) else 0)
+            if not explicit and re.search(r"入口截图|面板截图|entry.check|overview|panel", label, re.I):
+                score = 0
+            if score:
+                candidates.append((score, label, link))
+        marked = marker and not matches
+    for score, label, link in sorted(candidates, key=lambda item: -item[0]):
+        if has_marker and score != 100:
+            continue
+        try:
+            parsed = urlsplit(link.strip().strip("<>"))
+            if parsed.scheme or parsed.netloc or parsed.query or parsed.fragment:
+                continue
+            raw = unquote(parsed.path)
+            if not raw or "\\" in raw or raw.startswith("/"):
+                continue
+            path = guard.path(report.parent / raw)
+            if not path.is_file() or path.suffix.lower() not in IMAGE_TYPES or path.stat().st_size > MAX_IMAGE_BYTES:
+                continue
+            image = bounded_image(guard, path)
+            mime, magic = IMAGE_TYPES[path.suffix.lower()]
+            if len(image) > MAX_IMAGE_BYTES or not image.startswith(magic) or (mime == "image/webp" and image[8:12] != b"WEBP"):
+                continue
+            return {"path": path.relative_to(root).as_posix(), "digest": content_revision(image),
+                    "mime": mime, "label": clean_text(label)[:120]}
+        except (WorkflowError, WorkflowReadError, OSError, ValueError):
+            continue
+    return None
 
 
 class SourceError(Exception):
@@ -61,7 +307,7 @@ class SourceError(Exception):
 
 
 class OverviewSources:
-    def __init__(self, mapping: Path, delivery_root: Path, registered_reports=()):
+    def __init__(self, mapping: Path, delivery_root: Path, registered_reports=(), media_secret=None):
         try:
             mapping = Path(mapping).resolve(strict=True)
             doc = yaml_load(mapping.read_text(encoding="utf-8-sig"))
@@ -74,6 +320,7 @@ class OverviewSources:
         self._revision = None
         self._review_inventory = None
         self.registered_reports = registered_reports
+        self.media_secret = media_secret or secrets.token_bytes(32)
 
     def _review_locations(self, guard):
         paths = {}
@@ -146,7 +393,13 @@ class OverviewSources:
             row = {"id": key, "title": scope + " / " + round_name,
                    "status": "", "path": rel, "kind": "review",
                    "group": scope, "meta": {"round": round_name}}
-            _, row["summary"] = document_preview(data)
+            row["headline"], row["summary"] = document_preview(data)
+            scope_line = re.search(r"(?im)^[ \t]*(?:scope|范围)[ \t]*[:：][ \t]*([^\n。；;]+)",
+                                   "\n".join(source_lines(data)))
+            if scope_line:
+                description = re.split(r"[,，]\s*(?:original|source|原始|任务|详见|见\s*\[)",
+                                       scope_line[1], maxsplit=1, flags=re.I)[0]
+                row["summary"] = clean_text(description)[:240]
             playtest = playtest_summary(data)
             if playtest:
                 row["playtest"] = playtest
@@ -168,10 +421,47 @@ class OverviewSources:
                 guard = model._project()
                 inventory = self._reviews(guard)
                 reviews, review_diagnostics = inventory
-                sections = {key: [] for key in ("design", "work", "assets", "issues", "deliveries")}
+                sections = {key: [] for key in ("design", "work", "assets", "issues", "deliveries", "external_sources")}
                 rows = {}
                 previews = 0
+                narrative_candidates = []
+                external_by_path, external_paths, external_all = {}, set(), {}
+                first_owner = {}
+                for registered, entry in zip(guard.sources, guard.source_inventory()):
+                    for name in entry.get("files", ()):
+                        first_owner.setdefault(name, registered["id"])
+                for source in guard.sources:
+                    if source.get("format") != "external" or source.get("kind") != "file":
+                        continue
+                    try:
+                        path = guard.path(source["path"], guard.home)
+                        if first_owner.get(str(path), source["id"]) != source["id"]:
+                            continue
+                        external_paths.add(str(path))
+                        reason = ("missing" if not path.is_file() else "unsupported_type" if path.suffix.lower() not in (".md", ".txt", ".json", ".yaml", ".yml") else "too_large" if path.stat().st_size > MAX_EXTERNAL_BYTES else None)
+                        external_all[str(path)] = (source, reason)
+                        if reason is None:
+                            external_by_path[str(path)] = source
+                    except (WorkflowError, OSError, ValueError):
+                        continue
+                external_ids = {}
                 for record in snapshot["records"]:
+                    source = external_by_path.get(record["path"])
+                    if source and record.get("interpretation") == "raw":
+                        reason = (record.get("external_status") or {}).get("reason")
+                        if reason:
+                            external_all[record["path"]] = (source, reason)
+                            continue
+                        identity = record["key"]
+                        row = {"id": identity, "title": source.get("id") or record["title"], "status": "",
+                               "path": Path(record["path"]).relative_to(self.root).as_posix(), "kind": "external",
+                               "meta": {"role": source.get("role", ""), "scope": source.get("scope", ""), "readable": True, "unavailable_reason": None}}
+                        sections["external_sources"].append(row)
+                        rows[identity] = (row, record["revision"])
+                        external_ids[record["path"]] = identity
+                        continue
+                    if record["path"] in external_paths and record.get("interpretation") == "raw":
+                        continue
                     kind = record["record_type"]
                     section = ({"vision": "design", "spec": "design", "roadmap": "design",
                                 "development-plan": "design", "task": "work", "epic": "work",
@@ -191,6 +481,7 @@ class OverviewSources:
                             if content_revision(data) != record["revision"]:
                                 raise SourceError("revision_conflict", "Design source changed during refresh", 409)
                             title, row["summary"] = document_preview(data)
+                            narrative_candidates.append((kind, row["id"], narrative_lines(data), data))
                             row["title"] = title or row["title"]
                             previews += 1
                     sections[section].append(row)
@@ -199,25 +490,108 @@ class OverviewSources:
                     if kind == "task" and (meta.get("kind") == "bug" or "bug" in (meta.get("labels") or [])):
                         sections["issues"].append(row.copy())
                     rows[row["id"]] = (row, record["revision"])
-                for row, rev in reviews:
+                for name, (source, reason) in external_all.items():
+                    if name in external_ids:
+                        continue
+                    identity = hashlib.sha256(("external\0" + name).encode("utf-8")).hexdigest()
+                    external_ids[name] = identity
+                    sections["external_sources"].append({
+                        "id": identity, "title": source.get("id", ""), "status": "", "kind": "external",
+                        "path": Path(name).relative_to(self.root).as_posix(),
+                        "meta": {"role": source.get("role", ""), "scope": source.get("scope", ""),
+                                 "readable": False, "unavailable_reason": reason or "unavailable"}})
+                for original_row, rev in reviews:
+                    row = original_row.copy()
+                    report = guard.path(row["path"], self.root)
+                    image = review_image(guard.read_bytes(report), report, self.root, guard)
+                    if image:
+                        row["_image"] = image
                     sections["deliveries"].append(row)
                     rows[row["id"]] = (row, rev)
                 order = {"vision": 0, "spec": 1, "roadmap": 2, "development-plan": 3}
                 sections["design"].sort(key=lambda row: order[row["kind"]])
                 guard.check_snapshot()
+                for row in sections["deliveries"]:
+                    image = row.get("_image")
+                    if image and content_revision(bounded_image(guard, guard.path(image["path"], self.root))) != image["digest"]:
+                        raise SourceError("revision_conflict", "Image changed during refresh", 409)
+                diagnostics = []
+                for original in snapshot["diagnostics"]:
+                    diagnostic = original.copy()
+                    identity = external_ids.get((diagnostic.get("target") or {}).get("path"))
+                    if identity:
+                        diagnostic["source_id"] = identity
+                    diagnostics.append(diagnostic)
                 material = {"sources": snapshot["source_revisions"], "sections": sections,
                             "reviews": [(row["id"], rev) for row, rev in reviews],
-                            "diagnostics": snapshot["diagnostics"] + review_diagnostics, "complete": snapshot["complete"]}
+                            "diagnostics": diagnostics + review_diagnostics, "complete": snapshot["complete"]}
                 if self._reviews(model._project()) != inventory:
                     raise SourceError("revision_conflict", "Reviews changed during discovery", 409)
                 digest = content_revision(canonical(material).encode("utf-8"))
+                narrative = {"vision": None, "objective": None, "systems": [], "assessment": []}
+                narrative_candidates.sort(key=lambda item: {"vision": 0, "spec": 1, "roadmap": 2, "development-plan": 3}.get(item[0], 4))
+                for kind, identity, lines, data in narrative_candidates:
+                    for section, value in lines:
+                        item = {"text": value, "source_id": identity}
+                        if kind == "vision" and narrative["vision"] is None:
+                            narrative["vision"] = item
+                        if narrative["objective"] is not None or kind not in ("roadmap", "development-plan"):
+                            continue
+                        label, *description = re.split(r"[:：]", value, maxsplit=1)
+                        if description and CURRENT_GOAL.fullmatch(label.strip()) and description[0].strip():
+                            item["text"] = description[0].strip()
+                        elif not (CURRENT_GOAL.fullmatch(section) or
+                                  re.match(r"^(?:本轮交付|当前交付|this delivery\b|current delivery\b)", value, re.I)):
+                            continue
+                        narrative["objective"] = {**item, **objective_details(data, identity)}
+                for kind, identity, lines, data in narrative_candidates:
+                    if kind == "roadmap":
+                        narrative["assessment"].extend(roadmap_assessment(data, identity))
+                # Prefer explicit recorded systems, while retaining distinct sources.
+                source_counts = {}
+                for origin in ("spec", "roadmap"):
+                    for kind, identity, lines, data in narrative_candidates:
+                        if kind != origin:
+                            continue
+                        for system in roadmap_systems(data, identity, origin):
+                            if source_counts.get(identity, 0) >= 6 or len(narrative["systems"]) >= 8:
+                                break
+                            narrative["systems"].append(system)
+                            source_counts[identity] = source_counts.get(identity, 0) + 1
+                # Vision entries are scope, not evidence of implementation.
+                for kind, identity, lines, data in narrative_candidates:
+                    if narrative["systems"] or narrative["assessment"] or kind != "vision":
+                        continue
+                    added = 0
+                    for section, value in lines:
+                        parts = re.split(r"[：:]", value, maxsplit=1)
+                        if (len(parts) != 2 or not 2 <= len(parts[0]) <= 30
+                                or not re.search(r"gameplay|combat|movement|system|feature|战斗|玩法|系统|机制|操作|反馈|构型|成长|战役|挑战", section + " " + value, re.I)
+                                or re.search(r"不纳入|现实差距|边界|候选|excluded|out of scope|limitations", parts[0], re.I)):
+                            continue
+                        narrative["systems"].append({"title": parts[0], "text": parts[1].strip(),
+                                                     "source_id": identity, "source_role": "vision", "kind": "scope"})
+                        added += 1
+                        if added == 2:
+                            break
+                    if added:
+                        break
+                media = {}
+                for row in sections["deliveries"]:
+                    image = row.pop("_image", None)
+                    if image:
+                        media_id = hmac.new(self.media_secret, canonical([row["id"], image]).encode("utf-8"), hashlib.sha256).hexdigest()
+                        media[media_id] = (row["id"], image)
+                        row["image"] = {"id": media_id, "label": image["label"]}
+                    else:
+                        row["image"] = None
             self.model = model
-            self._rows, self._revision, self._review_inventory = rows, digest, inventory
-            diagnostics = snapshot["diagnostics"] + review_diagnostics
+            self._rows, self._revision, self._review_inventory, self._media = rows, digest, inventory, media
+            diagnostics = diagnostics + review_diagnostics
             if not snapshot["complete"]:
                 diagnostics.append({"code": "incomplete", "message": "Source discovery was incomplete"})
             return {"project": {k: snapshot["project"][k] for k in ("id", "name")},
-                    "revision": digest, "sections": sections, "diagnostics": diagnostics}
+                    "revision": digest, "sections": sections, "narrative": narrative, "diagnostics": diagnostics}
         except SourceError:
             raise
         except (WorkflowError, WorkflowReadError, OSError, ValueError) as exc:
@@ -235,6 +609,31 @@ class OverviewSources:
         except (WorkflowError, WorkflowReadError, OSError, ValueError) as exc:
             raise SourceError(getattr(exc, "code", "read_failed"), str(exc), getattr(exc, "status", 409)) from exc
 
+    def media(self, identity: str, revision: str):
+        guard = self.check_revision(revision)
+        if identity not in self._media:
+            raise SourceError("not_found", "Unknown overview image", 404)
+        report_id, item = self._media[identity]
+        row, expected = self._rows[report_id]
+        try:
+            report = guard.path(row["path"], self.root)
+            image = guard.path(item["path"], self.root)
+            for _ in range(2):
+                with report.open("rb") as stream:
+                    report_data = stream.read(MAX_REVIEW_BYTES + 1)
+                if len(report_data) > MAX_REVIEW_BYTES or content_revision(report_data) != expected:
+                    raise SourceError("revision_conflict", "Report changed since overview", 409)
+                data = bounded_image(guard, image)
+                if content_revision(data) != item["digest"]:
+                    raise SourceError("revision_conflict", "Image changed since overview", 409)
+            guard.path(report)
+            guard.check_snapshot()
+            return data, item["mime"]
+        except SourceError:
+            raise
+        except (WorkflowError, WorkflowReadError, OSError, ValueError) as exc:
+            raise SourceError("revision_conflict", "Image changed since overview", 409) from exc
+
     def read(self, id: str, revision: str):
         guard = self.check_revision(revision)
         if id not in self._rows:
@@ -242,10 +641,16 @@ class OverviewSources:
         row, expected = self._rows[id]
         try:
             path = guard.path(row["path"], self.root)
-            if path.stat().st_size > MAX_REVIEW_BYTES:
+            limit = MAX_EXTERNAL_BYTES if row["kind"] == "external" else MAX_REVIEW_BYTES
+            if path.stat().st_size > limit:
                 raise SourceError("output_too_large", "Source exceeds the size limit", 413)
-            data = guard.read_bytes(path)
-            if len(data) > MAX_REVIEW_BYTES or content_revision(data) != expected:
+            if row["kind"] == "external":
+                with path.open("rb") as stream:
+                    data = stream.read(limit + 1)
+                guard.path(path)
+            else:
+                data = guard.read_bytes(path)
+            if len(data) > limit or content_revision(data) != expected:
                 raise SourceError("revision_conflict", "Source changed while reading", 409)
             text = data.decode("utf-8-sig")
             self.model.check_snapshot()
@@ -255,5 +660,7 @@ class OverviewSources:
             raise
         except FileNotFoundError as exc:
             raise SourceError("not_found", "Overview source no longer exists", 404) from exc
-        except (WorkflowError, WorkflowReadError, OSError, UnicodeError) as exc:
+        except UnicodeError as exc:
+            raise SourceError("invalid_encoding", "Source is not UTF-8 text", 415) from exc
+        except (WorkflowError, WorkflowReadError, OSError) as exc:
             raise SourceError(getattr(exc, "code", "read_failed"), str(exc), getattr(exc, "status", 409)) from exc

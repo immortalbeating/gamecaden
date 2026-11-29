@@ -38,13 +38,21 @@ Rule nature follows [rules](../../shared/rules.md): required conditions apply wh
 
 This platform does not prescribe directories such as `src/`, `public/` or `dist/`. Record the project's entries, output directories, deployment prefixes and resource consumers; see [project structure](../project-structure.md) for directory suggestions and the [profiles overview](../README.md)/[common boundaries](../common.md) for shared working methods. Browser `localStorage` is isolated by origin and may be denied by policy; check whether page drafts, caches or local feedback enter authoritative sources under [asset handoff](../../shared/asset-handoff.md).
 
+## Browser sessions for play and verification
+
+- **Automated checks, screenshots and timings.** Use a fresh, run-owned browser profile or isolated browser context, free of personal extensions and account sync. For startup timings, identify what starts cold (browser, cache or local service). Reuse state within a test when measuring a warm cache or checking save and resume. Keep automated data separate from human playtest saves.
+- **Repeat local playtests.** Provide an entry that opens the intended build in a visible browser window with a dedicated, persistent playtest profile. Disable unrelated extensions and sync in that profile. When local saves must carry over, keep the origin stable and check that reopening the delivered entry resumes the expected save.
+- **Acceptance and compatibility.** Exercise the delivered launcher or deployed URL on the browsers and devices promised for that delivery. If an extension or other browser setting is part of the case, reproduce it in a separate profile. For example, when a download manager intercepts audio, use the affected entry and check that sound plays after the player's input.
+
+Pass the intended entry and profile to anyone running the check, including delegated agents. If that entry fails, diagnose it and retest through it. Treat a direct development URL or in-app preview used for diagnosis as a separate result. Do not silently fall back to the user's everyday browser or change their download settings.
+
 <a id="与-skill-阶段交接"></a>
 ## Handoff to Skill stages
 
 - `flow/init`: Identify browser runtime roots and effective project rules; existing projects register only relevant sources, without migrating every directory.
 - `brainstorm/design`: Specify user paths, owners and observable outcomes only when current commitments are affected by input, size, saves, background, audio or deployment. Paths/deployment reuse build/page configuration and actual URLs; canvas/DOM input reuses layout/runtime implementation; storage recovery reuses original data and recovery entries. Reference sufficient existing sources; when targets change or focus, recovery or path meanings are unclear, add changed relationships to original design, forming local flow/timing expressions when needed, without another copied configuration table.
-- `develop/assets`: Wire actual consumers; browser previews prove only preview scope, with asset adoption/formal integration following shared rules.
-- `verify/close`: Reuse valid same-baseline evidence and add only target-browser/delivery-path gaps; see the [verification contract](../../shared/verification.md) for conclusion boundaries. Use original Task/Evidence/Decision records, without another Web state ledger.
+- `develop/assets`: Wire actual consumers. When handing off a local playable build, specify its [entry and browser profile](#browser-sessions-for-play-and-verification). Browser previews prove only preview scope, with asset adoption/formal integration following shared rules.
+- `verify/close`: Reuse valid same-baseline evidence and check remaining gaps in the [intended browser session and delivery path](#browser-sessions-for-play-and-verification). See the [verification contract](../../shared/verification.md) for conclusion boundaries. Use original Task/Evidence/Decision records, without another Web state ledger.
 
 The browser common conditions above are maintained centrally here; framework topics add only their own mechanisms. With no project but a selected browser target, form initial arrangements first and mark configuration/runtime sources as pending creation; planned URLs, wiring and recovery strategies do not represent deployment or runtime success. Take related interaction, save and platform uses from [game material references](../../skills/design/references/game-deliverables.md) as needed.
 
@@ -52,4 +60,4 @@ The browser common conditions above are maintained centrally here; framework top
 ## Official basis and unverified scope
 
 - MDN: [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API) (background-tab timing may be throttled), [Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events), [localStorage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage) (origin-scoped and may throw `SecurityError`), [Autoplay](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay).
-- Directories, validation paths and state responsibilities here are workflow judgments, without claiming MDN requires a particular architecture. This round checked only documentation and existing project experience, without starting browsers, building or deploying actual projects; browser compatibility still requires tests against target versions.
+- Directories, validation paths and browser session choices here are workflow conventions. Validate browser compatibility on the versions and devices promised for the project.

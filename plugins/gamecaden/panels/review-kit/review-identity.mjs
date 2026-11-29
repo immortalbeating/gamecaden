@@ -11,8 +11,11 @@ export function canonical(value) {
 export async function reviewDigest(candidate, spec = {}, context = {}, verification = {}) {
   const files = (verification.files || []).map(({ role, url, actualSha256, expectedSha256 }) =>
     ({ role, url, actualSha256, expectedSha256 })).sort((a, b) => JSON.stringify(canonical(a)).localeCompare(JSON.stringify(canonical(b))));
+  // Primary only chooses a link's display position; all other reference content remains bound.
+  const identityContext = { ...context };
+  if (Array.isArray(context.refs)) identityContext.refs = context.refs.map(({ primary, ...ref }) => ref);
   const value = { version: 1, candidateId: candidate.id, contentIdentity: candidate.sha256,
-    media: candidate.media, source: candidate.source, spec, context, files };
+    media: candidate.media, source: candidate.source, spec, context: identityContext, files };
   return `review:${await sha256Hex(new TextEncoder().encode(JSON.stringify(canonical(value))))}`;
 }
 

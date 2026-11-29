@@ -160,7 +160,8 @@ class OverviewSession:
     def __init__(self, entry):
         self.entry = entry
         targets = entry.targets()
-        self.sources = OverviewSources(entry.mapping, entry.delivery_root, targets.get("reports", ()))
+        self.media_secret = secrets.token_bytes(32)
+        self.sources = OverviewSources(entry.mapping, entry.delivery_root, targets.get("reports", ()), self.media_secret)
         checked(self.sources.root == entry.root, "The workspace belongs to another project.")
         self.actions = OverviewActions(entry.root, targets)
         self.token = secrets.token_urlsafe(32)
@@ -195,7 +196,7 @@ class OverviewSession:
 
     def refresh(self):
         self.entry.check_revision()
-        sources = OverviewSources(self.entry.mapping, self.entry.delivery_root, self.sources.registered_reports)
+        sources = OverviewSources(self.entry.mapping, self.entry.delivery_root, self.sources.registered_reports, self.media_secret)
         checked(sources.root == self.entry.root, "The workspace belongs to another project.")
         model = sources.summary()
         reports = {row["path"]: row["id"] for row in model["sections"]["deliveries"]}
@@ -219,6 +220,10 @@ class OverviewSession:
     def source(self, identity, revision_id):
         self.check_snapshot(revision_id)
         return self.sources.read(identity, revision_id)
+
+    def media(self, identity, revision_id):
+        self.check_snapshot(revision_id)
+        return self.sources.media(identity, revision_id)
 
     def launch(self, tool, identity, revision_id):
         self.check_snapshot(revision_id)
@@ -247,15 +252,19 @@ class OverviewHandler(BaseHTTPRequestHandler):
 
     def reply(self, status, data, content_type="application/json"):
         self.send_response(status)
-        self.send_header("Content-Type", content_type + "; charset=utf-8")
+        self.send_header("Content-Type", content_type + ("; charset=utf-8" if content_type.startswith("text/") or content_type == "application/json" else ""))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; "
                          "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            # Navigation may cancel an in-flight image. Its response has no reader.
+            self.close_connection = True
 
     def json(self, data, status=200):
         self.reply(status, encode(data))
@@ -273,6 +282,8 @@ class OverviewHandler(BaseHTTPRequestHandler):
         session = self.server.session
         try:
             parsed = urlsplit(self.path)
+            if parsed.path == "/favicon.ico" and not parsed.query:
+                return self.reply(204, b"", "image/x-icon")
             if parsed.path in STATIC and (not parsed.query or parsed.path == "/"):
                 name, content_type = STATIC[parsed.path]
                 return self.reply(200, (PANEL / name).read_bytes(), content_type)
@@ -286,6 +297,12 @@ class OverviewHandler(BaseHTTPRequestHandler):
             with session.lock:
                 if parsed.path == "/api/overview" and not parsed.query:
                     return self.json(session.overview())
+                if parsed.path == "/api/media":
+                    values = parse_qs(parsed.query, max_num_fields=2, strict_parsing=True)
+                    checked(set(values) == {"id", "revision"} and all(len(item) == 1 for item in values.values()),
+                            "Provide an image ID and snapshot revision.", "invalid_request", 400)
+                    data, mime = session.media(values["id"][0], values["revision"][0])
+                    return self.reply(200, data, mime)
                 if parsed.path == "/api/source":
                     values = parse_qs(parsed.query, max_num_fields=2, strict_parsing=True)
                     checked(set(values) == {"id", "revision"} and all(len(item) == 1 for item in values.values()),

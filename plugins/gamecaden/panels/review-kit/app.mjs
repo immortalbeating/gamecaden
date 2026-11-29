@@ -101,9 +101,24 @@ function normalize(manifest, base) {
       return { ...c, media };
     });
     if (!candidates.length) continue;
+    const rawRefs = raw.refs || [];
+    if (!Array.isArray(rawRefs) || rawRefs.some(ref => !ref || typeof ref !== 'object' || (ref.primary !== undefined && typeof ref.primary !== 'boolean'))) throw new Error(`Invalid primary reference: ${raw.id}`);
+    const selected = rawRefs.filter(ref => ref.primary === true);
+    if (selected.length) {
+      const url = selected[0].url;
+      if (typeof url !== 'string' || !url || /[\s\\\x00-\x1f\x7f]/.test(url) || url.startsWith('//') || /^https?:\/\/[^/?#]*[%<>^|]/i.test(url) ||
+          (/^[a-z][a-z0-9+.-]*:/i.test(url) && !/^https?:\/\//i.test(url))) throw new Error(`Invalid primary reference: ${raw.id}`);
+      try {
+        const resolved = new URL(url, base);
+        if (!['http:', 'https:'].includes(resolved.protocol) || !resolved.hostname) throw new Error('invalid URL');
+      } catch { throw new Error(`Invalid primary reference: ${raw.id}`); }
+    }
+    const refs = rawRefs.map(ref => ({ ...ref, url: abs(ref.url) }));
+    const primary = refs.filter(ref => ref.primary === true);
+    if (primary.length > 1 || (primary.length && !primary[0].url)) throw new Error(`Invalid primary reference: ${raw.id}`);
     items.push({
       ...raw, candidates, index: items.length,
-      refs: (raw.refs || []).map(ref => ({ ...ref, url: abs(ref.url) })),
+      refs,
       search: [raw.id, raw.title, raw.subtitle, raw.set, ...(raw.tags || [])].join(' ').toLowerCase()
     });
   }
@@ -184,8 +199,8 @@ function startApp(model, t, manifestSha, boundLink) {
     filter: { q: '', group: 'all', status: 'all' }, rows: [], current: null, candidate: new Map(),
     compare: 'off', compareWith: null, annotating: false, stageGeneration: 0, undo: [], running: false, exportMode: 'json', saveTimer: 0,
     textScale: 1, modelInfo: null, backdrops: new Map(), thumbs: new Map(),
-    expandedAids: typeof toolbarPreferences.expandedAids === 'boolean' ? toolbarPreferences.expandedAids : true,
-    expandedCompare: typeof toolbarPreferences.expandedCompare === 'boolean' ? toolbarPreferences.expandedCompare : true
+    expandedAids: typeof toolbarPreferences.expandedAids === 'boolean' ? toolbarPreferences.expandedAids : !matchMedia('(max-width: 900px)').matches,
+    expandedCompare: typeof toolbarPreferences.expandedCompare === 'boolean' ? toolbarPreferences.expandedCompare : !matchMedia('(max-width: 900px)').matches
   };
 
   const app = $('#app');
@@ -194,6 +209,7 @@ function startApp(model, t, manifestSha, boundLink) {
       <span class="title">${esc(review.title || review.id || 'Review')}</span>
       ${review.round !== undefined ? `<span class="chip mono">r${esc(review.round)}</span>` : ''}
       ${review.baseline?.label ? `<span class="chip mono" title="${esc(t.baseline)}">${esc(review.baseline.label)}</span>` : ''}
+      <a class="item-primary btn" target="_blank" rel="noopener noreferrer" hidden></a>
       <span class="spacer"></span>
       <span class="progress"><span>${esc(t.progress)}</span><span class="bar"><span></span></span><span class="mono count"></span></span>
       <span class="draft-state"><span class="dot"></span><span class="label"></span></span>
@@ -203,6 +219,8 @@ function startApp(model, t, manifestSha, boundLink) {
     </header>
     <div class="body">
       <aside class="queue">
+        <button type="button" class="queue-toggle" aria-expanded="false" aria-controls="queue-content"><span>${esc(document.documentElement.lang.startsWith('zh') ? '审阅队列' : 'Review queue')} ▾</span><span class="queue-current"></span></button>
+        <div id="queue-content" class="queue-content">
         <div class="queue-head">
           <input class="field" type="search" data-act="search" autocomplete="off" aria-label="${esc(t.search)}" placeholder="${esc(t.search)}">
           <select class="field" data-act="group" autocomplete="off" aria-label="${esc(t.allGroups)}"><option value="all">${esc(t.allGroups)}</option>${model.groups.map(g => `<option value="${esc(g.id)}">${esc(g.label || g.id)}</option>`).join('')}</select>
@@ -210,6 +228,7 @@ function startApp(model, t, manifestSha, boundLink) {
           <div class="queue-tools"><span class="mono queue-count"></span><button type="button" class="link-btn" data-act="run-all">${esc(t.runAllChecks)}</button></div>
         </div>
         <div class="queue-list" tabindex="-1"><div class="spacer-box"></div></div>
+        </div>
       </aside>
       <main class="stage-col">
         <div class="viewbar"></div>
@@ -230,6 +249,13 @@ function startApp(model, t, manifestSha, boundLink) {
     <dialog data-dialog="help"></dialog>
     <dialog data-dialog="context"></dialog>`;
 
+  const queueToggle = $('.queue-toggle', app);
+  queueToggle.addEventListener('click', () => {
+    const open = queueToggle.getAttribute('aria-expanded') !== 'true';
+    queueToggle.setAttribute('aria-expanded', String(open));
+    $('.queue', app).classList.toggle('queue-open', open);
+    if (open) { reveal(ui.current); paintRows(); }
+  });
   const list = $('.queue-list', app), spacerBox = $('.spacer-box', app), stage = $('.stage', app);
   const viewbar = $('.viewbar', app), timeline = $('.timeline', app), versions = $('.versions', app), inspector = $('.inspector', app);
   const host = $('.stage-host', app), readout = $('.readout', app), badge = $('.stage-badge', app), message = $('.stage-message', app);
@@ -443,16 +469,23 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   // ---------- selection & stage ----------
-  function updateLocation(item) {
-    const hash = new URLSearchParams({ item: item.id });
-    if (boundLink) hash.set('candidate', candidateOf(item).id);
+  function reflectSelection(item) {
+    const candidate = candidateOf(item);
+    const primary = item.refs.find(ref => ref.primary === true);
+    const link = $('.item-primary', app);
+    link.hidden = !primary;
+    if (primary) { link.href = primary.url; link.textContent = primary.label || t.open; }
+    else { link.removeAttribute('href'); link.textContent = ''; }
+    const label = item.candidates.length > 1 ? ' · ' + (candidate.label || candidate.id) : '';
+    queueToggle.querySelector('.queue-current').textContent = (item.title || item.id) + label;
+    const hash = new URLSearchParams({ item: item.id, candidate: candidate.id });
     history.replaceState(null, '', `#${hash}`);
   }
 
   function select(item, resetView = true) {
     ui.current = item;
     if (resetView) { ui.compareWith = null; ui.compare = 'off'; setAnnotating(false); }
-    updateLocation(item);
+    reflectSelection(item);
     reveal(item);
     paintRows();
     renderStage();
@@ -822,6 +855,7 @@ function startApp(model, t, manifestSha, boundLink) {
     $('.progress .bar span', app).style.width = `${items.length ? (decided / items.length) * 100 : 0}%`;
     $('.progress .count', app).textContent = `${decided}/${items.length}`;
     const state = $('.draft-state', app);
+    state.classList.toggle('unavailable', !storageOk);
     $('.dot', state).className = `dot ${storageOk ? 'info' : 'fail'}`;
     $('.label', state).textContent = storageOk ? t.draftOnly : t.draftUnavailable;
   }
@@ -1011,7 +1045,7 @@ function startApp(model, t, manifestSha, boundLink) {
     }
     if (d.candidate !== undefined) {
       ui.candidate.set(item.id, Number(d.candidate));
-      if (boundLink) updateLocation(item);
+      reflectSelection(item);
       renderStage(); renderInspector(); paintRows();
       return void runChecks(item);
     }
@@ -1095,7 +1129,7 @@ function startApp(model, t, manifestSha, boundLink) {
     const candidate = params.get('candidate');
     const item = items.find(entry => entry.id === id);
     const index = candidate === null ? -1 : item?.candidates.findIndex(entry => entry.id === candidate);
-    if ((boundLink && id !== null && !item) || (candidate !== null && (!item || index < 0))) {
+    if ((id !== null && !item) || (candidate !== null && (!item || index < 0))) {
       boot(`${t.loadFailed}\nThe linked review item or candidate is unavailable.`, true);
       return { invalid: true };
     }
@@ -1108,7 +1142,18 @@ function startApp(model, t, manifestSha, boundLink) {
   });
   const linked = hashSelection();
   if (linked.invalid) return;
-  const first = linked.item || ui.rows.find(r => r.type === 'item')?.item;
+  let declared;
+  if (!linked.item && review.entry !== undefined) {
+    const entry = review.entry;
+    declared = entry && typeof entry === 'object' && !Array.isArray(entry) && typeof entry.item === 'string' && items.find(item => item.id === entry.item);
+    const index = declared && entry.candidate !== undefined ? declared.candidates.findIndex(c => c.id === entry.candidate) : -1;
+    if (!declared || (entry.candidate !== undefined && index < 0)) {
+      boot(`${t.loadFailed}\nThe declared review entry item or candidate is unavailable.`, true);
+      return;
+    }
+    if (index >= 0) ui.candidate.set(declared.id, index);
+  }
+  const first = linked.item || declared || ui.rows.find(r => r.type === 'item')?.item;
   if (first) select(first);
   else { inspector.innerHTML = `<div class="empty">${esc(t.noItems)}</div>`; viewbar.hidden = true; }
 }

@@ -21,7 +21,29 @@ python scripts/check.py --suite distribution
 
 The entry point and `--help` define actual suites. Contract checks verify interfaces/file relationships; core regression checks I/O, governance, source models and review entries; distribution checks builds, integrity, installation, and recovery. Before release, run the complete suite and retain the environment, commands, actual results, and uncovered scope. Material-language behavior requires inspecting actual generated documents, including headings/labels, not only response language or tool exit codes.
 
-Optional isolated browser integration runs separately in a maintenance environment with Playwright and Chromium installed: `python -B -X utf8 -m unittest discover -s tests -p test_review_browser.py -v`. It reports an explicit skip when that optional environment is absent. Its virtual DOM input and layout checks do not establish GPU appearance or physical desktop behavior; inspect actual raster output separately.
+Run the optional isolated overview and review browser checks in a maintenance environment with Playwright and Chromium installed using `python -B -X utf8 -m unittest discover -s tests -p "test_*browser.py" -v`. They report an explicit skip when the optional browser is unavailable. Inspect actual raster output separately for visual or physical-device acceptance.
+
+## 0.4.2 release validation — 2026-11-29
+
+On Windows with Python 3.14.5 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed on the final package. Core ran 241 cases and distribution ran 45. Each suite skipped one file-symlink case because of the local OS privilege. All 37 JavaScript cases and all 15 isolated Chromium cases passed. The distribution verifier also rejected each single file difference and a combined set in a focused check. Two independent builds matched. The 194-file package digest is `02ae34510e7cb42368d96440b1d41540bb7381a718f0374ad88c3ba9dc7867c0`. The ZIP SHA-256 is `f07c1ec96aeeb46eeb2f526f5dd15d72f0e43e28246af078213d0a6f53334fb5`.
+
+Anonymous fixtures exercise the default and translated Roadmaps, separate expected outcomes and current judgments, and retain unresolved conditions. Registered external ledgers can be read at their recorded revisions. Binary, oversized and invalid text sources remain identifiable. Package verification reports extra, missing and changed paths. An optional primary item link keeps its presentation flag outside the item review digest while the full manifest bytes remain pinned.
+
+Two local adopted projects were checked through their prepared launcher paths. One retained its round, media bytes, historical deep links and existing browser origin. The other kept a frozen manifest accessible, prepared a new round with per-item stage links, and passed an exported draft through the matching entry's preflight. A recovery entry kept its old origin and exported saved drafts without creating a current decision. Desktop and narrow screenshots were inspected. One native CBM index was explicitly refreshed against its registered root, with watch disabled. An observed port-readiness race during cold start was fixed and the final launcher opened that index from a stopped daemon. These checks cover entry behavior and version bindings. Gameplay and human visual acceptance remain with the projects.
+
+## 0.4.2 panel design checks — 2026-11-29
+
+The full `python -B -X utf8 scripts/check.py --suite all` run exited successfully on Windows. Core ran 237 cases and distribution ran 45, each with one file-symlink case skipped for unavailable OS privileges. All 36 JavaScript cases passed. All 13 separate isolated browser cases passed. Following the final source and documentation adjustments, the affected browser paths, source contracts, package integrity, and two byte-identical distribution builds were checked.
+
+The prepared overview displayed player experience, a current goal and status with its source qualifications. Checks covered the round-bound image, text-only fallback, exact current review action, a different selection from the review picker, and stale media. A clean standalone review opened the current item and candidate, preserved deliberate historical links and retained a changed candidate on reload. Desktop, 754×480 and 360×480 browser captures covered the initial view. Additional footage and audio samples displayed decoded video and a waveform in the narrow layout. Private source material and screenshots stay outside the public package.
+
+Five bounded instruction-reading cases covered graph adoption, including occasional lookup, repeated dependency tracing, an existing preference and a mismatched watched index. The index status and refresh actions were checked separately from those recommendations. No native watch was enabled for a live project in this batch. Project installation, human playtest acceptance and release are separate.
+
+## 0.4.2 brainstorm alignment checks — 2026-11-28
+
+Codex and Antigravity CLI each read the published 0.4.1 instructions and the revised instructions in separate local workspaces. Each received the same five user messages in one conversation per version. On 0.4.1, both treated persistence after a failed run as settled when the user had corrected only the trigger. In the final candidate runs, both asked what the player would see after failure, applied the trigger correction, and left persistence open when the user paused. In separate controls, both gave requested opinions, made a delegated presentation choice, and accepted an explicit decision without reopening it. These are individual runs with an explicit local Skill entry.
+
+On Windows, `python -B -X utf8 scripts/check.py --suite distribution` passed the contract and package inventory checks. Of 45 distribution tests, 44 passed and the file symlink test was skipped because file symlinks were unavailable.
 
 ## 0.4.1 release validation — 2026-11-08
 

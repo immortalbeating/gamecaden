@@ -11,6 +11,7 @@
       "required": ["id"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
+        "entry": { "type": "object", "required": ["item"], "properties": { "item": { "type": "string", "minLength": 1 }, "candidate": { "type": "string", "minLength": 1 } }, "additionalProperties": false },
         "title": { "type": "string" },
         "round": { "type": ["integer", "string"] },
         "language": { "type": "string", "description": "BCP 47 tag; zh* selects Chinese controls, anything else English." },
@@ -60,7 +61,7 @@
   "$defs": {
     "ref": {
       "type": "object",
-      "properties": { "label": { "type": "string" }, "path": { "type": "string" }, "sha256": { "type": "string" }, "url": { "type": "string" } }
+      "properties": { "label": { "type": "string" }, "path": { "type": "string" }, "sha256": { "type": "string" }, "url": { "type": "string" }, "primary": { "type": "boolean" } }
     },
     "spec": {
       "type": "object",

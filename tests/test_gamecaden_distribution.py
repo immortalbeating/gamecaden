@@ -154,14 +154,26 @@ class DistributionTests(unittest.TestCase):
                 result = self.command("build", "--source", source, "--output", self.case / (kind + "-output"), ok=False)
                 self.assertEqual(result["errors"][0]["code"], "invalid_skills" if kind == "standalone" else "invalid_identity")
 
-    def test_tampered_and_extra_files_rejected(self):
-        for kind in ("tampered", "extra"):
-            package = self.case / kind
-            shutil.copytree(self.release1["plugin_root"], package)
-            file = package / ("INSTALL.md" if kind == "tampered" else "unexpected.txt")
-            file.write_text("unexpected bytes", encoding="utf-8")
-            self.command("verify", "--package", package, ok=False)
-            self.command("stage", "--package", package, "--target-root", self.target, ok=False)
+    def test_package_differences_identify_extra_missing_and_changed_paths(self):
+        for changes in (("extra",), ("missing",), ("changed",), ("extra", "missing", "changed")):
+            with self.subTest(changes=changes):
+                package = self.case / "-".join(changes)
+                shutil.copytree(self.release1["plugin_root"], package)
+                expected = {"extra": [], "missing": [], "changed": []}
+                if "extra" in changes:
+                    (package / "unexpected.txt").touch()
+                    expected["extra"].append("unexpected.txt")
+                if "missing" in changes:
+                    (package / "LICENSE").unlink()
+                    expected["missing"].append("LICENSE")
+                if "changed" in changes:
+                    (package / "INSTALL.md").write_text("unexpected bytes", encoding="utf-8")
+                    expected["changed"].append("INSTALL.md")
+                for result in (self.command("verify", "--package", package, ok=False),
+                               self.command("stage", "--package", package, "--target-root", self.target, ok=False)):
+                    error = result["errors"][0]
+                    self.assertEqual(error["code"], "package_modified")
+                    self.assertEqual({key: error[key] for key in expected}, expected)
 
     def test_upgrade_idempotence_and_rollback(self):
         first = self.stage()
