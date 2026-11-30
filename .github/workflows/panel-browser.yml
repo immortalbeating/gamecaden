@@ -40,4 +40,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r plugins/gamecaden/scripts/requirements.txt playwright==1.63.0
       - run: python -m playwright install chromium
-      - run: python -B -X utf8 scripts/check.py --suite panels
+      - name: Check panel interactions
+        run: |
+          python -c "import mimetypes; print('Host JavaScript MIME types', {ext: mimetypes.guess_type('sample' + ext)[0] for ext in ('.mjs', '.js')})"
+          python -B -X utf8 scripts/check.py --suite panels

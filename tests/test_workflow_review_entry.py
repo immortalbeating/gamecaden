@@ -12,6 +12,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 import urllib.parse
@@ -34,9 +35,10 @@ class ReviewEntryTest(unittest.TestCase):
             entry = root / 'entry'; entry.mkdir()
             (root / 'a.png').write_bytes(b'a'); (root / 'b.png').write_bytes(b'b')
             (entry / 'kit.js').write_bytes(b'kit')
+            (entry / 'app.mjs').write_bytes(b'export {};')
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
-            config = {'root': str(root), 'entry': str(entry), 'port': port, 'identity': 'test', 'idleSeconds': 2, 'kitFiles': ['kit.js']}
+            config = {'root': str(root), 'entry': str(entry), 'port': port, 'identity': 'test', 'idleSeconds': 2, 'kitFiles': ['kit.js', 'app.mjs']}
             config_path = entry / module.CONFIG
             config_path.write_text(json.dumps(config))
             manifest_path = entry / module.MANIFEST
@@ -78,6 +80,11 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertEqual(get('/b.png')[0], 404)
             manifest_path.write_bytes(raw)
             self.assertEqual(get('/a.png'), (200, b'a'))
+            with patch.object(module.mimetypes, 'guess_type', return_value=('text/plain', None)):
+                for name in ('app.mjs', 'kit.js'):
+                    with self.subTest(name=name), urllib.request.urlopen(base + '/entry/' + name, timeout=5) as response:
+                        self.assertEqual(response.headers.get_content_type(), 'text/javascript')
+                        self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
             config['kitFiles'] = []
             config_path.write_text(json.dumps(config))
             self.assertEqual(get('/entry/kit.js')[0], 404)

@@ -27,6 +27,9 @@ def png(color):
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                      '.mjs': 'text/javascript', '.js': 'text/javascript'}
+
     def log_message(self, *args):
         pass
 

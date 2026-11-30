@@ -1,5 +1,5 @@
 {
-  "digest": "a026fb61223e9cfd047fcc941d83354aca6b0c72cc7087705bc7dc17e0287c3e",
+  "digest": "644cec14849fa3a92800e93dd18034f75224407e64928fe48cdc9f20c84f1779",
   "files": {
     ".claude-plugin/plugin.json": {
       "sha256": "2b603df2429bee4237bb2bfc61119dbebfccea2f979ba4214f26a07feb42ad82",
@@ -246,8 +246,8 @@
       "size": 4779
     },
     "panels/review-kit/README.md": {
-      "sha256": "fbac3363cd660b85137ede5e473004992644625a3d9af48fbd350fe6f2755c41",
-      "size": 14289
+      "sha256": "2232143503af013473363469460ce4ff9b4dfad9e4e2af0b50ac11fa020cc768",
+      "size": 14494
     },
     "panels/review-kit/analysis.mjs": {
       "sha256": "e4947178312e471091f7556031f8092eb7a5c9318ab719d019bad89eb4b8b9c3",
@@ -470,8 +470,8 @@
       "size": 59
     },
     "scripts/review_entry.py": {
-      "sha256": "2f826856a4e2e3b5473bf9caee1f986d389f5ffa2b9c61af815255e2d27962d9",
-      "size": 27149
+      "sha256": "d37f9231a7be22646d288b7228dbecb43b1fad46a193840ade4c2f725b9731f6",
+      "size": 27392
     },
     "scripts/workflow_formats.py": {
       "sha256": "ce2ad74c408dc0676de72e13a8d861b9c31b7562860f040e591a645e490e0be0",

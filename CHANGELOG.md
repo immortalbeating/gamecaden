@@ -5,6 +5,7 @@ Windows physical I/O uses extended paths for deep operation-receipt writes, read
 ## v0.4.3 — 2026-11-30
 
 - The review panel keeps playback buttons responsive across frame changes and retains the selected candidate, annotations and draft text during asynchronous checks. Conflicting feedback edits in separate tabs are surfaced before they can replace each other. Switching media releases the previous viewer.
+- The prepared review service serves JavaScript modules with an explicit media type. The panel opens on Windows systems that associate `.mjs` with plain text.
 - Overview tool links explain connection and delivery errors at the selected tool. An idle tab can reconnect to the same project while preserving its editor. Opening a tool or updating a graph after reconnection requires a fresh user action. A verified local Web play action can use the project's existing starter to bring its build online.
 - A project with a pinned Gamecaden installation can keep its current version in one binding. Rebinding verifies the selected release and the affected project entrypoints. A project caller can use the bundled diagnostic to explain a retired Claude Code cache before it dispatches I/O.
 - The panel browser suite exercises held controls, delayed responses, draft conflicts, and recovery through prepared entries. Projects updating prepared panels can retain their existing browser origins, frozen delivery manifests and feedback identities.

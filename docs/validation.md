@@ -35,7 +35,9 @@ When changing an interactive component, reproduce its observable result through 
 
 On Linux with Python 3.12, `python -B -X utf8 scripts/check.py --suite all` ran 244 core, 58 distribution and 37 JavaScript cases. The six Windows-specific cases skipped on Linux passed on Windows with Python 3.14.5, together with all 13 binding diagnostic cases. On Windows, `python -B -X utf8 scripts/check.py --suite panels` ran 48 isolated Chromium cases with Playwright 1.63.0 and the workflow dependencies, with no skips.
 
-Independent Windows builds produced identical archives. The 195-file package digest is `a026fb61223e9cfd047fcc941d83354aca6b0c72cc7087705bc7dc17e0287c3e`. The ZIP SHA-256 is `2fbc2740246868079a963265d55dae04d3aa136560488a681517e3123aa60785`. Each archived resource was also read back and compared with the release manifest.
+A clean Windows runner served `app.mjs` with HTTP 200 and `Content-Type: text/plain`. Chromium rejected the module before the review controls appeared. The prepared service now declares JavaScript for both module extensions. The service test requests the actual files while the system MIME lookup returns plain text.
+
+Independent Windows builds produced identical archives. The 195-file package digest is `644cec14849fa3a92800e93dd18034f75224407e64928fe48cdc9f20c84f1779`. The ZIP SHA-256 is `637fa446804275e5f2cbaf66342f1fd635505fb7fb6b9828b525fa44d489fa72`. Each archived resource was also read back and compared with the release manifest.
 
 ### Panel interaction regressions
 

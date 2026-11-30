@@ -22,7 +22,7 @@ def run(command):
 
 def regression(pattern, *, require_complete=False):
     suite = unittest.TestLoader().discover(str(ROOT / 'tests'), pattern=pattern)
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    result = unittest.TextTestRunner(verbosity=2, failfast=require_complete).run(suite)
     if require_complete and (not result.testsRun or result.skipped):
         print("Incomplete panel run. Install Playwright, its Chromium and the browser fixture dependencies.", file=sys.stderr)
         return False

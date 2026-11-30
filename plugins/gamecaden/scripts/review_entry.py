@@ -21,6 +21,7 @@ import webbrowser
 CONFIG = 'review-entry.json'
 MANIFEST = 'review-manifest.json'
 HELPER = 'review_entry.py'
+MODULE_TYPES = {'.mjs': 'text/javascript', '.js': 'text/javascript'}
 
 
 def digest(data):
@@ -294,7 +295,9 @@ def serve(entry, expected=None):
                     raise ValueError('not available')
                 payload = target.read_bytes()
                 self.send_response(200)
-                self.send_header('Content-Type', mimetypes.guess_type(target.name)[0] or 'application/octet-stream')
+                # Windows file associations can label module scripts as plain text.
+                content_type = MODULE_TYPES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0]
+                self.send_header('Content-Type', content_type or 'application/octet-stream')
                 self.send_header('Cache-Control', 'no-store')
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 self.end_headers(); self.wfile.write(payload)

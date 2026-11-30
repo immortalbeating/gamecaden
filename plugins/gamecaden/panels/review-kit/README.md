@@ -2,6 +2,8 @@
 
 A static, build-free page for reviewing project content. A project supplies its own manifest and files. Browser checks and exported feedback are review aids; original project records remain authoritative. The former live panel and HTTP host are retired. See [review entry maintenance](../../shared/delivery.md#review-entry-maintenance) for responsibility, source checks and writeback.
 
+When using your own static server, serve the kit's `.mjs` and `.js` files with `Content-Type: text/javascript`. The prepared review service sets this header independently of the host's file associations.
+
 | File | Role |
 |---|---|
 | `index.html`, `review-kit.css`, `app.mjs` | Page shell, styles, queue/inspector/export logic |
