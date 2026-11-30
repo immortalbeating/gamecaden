@@ -12,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import http.client
@@ -200,26 +201,68 @@ def prepare(args):
 
 
 def allowed(root, entry, config=None):
-    manifest = read_manifest(entry / MANIFEST)
-    files = {inside(root, entry / MANIFEST)}
-    # Only the known copied kit files, not arbitrary files added to the entry.
     if config is None:
         config, _ = load_config(entry)
-    for name in config.get('kitFiles', []):
-        files.add(inside(root, entry / name))
-    for url in urls(manifest):
-        try:
-            path = url_path(url, root, entry)
-            # Entry metadata and code used to run the local server are never exposed.
-            if path.name not in {CONFIG, HELPER, 'open-review.cmd', 'open-review.command'}:
-                files.add(path)
-        except ValueError:
-            continue
-    return files
+    return set(AllowedCache(root, entry).index(read_manifest(entry / MANIFEST), config))
+
+
+class AllowedCache:
+    """Cache manifest parsing and URL indexing, never a permanent path grant."""
+    def __init__(self, root, entry):
+        self.root, self.entry = root, entry
+        self.lock = threading.Lock()
+        self.key = None
+        self.paths = {}
+
+    def index(self, manifest, config):
+        paths = {}
+        sources = [('file', MANIFEST)] + [('file', name) for name in config.get('kitFiles', [])]
+        sources += [('url', url) for url in set(urls(manifest))]
+        for kind, value in sources:
+            try:
+                path = self._resolve(kind, value)
+                if path is not None:
+                    paths.setdefault(path, []).append((kind, value))
+            except ValueError:
+                if kind == 'file':
+                    raise
+        return paths
+
+    def _resolve(self, kind, value):
+        if kind == 'file':
+            return inside(self.root, self.entry / value)
+        path = url_path(value, self.root, self.entry)
+        if path.name not in {CONFIG, HELPER, 'open-review.cmd', 'open-review.command'}:
+            return path
+        return None
+
+    def contains(self, target, config):
+        # Compare bytes, not metadata: same-size edits with restored timestamps
+        # must take effect on the next request. The lock also serializes rebuilds.
+        with self.lock:
+            raw = (self.entry / MANIFEST).read_bytes()
+            key = (raw, tuple(config.get('kitFiles', [])))
+            if key != self.key:
+                manifest = validate_manifest(json.loads(raw.decode('utf-8')))
+                paths = self.index(manifest, config)
+                self.key, self.paths = key, paths
+                return target in paths
+            sources = self.paths.get(target, ())
+            for kind, value in sources:
+                try:
+                    if self._resolve(kind, value) == target:
+                        return True
+                except ValueError:
+                    pass
+            # A symlink may now point at a new target without changing the JSON.
+            manifest = validate_manifest(json.loads(raw.decode('utf-8')))
+            self.paths = self.index(manifest, config)
+            return target in self.paths
 
 
 def serve(entry, expected=None):
     config, root, _ = read_config(entry, expected)
+    allowed_cache = AllowedCache(root, entry)
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -247,7 +290,7 @@ def serve(entry, expected=None):
                 if '\\' in decoded or '\x00' in decoded:
                     raise ValueError('invalid path')
                 target = inside(root, root / decoded.lstrip('/'))
-                if target not in allowed(root, entry, current) or not target.is_file():
+                if not allowed_cache.contains(target, current) or not target.is_file():
                     raise ValueError('not available')
                 payload = target.read_bytes()
                 self.send_response(200)

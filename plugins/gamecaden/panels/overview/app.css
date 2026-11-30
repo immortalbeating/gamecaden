@@ -158,6 +158,16 @@ aside {
 .tool .icon { width:23px; height:23px; }
 .tool-copy { display:grid; gap:2px; flex:1; min-width:0; }
 .tool-status { color:#9faabd; font-size:12px; }
+.tool[aria-busy="true"] { cursor:progress; }
+.tool-feedback {
+  padding:6px 12px;
+  margin:6px 0;
+  font-size:14px;
+}
+.tool-feedback p { padding:0; }
+.tool-feedback .link { margin-top:4px; }
+.actions > .tool-feedback { flex:1 0 100%; order:1; }
+.tool-entry > .graph-facts { margin-top:6px; }
 .tool::after { content:'↗'; color:var(--muted); }
 .review-picker summary { list-style:none; color:var(--text); border:1px solid #505a69; border-radius:5px; }
 .review-picker summary::-webkit-details-marker { display:none; }

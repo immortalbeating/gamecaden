@@ -176,6 +176,61 @@ async function main() {
   startApp(model, t, manifestSha, expectedManifest !== null);
 }
 
+// Background checks and thumbnail loads may finish between pointerdown and click, or
+// during a keyboard edit. Keep existing controls attached while their owner and action match.
+const surfaceOwners = new WeakMap();
+function updateSurface(root, html, owner = root) {
+  if (surfaceOwners.get(root) !== owner) {
+    root.innerHTML = html;
+    surfaceOwners.set(root, owner);
+    return;
+  }
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  syncChildren(root, template.content);
+}
+
+function nodeKey(node) {
+  if (node.nodeType !== 1) return node.nodeName;
+  const action = Object.entries(node.dataset)[0];
+  const identity = node.id || (action ? JSON.stringify(action) : node.getAttribute('href') ||
+    (node.localName === 'option' ? node.value : node.classList[0]) || '');
+  return node.localName + '/' + identity;
+}
+
+function syncChildren(parent, next) {
+  const existing = new Map();
+  for (const child of parent.childNodes) {
+    const key = nodeKey(child);
+    if (!existing.has(key)) existing.set(key, []);
+    existing.get(key).push(child);
+  }
+  const pairs = Array.from(next.childNodes, fresh => [existing.get(nodeKey(fresh))?.shift(), fresh]);
+  for (const unused of existing.values()) for (const node of unused) node.remove();
+  let cursor = parent.firstChild;
+  for (const [old, fresh] of pairs) {
+    const node = old || fresh;
+    if (node !== cursor) parent.insertBefore(node, cursor);
+    cursor = node.nextSibling;
+    if (!old) continue;
+    if (old.nodeType !== 1) {
+      if (old.nodeValue !== fresh.nodeValue) old.nodeValue = fresh.nodeValue;
+      continue;
+    }
+    for (const attr of old.getAttributeNames()) if (!fresh.hasAttribute(attr)) old.removeAttribute(attr);
+    for (const { name, value } of fresh.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+    if (old.localName === 'textarea') {
+      if (old.defaultValue !== fresh.defaultValue) old.defaultValue = fresh.defaultValue;
+      if (old.value !== fresh.value) old.value = fresh.value;
+    } else if (!old.hasAttribute('data-readout')) {
+      const selected = old.localName === 'select' && fresh.querySelector('[selected]') ? fresh.value : null;
+      syncChildren(old, fresh);
+      if (old.localName === 'input' && old.value !== fresh.value) old.value = fresh.value;
+      if (selected !== null && old.value !== selected) old.value = selected;
+    }
+  }
+}
+
 function startApp(model, t, manifestSha, boundLink) {
   const { review, items } = model;
   const groups = new Map(model.groups.map(g => [g.id, g]));
@@ -187,13 +242,20 @@ function startApp(model, t, manifestSha, boundLink) {
     if (saved && typeof saved === 'object') toolbarPreferences = saved;
   } catch { /* Layout preferences are optional and independent of the decision draft. */ }
   const sessionId = crypto.randomUUID();
-  let storageOk = true;
+  let storageOk = true, storageConflict = false;
   // Entries are keyed by manifest ids, so use a prototype-free dictionary (an id such as "__proto__" stays an ordinary key).
-  let draft = { entries: Object.create(null), general: '' };
-  try {
+  const emptyDraft = () => ({ entries: Object.create(null), general: '' });
+  function readDraft() {
     const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-    if (saved && typeof saved === 'object') draft = { entries: Object.assign(Object.create(null), saved.entries), general: saved.general || '' };
-  } catch { storageOk = false; }
+    if (saved === null) return emptyDraft();
+    if (typeof saved !== 'object' || Array.isArray(saved)) throw Error('Invalid review draft');
+    return { entries: Object.assign(Object.create(null), saved.entries), general: saved.general || '' };
+  }
+  let draft = emptyDraft();
+  try { draft = readDraft(); } catch { storageOk = false; }
+  let savedDraft = clone(draft);
+  const generalField = Symbol('general'), edited = new Set();
+  const draftValue = (record, key) => key === generalField ? record.general : Object.hasOwn(record.entries, key) ? record.entries[key] : undefined;
 
   const ui = {
     filter: { q: '', group: 'all', status: 'all' }, rows: [], current: null, candidate: new Map(),
@@ -261,8 +323,8 @@ function startApp(model, t, manifestSha, boundLink) {
   const host = $('.stage-host', app), readout = $('.readout', app), badge = $('.stage-badge', app), message = $('.stage-message', app);
 
   const viewer = createViewer(stage, {
-    onFrame: () => renderTimeline(),
-    onPlay: () => renderTimeline(),
+    onFrame: updateTransport,
+    onPlay: updateTransport,
     onPixel: pixel => {
       if (!pixel) { readout.hidden = true; return; }
       const hex = '#' + [pixel.r, pixel.g, pixel.b].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -305,7 +367,7 @@ function startApp(model, t, manifestSha, boundLink) {
   const videoView = createVideoView(videoViewElement, t, {
     onStamp(stamp) {
       const note = $('[data-act="note"]', inspector);
-      if (!note) return;
+      if (!note || note.readOnly) return;
       note.value = `${note.value}${note.value && !note.value.endsWith('\n') ? '\n' : ''}${stamp} `;
       note.dispatchEvent(new Event('input', { bubbles: true }));
       note.focus();
@@ -330,39 +392,80 @@ function startApp(model, t, manifestSha, boundLink) {
   }
   const decisionOf = item => { const { entry, stale, pending } = entryState(item); return entry && !stale && !pending ? entry.decision : null; };
 
-  function save() {
+  function persistDraft() {
+    if (!edited.size) return;
+    try {
+      const stored = readDraft();
+      storageOk = true;
+      storageConflict = Array.from(edited).some(key => {
+        const latest = JSON.stringify(draftValue(stored, key));
+        return latest !== JSON.stringify(draftValue(savedDraft, key)) && latest !== JSON.stringify(draftValue(draft, key));
+      });
+      if (!storageConflict) {
+        const externalChanges = JSON.stringify(stored) !== JSON.stringify(savedDraft);
+        if (externalChanges) {
+          ui.undo = ui.undo.filter(step => edited.has(step.id) ||
+            JSON.stringify(draftValue(stored, step.id)) === JSON.stringify(draftValue(savedDraft, step.id)));
+        }
+        for (const key of edited) {
+          if (key === generalField) stored.general = draft.general;
+          else if (Object.hasOwn(draft.entries, key)) stored.entries[key] = draft.entries[key];
+          else delete stored.entries[key];
+        }
+        localStorage.setItem(storageKey, JSON.stringify(stored));
+        if (externalChanges && ui.current) ui.candidate.set(ui.current.id, ui.current.candidates.indexOf(candidateOf(ui.current)));
+        savedDraft = clone(stored);
+        draft = stored;
+        edited.clear();
+        if (externalChanges && ui.current && inspector.isConnected) {
+          renderInspector(); renderVersions(); renderTimeline(); buildRows();
+          viewer.annotations(currentAnnotations());
+        }
+      }
+    } catch { storageOk = false; }
+    renderTopbar();
+  }
+
+  function save(key) {
+    edited.add(key);
     clearTimeout(ui.saveTimer);
-    ui.saveTimer = setTimeout(() => {
-      try { localStorage.setItem(storageKey, JSON.stringify(draft)); storageOk = true; } catch { storageOk = false; }
-      renderTopbar();
-    }, 250);
+    ui.saveTimer = setTimeout(persistDraft, 250);
   }
 
   function mutate(item, change, record = true) {
     const candidate = candidateOf(item);
+    if (!canEdit(item)) return;
     if (record) { ui.undo.push({ id: item.id, before: clone(draft.entries[item.id]) }); if (ui.undo.length > 100) ui.undo.shift(); }
     let entry = draft.entries[item.id];
+    const previousCandidate = entry?.candidateId, previousDecision = entry?.decision;
     if (!entry || entry.candidateId !== candidate.id || entryState(item).stale) {
       entry = { candidateId: candidate.id, reviewDigest: candidate.digest, manifestSha256: manifestSha, sessionId,
-        decision: null, method: null, aspects: [], note: entry?.note || '', annotations: [] };
+        decision: null, method: null, aspects: [], note: entry?.candidateId === candidate.id ? entry.note : '', annotations: [] };
     }
     change(entry);
     entry.updatedAt = new Date().toISOString();
     if (!entry.decision && !entry.note && !entry.aspects.length && !entry.annotations.length) delete draft.entries[item.id];
     else draft.entries[item.id] = entry;
-    save();
+    save(item.id);
     renderTopbar();
     if (ui.filter.status !== 'all') buildRows(); else paintRows();
-    if (item === ui.current) viewer.annotations(currentAnnotations());
+    if (item === ui.current) {
+      viewer.annotations(currentAnnotations());
+      if (previousCandidate !== entry.candidateId || previousDecision !== entry.decision) renderVersions();
+    }
   }
 
   function undo() {
     const step = ui.undo.pop();
     if (!step) return;
     if (step.before) draft.entries[step.id] = step.before; else delete draft.entries[step.id];
-    save();
+    save(step.id);
     const item = items.find(i => i.id === step.id);
-    if (item) select(item, false); else { renderTopbar(); paintRows(); }
+    if (item) {
+      const restored = item.candidates.findIndex(c => c.id === step.before?.candidateId);
+      if (restored >= 0) ui.candidate.set(item.id, restored);
+      select(item);
+    } else { renderTopbar(); paintRows(); }
   }
 
   // ---------- queue ----------
@@ -381,7 +484,11 @@ function startApp(model, t, manifestSha, boundLink) {
   const checkStatus = item => cachedResult(checkKey(item))?.status || null;
   // A shared dependency refresh can evict another candidate's result. Its old object cannot remain ready.
   const verificationFor = (item, candidate = candidateOf(item)) =>
-    candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
+    candidate.checkResult && candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
+  function canEdit(item) {
+    const verification = verificationFor(item);
+    return Boolean(verification && verification.state !== 'failed');
+  }
 
   function buildRows() {
     ui.rows = [];
@@ -404,16 +511,30 @@ function startApp(model, t, manifestSha, boundLink) {
   function thumbSource(url) {
     if (!url) return '';
     if (!ui.thumbs.has(url)) {
-      ui.thumbs.set(url, '');
-      loadImage(url).then(image => { ui.thumbs.set(url, image.src); paintRows(); if (ui.current) renderVersions(); })
-        .catch(() => {});
+      const thumbnail = { src: '' };
+      ui.thumbs.set(url, thumbnail);
+      const repaint = () => { paintRows(); if (ui.current) renderVersions(); };
+      const fetchThumb = retry => {
+        if (ui.thumbs.get(url) !== thumbnail) return;
+        loadImage(url).then(image => {
+          if (ui.thumbs.get(url) !== thumbnail) return;
+          thumbnail.src = image.src;
+          repaint();
+        }).catch(() => {
+          if (ui.thumbs.get(url) !== thumbnail) return;
+          if (retry) setTimeout(() => fetchThumb(false), 600);
+          else { thumbnail.failed = true; repaint(); }
+        });
+      };
+      fetchThumb(true);
     }
-    return ui.thumbs.get(url);
+    return ui.thumbs.get(url).src;
   }
   function thumb(item, candidate = candidateOf(item)) {
     const m = candidate.media;
     const src = ['sprite', 'image'].includes(m.kind) ? thumbSource(m.url) : m.poster ? thumbSource(m.poster) : '';
-    if (['sprite', 'image'].includes(m.kind) && !src) return '<div class="thumb"></div>';
+    if (['sprite', 'image'].includes(m.kind) && !src) return ui.thumbs.get(m.url)?.failed
+      ? `<div class="thumb" title="${esc(t.mediaFailed)}">${icon('info')}</div>` : '<div class="thumb"></div>';
     if (m.kind === 'sprite' && m.width && m.height) {
       const s = 40 / Math.max(m.frameWidth, m.frameHeight);
       return `<div class="thumb"><div class="sheet" style="background-image:url(&quot;${esc(src)}&quot;);background-size:${m.width * s}px ${m.height * s}px;width:${m.frameWidth * s}px;height:${m.frameHeight * s}px"></div></div>`;
@@ -441,15 +562,15 @@ function startApp(model, t, manifestSha, boundLink) {
       paintQueued = false;
       const queueFocused = list.contains(document.activeElement);
       const top = list.scrollTop - 200, bottom = list.scrollTop + list.clientHeight + 200;
-      if (!ui.rows.length) { spacerBox.innerHTML = `<div class="empty">${esc(t.noItems)}</div>`; return; }
-      spacerBox.innerHTML = ui.rows.filter(r => r.top + ROW >= top && r.top <= bottom).map(r => r.type === 'group'
+      if (!ui.rows.length) { updateSurface(spacerBox, `<div class="empty">${esc(t.noItems)}</div>`); return; }
+      updateSurface(spacerBox, ui.rows.filter(r => r.top + ROW >= top && r.top <= bottom).map(r => r.type === 'group'
         ? `<div class="group-head" style="top:${r.top}px">${esc(r.label)}</div>`
         : `<div class="row${ui.current === r.item ? ' active' : ''}" style="top:${r.top}px" data-index="${r.item.index}" tabindex="${ui.current === r.item ? '0' : '-1'}" role="button" aria-current="${ui.current === r.item}">
             ${thumb(r.item)}
             <div style="min-width:0"><div class="name">${esc(r.item.title || r.item.id)}</div><div class="sub">${esc(r.item.subtitle || r.item.id)}</div></div>
             <div class="marks">${marks(r.item)}</div>
-          </div>`).join('');
-      if (queueFocused) $('.row.active', list)?.focus({ preventScroll: true });
+          </div>`).join(''));
+      if (queueFocused && !list.contains(document.activeElement)) $('.row.active', list)?.focus({ preventScroll: true });
     });
   }
 
@@ -465,7 +586,11 @@ function startApp(model, t, manifestSha, boundLink) {
     if (!visible.length) return;
     const at = visible.indexOf(ui.current);
     const next = visible[Math.max(0, Math.min(visible.length - 1, at < 0 ? 0 : at + delta))];
-    if (next !== ui.current) select(next);
+    if (next !== ui.current) {
+      const focusRow = list.contains(document.activeElement);
+      select(next);
+      if (focusRow) requestAnimationFrame(() => $('.row.active', list)?.focus({ preventScroll: true }));
+    }
   }
 
   // ---------- selection & stage ----------
@@ -501,7 +626,11 @@ function startApp(model, t, manifestSha, boundLink) {
     const candidate = candidateOf(item), key = checkKey(item, candidate);
     const generation = candidate.checkGeneration = (candidate.checkGeneration || 0) + 1;
     candidate.checkResult = undefined;
-    if (ui.current === item) renderInspector();
+    if (ui.current === item) {
+      if (ui.annotating) setAnnotating(false);
+      renderInspector();
+      renderViewbar();
+    }
     return checkCandidate(key, candidate.media, specFor(item), { refresh }).then(async result => {
       const digest = await reviewDigest(candidate, specFor(item), identityContext(model, item, candidate), result.verification);
       if (candidate.checkGeneration !== generation) return result;
@@ -509,17 +638,16 @@ function startApp(model, t, manifestSha, boundLink) {
       candidate.verification = result.verification || { state: 'unbound', files: [] };
       candidate.checkResult = result;
       if (ui.current === item && candidateOf(item) === candidate) {
-        const active = document.activeElement, field = active?.dataset.act, selection = active?.selectionStart;
         renderInspector();
-        if (field === 'note' || field === 'general') {
-          const input = $(`[data-act="${field}"]`, inspector); input?.focus();
-          if (selection !== undefined) input?.setSelectionRange(selection, selection);
-        }
-        renderChecks(result);
-        if (result.frames?.length) viewer.annotations(currentAnnotations(), result.frames);
+        renderViewbar();
         if (refresh) {
-          for (const file of result.verification?.files || []) ui.thumbs.delete(file.url);
+          for (const url of [candidate.media.url, candidate.media.poster, ...(candidate.media.layers || []).map(l => l.url),
+            ...(result.verification?.files || []).map(f => f.url)]) ui.thumbs.delete(url);
           renderStage();
+        } else {
+          viewer.annotations(currentAnnotations(), result.frames);
+          renderTimeline();
+          renderVersions();
         }
       }
       renderTopbar();
@@ -560,7 +688,7 @@ function startApp(model, t, manifestSha, boundLink) {
         compare: other && ui.compare !== 'off' ? { key: checkKey(item, other), media: other.media } : null,
         annotations: currentAnnotations(), frames: cachedResult(checkKey(item, candidate))?.frames || [],
         palette: spec.palette?.length ? parsePalette(spec.palette) : null, sizes: (spec.previewSizes || []).map(Number).filter(n => n > 0)
-      }).then(() => { renderTimeline(); renderViewbar(); }).catch(error => {
+      }).then(() => { if (current()) { renderTimeline(); renderViewbar(); } }).catch(error => {
         if (!current()) return;
         message.hidden = false;
         message.textContent = `${t.mediaFailed}: ${error.message || error}`;
@@ -619,19 +747,17 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   function renderViewbar() {
-    const active = document.activeElement;
-    const focusedDisclosure = viewbar.contains(active) && active.matches('.toolbar-disclosure') ? active.dataset.view : null;
     const item = ui.current, candidate = candidateOf(item), media = candidate.media, s = viewer.get();
     viewbar.hidden = !visual(media.kind) && !['text', 'model'].includes(media.kind);
-    if (viewbar.hidden) { viewbar.innerHTML = ''; return; }
+    if (viewbar.hidden) { viewbar.replaceChildren(); return; }
     const seg = (attr, options, current, title = '') => `<div class="seg"${title ? ` title="${esc(title)}"` : ''}>${options.map(([id, label]) => `<button type="button" data-${attr}="${esc(id)}" ${pressed(current === id)}>${esc(label)}</button>`).join('')}</div>`;
     const colorSwatches = [['neutral', t.bgNeutral, '#6b6b6b'], ['dark', t.bgDark, '#1a1a1a'], ['light', t.bgLight, '#d8d8d8']];
     if (media.kind === 'text') {
-      viewbar.innerHTML = `<div class="viewbar-row"><span class="faint">${esc(t.textScale)}</span>${seg('text-scale', [['1', '1×'], ['2', '2×']], String(ui.textScale))}</div>`;
+      updateSurface(viewbar, `<div class="viewbar-row"><span class="faint">${esc(t.textScale)}</span>${seg('text-scale', [['1', '1×'], ['2', '2×']], String(ui.textScale))}</div>`, candidate);
       return;
     }
     if (media.kind === 'model') {
-      viewbar.innerHTML = `<div class="viewbar-row">
+      updateSurface(viewbar, `<div class="viewbar-row">
         ${seg('model-mode', [['shaded', t.modelShaded], ['clay', t.modelClay], ['wire', t.modelWire], ['normals', t.modelNormals]], ui.modelMode || 'shaded')}
         <span class="divider"></span>
         ${seg('cam', [['front', t.camFront], ['side', t.camSide], ['top', t.camTop], ['iso', t.camIso]], null)}
@@ -640,7 +766,7 @@ function startApp(model, t, manifestSha, boundLink) {
         <button type="button" class="icon-btn" data-model-toggle="bounds" title="${esc(t.bounds)}" ${pressed(Boolean(ui.modelBounds))}>${icon('bounds')}</button>
         <button type="button" class="btn" data-model-toggle="turntable" ${pressed(Boolean(ui.modelTurntable))}>${esc(t.turntable)}</button>
         <span class="swatches" title="${esc(t.background)}">${colorSwatches.map(([id, label, color]) => `<button type="button" data-bg="${id}" title="${esc(label)}" style="background:${color}" ${pressed(s.bg === id)}></button>`).join('')}</span>
-        ${ui.modelInfo?.clips.length ? `<span class="divider"></span><select class="field" style="width:auto;height:28px" data-view="clip" title="${esc(t.clip)}"><option value="">${esc(t.noClip)}</option>${ui.modelInfo.clips.map(c => `<option>${esc(c)}</option>`).join('')}</select>` : ''}</div>`;
+        ${ui.modelInfo?.clips.length ? `<span class="divider"></span><select class="field" style="width:auto;height:28px" data-view="clip" title="${esc(t.clip)}"><option value="">${esc(t.noClip)}</option>${ui.modelInfo.clips.map(c => `<option>${esc(c)}</option>`).join('')}</select>` : ''}</div>`, candidate);
       return;
     }
     const sprite = media.kind === 'sprite', image = media.kind === 'image', spec = specFor(item);
@@ -651,7 +777,7 @@ function startApp(model, t, manifestSha, boundLink) {
       ...(media.slice ? [['slice', t.viewSlice]] : []),
       ...(spec.previewSizes?.length ? [['sizes', t.viewSizes]] : [])] : [];
     const channels = [['normal', t.channelNormal], ['alpha', t.channelAlpha], ['semi', t.channelSemi], ...(spec.palette?.length ? [['palette', t.channelPalette]] : [])];
-    const backdrops = [...review.backdrops.map(b => [`backdrop:${b.id}`, b.label || b.id, b.url]), ...(ui.backdrops.has('local') ? [['backdrop:local', t.bgImage, '']] : [])];
+    const backdrops = [...review.backdrops.map(b => [`backdrop:${b.id}`, b.label || b.id, b.url]), ...(ui.backdrops.has('backdrop:local') ? [['backdrop:local', t.bgImage, '']] : [])];
     const editable = annotatable(media) && ui.compare === 'off';
     const hasPivot = sprite && Array.isArray(media.pivot);
     const hasBounds = !['layers', 'tilemap'].includes(media.kind) && annotatable(media);
@@ -666,17 +792,17 @@ function startApp(model, t, manifestSha, boundLink) {
     const reference = others.find(c => c.id === ui.compareWith) || others[0];
     const compareSummary = [compareModes.find(([id]) => id === ui.compare)?.[1], ...(ui.compare !== 'off' && reference ? [reference.label || reference.id] : [])].join(' · ');
     const disclosure = (view, title, summary, expanded, controls) => `<button type="button" class="btn toolbar-disclosure" data-view="${view}" aria-expanded="${expanded}" aria-controls="${controls}"><span class="toolbar-title">${esc(title)}</span><span class="toolbar-action">${esc(expanded ? t.collapse : t.expand)}</span><span class="toolbar-summary">${esc(summary)}</span></button>`;
-    viewbar.innerHTML = `
+    updateSurface(viewbar, `
       <div class="viewbar-row">
       ${modes.length > 1 ? `${seg('mode', modes, s.mode, t.view)}<span class="divider"></span>` : ''}
       ${s.mode === 'lit' ? `<button type="button" class="btn" data-view="flip" ${pressed(s.flipY)} title="${esc(t.litHint)}">${esc(t.flipY)}</button><span class="divider"></span>` : ''}
       ${s.mode === 'slice' ? `<label class="toggle">${esc(t.sliceWidth)} <input type="range" min="1" max="6" step="0.25" value="${s.slice.x}" data-view="slice-x"></label><label class="toggle">${esc(t.sliceHeight)} <input type="range" min="1" max="6" step="0.25" value="${s.slice.y}" data-view="slice-y"></label><span class="divider"></span>` : ''}
       <button type="button" class="icon-btn" data-view="fit" title="${esc(t.fit)} (F)">${icon('fit')}</button>
       <div class="seg">${[1, 2, 4, 8].map(z => `<button type="button" data-zoom="${z}" ${pressed(!s.fitted && s.zoom === z)}>${z}×</button>`).join('')}</div>
-      <span class="zoom-label mono"></span>
+      <span class="zoom-label mono" data-readout="zoom"></span>
       <span class="divider"></span>
       <span class="swatches" title="${esc(t.background)} · ${esc(t.backdropDrop)}">${colorSwatches.map(([id, label, color]) => `<button type="button" data-bg="${id}" title="${esc(label)}" style="background:${color}" ${pressed(s.bg === id)}></button>`).join('')}<button type="button" data-bg="checker" title="${esc(t.bgChecker)}" class="sw-checker" ${pressed(s.bg === 'checker')}></button>${backdrops.map(([id, label, url]) => `<button type="button" data-bg="${esc(id)}" title="${esc(label)}" style="${url ? `background:center/cover url(&quot;${esc(url)}&quot;)` : 'background:var(--accent)'}" ${pressed(s.bg === 'image' && ui.backdrop === id)}></button>`).join('')}</span>
-      ${editable ? `<button type="button" class="btn" data-view="annotate" ${pressed(ui.annotating)} style="${ui.annotating ? 'border-color:var(--accent);color:var(--accent)' : ''}">${icon('annotate')}${esc(t.annotate)}</button>` : ''}
+      ${editable ? `<button type="button" class="btn" data-view="annotate" ${canEdit(item) ? '' : 'disabled'} ${pressed(ui.annotating)} style="${ui.annotating ? 'border-color:var(--accent);color:var(--accent)' : ''}">${icon('annotate')}${esc(t.annotate)}</button>` : ''}
       </div>
       <div class="viewbar-row viewbar-functions">
       ${disclosure('aids', t.displayAids, activeAids.join(t.listSeparator) || t.aidsOff, ui.expandedAids, 'viewbar-aids')}
@@ -700,28 +826,51 @@ function startApp(model, t, manifestSha, boundLink) {
         <span class="seg">${media.layers.map(l => `<button type="button" data-layer="${esc(l.id)}" ${pressed(!s.hiddenLayers.has(l.id))}>${esc(l.label || l.id)}</button>`).join('')}</span>
         <label class="toggle">${esc(t.parallax)} <input type="range" min="0" max="1" step="0.01" value="${s.parallax}" data-view="parallax"></label></div>` : ''}
       ${media.kind === 'tilemap' && s.a?.layers ? `<div class="viewbar-row">
-        <span class="seg">${s.a.layers.map(l => `<button type="button" data-layer="${esc(l.id)}" ${pressed(!s.hiddenLayers.has(l.id))}>${esc(l.label)}</button>`).join('')}</span></div>` : ''}`;
-    // A late media load can redraw the toolbar after the user has already collapsed it.
-    if (focusedDisclosure) $(`[data-view="${focusedDisclosure}"][aria-controls]`, viewbar)?.focus({ preventScroll: true });
+        <span class="seg">${s.a.layers.map(l => `<button type="button" data-layer="${esc(l.id)}" ${pressed(!s.hiddenLayers.has(l.id))}>${esc(l.label)}</button>`).join('')}</span></div>` : ''}`, candidate);
   }
 
   function renderTimeline() {
     const item = ui.current;
     if (!item) return;
-    const media = candidateOf(item).media, s = viewer.get();
+    const candidate = candidateOf(item), media = candidate.media;
     const frames = media.kind === 'sprite' ? media.frameCount : 0;
     timeline.hidden = frames < 2;
-    if (timeline.hidden) return;
+    if (timeline.hidden) { ui.transport = null; return; }
     const noted = new Set(currentAnnotations().map(n => n.frame));
-    const markers = new Map((media.markers || []).map(m => [m.frame, m.label]));
-    const duration = Math.round(frameDuration(media, s.frame));
-    timeline.innerHTML = `
-      <button type="button" class="icon-btn" data-time="play" title="${esc(s.playing ? t.pause : t.play)} (Space)">${icon(s.playing ? 'pause' : 'play')}</button>
+    if (ui.transport?.candidate !== candidate) {
+      const markers = new Map((media.markers || []).map(m => [m.frame, m.label]));
+      timeline.innerHTML = `
+      <button type="button" class="icon-btn" data-time="play"></button>
       <button type="button" class="icon-btn" data-time="prev" title="${esc(t.prevFrame)} (,)">${icon('prev')}</button>
       <button type="button" class="icon-btn" data-time="next" title="${esc(t.nextFrame)} (.)">${icon('next')}</button>
-      <div class="frames">${Array.from({ length: frames }, (_, i) => `<button type="button" data-frame="${i}" class="${[i === s.frame ? 'on' : '', markers.has(i) ? 'marked' : '', noted.has(i) ? 'noted' : ''].join(' ')}" title="${esc(markers.get(i) || '')}">${i + 1}</button>`).join('')}</div>
-      <span class="frame-label mono">F${s.frame + 1}/${frames} · ${duration}ms</span>
-      <div class="seg" title="${esc(t.speed)}">${[0.25, 0.5, 1].map(v => `<button type="button" data-speed="${v}" ${pressed(s.speed === v)}>${v}×</button>`).join('')}</div>`;
+      <div class="frames">${Array.from({ length: frames }, (_, i) => `<button type="button" data-frame="${i}" class="${markers.has(i) ? 'marked' : ''}" title="${esc(markers.get(i) || '')}">${i + 1}</button>`).join('')}</div>
+      <span class="frame-label mono"></span>
+      <div class="seg" title="${esc(t.speed)}">${[0.25, 0.5, 1].map(v => `<button type="button" data-speed="${v}">${v}×</button>`).join('')}</div>`;
+      ui.transport = { candidate, play: $('[data-time="play"]', timeline), label: $('.frame-label', timeline),
+        frames: Array.from(timeline.querySelectorAll('[data-frame]')), speeds: Array.from(timeline.querySelectorAll('[data-speed]')) };
+    }
+    ui.transport.frames.forEach((button, i) => button.classList.toggle('noted', noted.has(i)));
+    for (const button of ui.transport.speeds) button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === viewer.get().speed));
+    updateTransport();
+  }
+
+  function updateTransport() {
+    const controls = ui.transport, s = viewer.get();
+    if (!controls || !ui.current || candidateOf(ui.current) !== controls.candidate) return;
+    if (controls.playing !== s.playing) {
+      controls.playing = s.playing;
+      controls.play.title = (s.playing ? t.pause : t.play) + ' (Space)';
+      controls.play.setAttribute('aria-label', s.playing ? t.pause : t.play);
+      controls.play.innerHTML = icon(s.playing ? 'pause' : 'play');
+    }
+    if (controls.frame !== s.frame) {
+      controls.frames[controls.frame]?.classList.remove('on');
+      controls.frames[controls.frame]?.removeAttribute('aria-current');
+      controls.frame = s.frame;
+      controls.frames[s.frame]?.classList.add('on');
+      controls.frames[s.frame]?.setAttribute('aria-current', 'true');
+      controls.label.textContent = `F${s.frame + 1}/${controls.frames.length} · ${Math.round(frameDuration(controls.candidate.media, s.frame))}ms`;
+    }
   }
 
   function renderVersions() {
@@ -729,38 +878,46 @@ function startApp(model, t, manifestSha, boundLink) {
     versions.hidden = item.candidates.length < 2;
     if (versions.hidden) return;
     const current = candidateOf(item), { entry, stale } = entryState(item);
-    versions.innerHTML = `<span class="faint" style="align-self:center">${esc(t.candidates)}</span>` + item.candidates.map((c, i) => `
+    updateSurface(versions, `<span class="faint" style="align-self:center">${esc(t.candidates)}</span>` + item.candidates.map((c, i) => `
       <button type="button" class="version${c === current ? ' on' : ''}" data-candidate="${i}">
         ${thumb(item, c)}<span>${esc(c.label || c.id)}</span>${entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${entry.decision}"></span>` : ''}
-      </button>`).join('');
+      </button>`).join(''), item);
   }
 
   // Backdrops: manifest screenshots, or one image dropped on the stage for this session only.
-  async function useBackdrop(id) {
-    if (!ui.backdrops.has(id)) {
-      const source = review.backdrops.find(b => `backdrop:${b.id}` === id);
-      if (!source) return;
-      ui.backdrops.set(id, (await loadImage(source.url)).bitmap);
-    }
-    ui.backdrop = id;
-    viewer.set({ bg: 'image', backdrop: ui.backdrops.get(id) });
-    renderViewbar();
-  }
-  stage.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); });
-  stage.addEventListener('drop', async event => {
-    const file = [...(event.dataTransfer?.files || [])].find(f => f.type.startsWith('image/'));
-    if (!file) return;
-    event.preventDefault();
+  let backdropRequest = 0;
+  async function useBackdrop(id, file) {
+    const request = ++backdropRequest;
     try {
-      ui.backdrops.set('backdrop:local', await createImageBitmap(file));
-      await useBackdrop('backdrop:local');
+      let bitmap = ui.backdrops.get(id);
+      if (file) bitmap = await createImageBitmap(file);
+      else if (!bitmap) {
+        const source = review.backdrops.find(b => `backdrop:${b.id}` === id);
+        if (!source) return;
+        bitmap = (await loadImage(source.url)).bitmap;
+      }
+      if (request !== backdropRequest) { if (file) bitmap.close(); return; }
+      if (file) ui.backdrops.get(id)?.close();
+      ui.backdrops.set(id, bitmap);
+      ui.backdrop = id;
+      viewer.set({ bg: 'image', backdrop: bitmap });
+      renderViewbar();
     } catch (error) {
+      if (request !== backdropRequest) return;
       message.hidden = false;
       message.textContent = `${t.mediaFailed}: ${error.message || error}`;
     }
+  }
+  stage.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); });
+  stage.addEventListener('drop', event => {
+    const file = [...(event.dataTransfer?.files || [])].find(f => f.type.startsWith('image/'));
+    if (!file) return;
+    event.preventDefault();
+    void useBackdrop('backdrop:local', file);
   });
 
   function setAnnotating(on) {
+    if (on && (!ui.current || !canEdit(ui.current))) return;
     ui.annotating = on;
     viewer.set({ annotating: on });
     // A region binds to the frame on screen, so drawing happens on a paused frame.
@@ -795,15 +952,16 @@ function startApp(model, t, manifestSha, boundLink) {
     const show = v => (Array.isArray(v) ? v.map(show).join(', ') : v && typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a}: ${show(b)}`).join('\n') : String(v ?? '–'));
     Object.entries(item.meta || {}).forEach(([k, v]) => meta.push([k, show(v)]));
     const links = [{ label: t.open, url: media.url }, ...item.refs].filter(l => l.url);
-    inspector.innerHTML = `
-      <section class="section">
+    const note = entry?.candidateId === candidate.id ? entry.note : '';
+    updateSurface(inspector, `
+      <section class="section" data-section="item">
         <div><h2 class="item-title">${esc(item.title || item.id)}</h2><div class="item-sub mono">${esc(item.id)}${candidate.label ? ` · ${esc(candidate.label)}` : ''}</div></div>
         ${item.tags?.length ? `<div class="tags">${item.tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
         ${item.description ? `<div class="muted">${esc(item.description)}</div>` : ''}
         ${stale ? `<div class="notice">${esc(t.stale)}</div>` : ''}
         ${!ready ? `<div class="notice" role="status">${esc(verification ? t.bindingFailed : t.bindingPending)}</div>` : verification.state === 'unbound' ? `<div class="notice">${esc(t.bindingUnbound)}</div>` : ''}
       </section>
-      <section class="section">
+      <section class="section" data-section="decision">
         <h3>${esc(t.review)} · ${esc(candidate.label || candidate.id)}${decision ? `<button type="button" class="link-btn" data-act="clear">${esc(t.clear)}</button>` : ''}</h3>
         <div class="decisions">
           <button type="button" class="decision accept" data-decision="accept" ${ready ? '' : 'disabled'} ${pressed(decision === 'accept')}>${icon('check')}${esc(t.accept)}<kbd>A</kbd></button>
@@ -811,31 +969,31 @@ function startApp(model, t, manifestSha, boundLink) {
           <button type="button" class="decision reject" data-decision="reject" ${ready ? '' : 'disabled'} ${pressed(decision === 'reject')}>${icon('reject')}${esc(t.reject)}<kbd>X</kbd></button>
         </div>
         ${decision === 'revise' ? `<div class="seg" title="${esc(t.reviseMethod)}">${[['local', t.methodLocal], ['regenerate', t.methodRegenerate]].map(([id, label]) => `<button type="button" data-method="${id}" ${pressed(live.method === id)}>${esc(label)}</button>`).join('')}</div>` : ''}
-        <div class="tags">${aspectsFor(item).map(([id, label]) => `<button type="button" class="aspect" data-aspect="${esc(id)}" ${pressed(live?.aspects.includes(id))}>${esc(label)}</button>`).join('')}</div>
-        <textarea data-act="note" placeholder="${esc(t.notePlaceholder)}">${esc(live?.note || (stale ? entry.note : ''))}</textarea>
+        <div class="tags">${aspectsFor(item).map(([id, label]) => `<button type="button" class="aspect" data-aspect="${esc(id)}" ${ready ? '' : 'disabled'} ${pressed(live?.aspects.includes(id))}>${esc(label)}</button>`).join('')}</div>
+        <textarea data-act="note" ${ready ? '' : 'readonly'} placeholder="${esc(t.notePlaceholder)}">\n${esc(note || '')}</textarea>
       </section>
-      ${visual(media.kind) && annotatable(media) ? `<section class="section">
+      ${visual(media.kind) && annotatable(media) ? `<section class="section" data-section="annotations">
         <h3>${esc(t.annotations)} <span class="mono faint">${(live?.annotations || []).length}</span></h3>
         <div class="notes">${(live?.annotations || []).map((n, i) => `
           <div class="note">
             <span class="num" data-note="${i}" title="${n.frame !== null && n.frame !== undefined ? `F${n.frame + 1}` : ''}">${i + 1}</span>
-            <div><div class="meta">${n.frame !== null && n.frame !== undefined ? `F${n.frame + 1} · ` : ''}x${n.x} y${n.y} · ${n.w}×${n.h}</div><textarea data-note-text="${i}" placeholder="${esc(t.annotationPlaceholder)}">${esc(n.text)}</textarea></div>
+            <div><div class="meta">${n.frame !== null && n.frame !== undefined ? `F${n.frame + 1} · ` : ''}x${n.x} y${n.y} · ${n.w}×${n.h}</div><textarea data-note-text="${i}" placeholder="${esc(t.annotationPlaceholder)}">\n${esc(n.text)}</textarea></div>
             <button type="button" class="icon-btn" data-note-remove="${i}" title="${esc(t.removeAnnotation)}">${icon('reject')}</button>
           </div>`).join('') || `<div class="faint">${esc(ui.compare === 'off' ? t.noAnnotations : t.annotationsCompare)}</div>`}</div>
       </section>` : ''}
-      <section class="section">
+      <section class="section" data-section="checks">
         <h3>${esc(t.checks)}<button type="button" class="link-btn" data-act="rerun">${icon('run')}</button></h3>
         <div class="checks" data-checks><div class="faint">${esc(t.pending)}</div></div>
       </section>
-      <section class="section">
+      <section class="section" data-section="info">
         <h3>${esc(t.info)}</h3>
         <dl class="kv">${meta.map(([k, v, raw]) => `<dt>${esc(k)}</dt><dd>${raw ? v : esc(v)}</dd>`).join('')}</dl>
         ${links.length ? `<div class="tags">${links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || l.url)}</a>`).join(' · ')}</div>` : ''}
       </section>
-      <section class="section">
+      <section class="section" data-section="general">
         <h3>${esc(t.generalNote)}</h3>
-        <textarea data-act="general" placeholder="${esc(t.generalPlaceholder)}">${esc(draft.general)}</textarea>
-      </section>`;
+        <textarea data-act="general" placeholder="${esc(t.generalPlaceholder)}">\n${esc(draft.general)}</textarea>
+      </section>`, candidate);
     const result = cachedResult(checkKey(item, candidate));
     if (result) renderChecks(result);
   }
@@ -851,13 +1009,15 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   function renderTopbar() {
+    if (!inspector.isConnected) return;
     const decided = items.filter(i => decisionOf(i)).length;
     $('.progress .bar span', app).style.width = `${items.length ? (decided / items.length) * 100 : 0}%`;
     $('.progress .count', app).textContent = `${decided}/${items.length}`;
     const state = $('.draft-state', app);
-    state.classList.toggle('unavailable', !storageOk);
-    $('.dot', state).className = `dot ${storageOk ? 'info' : 'fail'}`;
-    $('.label', state).textContent = storageOk ? t.draftOnly : t.draftUnavailable;
+    state.classList.toggle('unavailable', !storageOk || storageConflict);
+    state.classList.toggle('conflict', storageConflict);
+    $('.dot', state).className = `dot ${storageOk && !storageConflict ? 'info' : 'fail'}`;
+    $('.label', state).textContent = !storageOk ? t.draftUnavailable : storageConflict ? t.draftConflict : t.draftOnly;
   }
 
   // ---------- export ----------
@@ -877,8 +1037,7 @@ function startApp(model, t, manifestSha, boundLink) {
       manifestSha256: manifestSha, exportedAt: new Date().toISOString(), storage: 'browser-draft', writtenBack: false, general: draft.general, entries };
   }
 
-  function markdown() {
-    const data = feedback();
+  function markdown(data) {
     const lines = [`# ${review.title || review.id} — ${t.exportFeedback}`, '', `- ${t.baseline}: ${review.baseline?.label || '–'}`, `- manifest sha256: \`${manifestSha}\``, `- ${data.exportedAt}`, `- ${t.exportNotice}`, ''];
     const section = (title, list) => {
       if (!list.length) return;
@@ -904,15 +1063,16 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function openExport() {
     const dialog = $('[data-dialog="export"]', app);
-    const text = ui.exportMode === 'json' ? JSON.stringify(feedback(), null, 2) : markdown();
-    dialog.innerHTML = `
+    const snapshot = feedback();
+    const text = ui.exportMode === 'json' ? JSON.stringify(snapshot, null, 2) : markdown(snapshot);
+    updateSurface(dialog, `
       <div class="dialog-head"><h2>${esc(t.exportTitle)}</h2>
         <div class="seg">${[['json', t.exportJson], ['md', t.exportMarkdown]].map(([id, label]) => `<button type="button" data-export-mode="${id}" ${pressed(ui.exportMode === id)}>${esc(label)}</button>`).join('')}</div>
         <button type="button" class="icon-btn" data-close title="${esc(t.close)}">${icon('reject')}</button></div>
-      <div class="dialog-body"><div class="export-summary">${['accept', 'revise', 'reject'].map(status => `<span>${esc(t[status])} <strong>${feedback().entries.filter(e => e.decision === status).length}</strong></span>`).join('')}<span>${esc(t.staleExport)} <strong>${feedback().entries.filter(e => e.stale).length}</strong></span></div><div class="review-summary">${feedback().entries.filter(e => e.decision === 'revise' || e.decision === 'reject').map(e => `<p><strong>${esc(e.title)}</strong> · ${esc(e.candidateId)}${e.note ? ` — ${esc(e.note)}` : ''}</p>`).join('')}</div><div class="muted">${esc(t.exportNotice)}</div><pre>${esc(text)}</pre></div>
+      <div class="dialog-body"><div class="export-summary">${['accept', 'revise', 'reject'].map(status => `<span>${esc(t[status])} <strong>${snapshot.entries.filter(e => e.decision === status).length}</strong></span>`).join('')}<span>${esc(t.staleExport)} <strong>${snapshot.entries.filter(e => e.stale).length}</strong></span></div><div class="review-summary">${snapshot.entries.filter(e => e.decision === 'revise' || e.decision === 'reject').map(e => `<p><strong>${esc(e.title)}</strong> · ${esc(e.candidateId)}${e.note ? ` — ${esc(e.note)}` : ''}</p>`).join('')}</div><div class="muted">${esc(t.exportNotice)}</div><pre>${esc(text)}</pre></div>
       <div class="dialog-foot"><span class="faint copy-state"></span><span class="spacer"></span>
         <button type="button" class="btn" data-export="copy">${esc(t.copy)}</button>
-        <button type="button" class="btn primary" data-export="download">${icon('download')}${esc(t.download)}</button></div>`;
+        <button type="button" class="btn primary" data-export="download">${icon('download')}${esc(t.download)}</button></div>`);
     dialog.onclick = async event => {
       const target = event.target.closest('button');
       if (!target) return;
@@ -1018,6 +1178,7 @@ function startApp(model, t, manifestSha, boundLink) {
     if (d.zoom) { viewer.zoomTo(Number(d.zoom)); return renderViewbar(); }
     if (d.bg) {
       if (d.bg.startsWith('backdrop:')) return void useBackdrop(d.bg);
+      backdropRequest++;
       viewer.set({ bg: d.bg });
       if (candidateOf(item).media.kind === 'model') modelView().then(view => view.set({ background: BACKGROUND_COLORS[d.bg] }));
       return renderViewbar();
@@ -1059,7 +1220,7 @@ function startApp(model, t, manifestSha, boundLink) {
   app.addEventListener('input', event => {
     const target = event.target, d = target.dataset, item = ui.current;
     if (d.act === 'search') { ui.filter.q = target.value.trim().toLowerCase(); return buildRows(); }
-    if (d.act === 'general') { draft.general = target.value; return save(); }
+    if (d.act === 'general') { draft.general = target.value; return save(generalField); }
     if (d.view === 'parallax') return viewer.set({ parallax: Number(target.value) });
     if (d.view === 'slice-x' || d.view === 'slice-y') {
       const slice = { ...viewer.get().slice, [d.view === 'slice-x' ? 'x' : 'y']: Number(target.value) };
@@ -1078,7 +1239,7 @@ function startApp(model, t, manifestSha, boundLink) {
   // Text edits record one undo step when they start, not on every keystroke.
   app.addEventListener('focusin', event => {
     const d = event.target.dataset;
-    if (ui.current && (d.act === 'note' || d.noteText !== undefined)) ui.undo.push({ id: ui.current.id, before: clone(draft.entries[ui.current.id]) });
+    if (ui.current && canEdit(ui.current) && (d.act === 'note' || d.noteText !== undefined)) ui.undo.push({ id: ui.current.id, before: clone(draft.entries[ui.current.id]) });
   });
   list.addEventListener('scroll', paintRows, { passive: true });
   list.addEventListener('keydown', event => {
@@ -1090,13 +1251,13 @@ function startApp(model, t, manifestSha, boundLink) {
   new ResizeObserver(paintRows).observe(list);
   window.addEventListener('pagehide', () => {
     clearTimeout(ui.saveTimer);
-    try { localStorage.setItem(storageKey, JSON.stringify(draft)); } catch { /* The visible storage state already explains a failed save. */ }
+    persistDraft();
   });
 
   window.addEventListener('keydown', event => {
-    if ($('dialog[open]', app)) return;
+    if (!inspector.isConnected || $('dialog[open]', app)) return;
     const tag = event.target.tagName;
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) { if (event.key === 'Escape') event.target.blur(); return; }
+    if (['INPUT', 'TEXTAREA', 'SELECT', 'VIDEO', 'AUDIO'].includes(tag) || event.target.isContentEditable) { if (event.key === 'Escape') event.target.blur(); return; }
     if (event.key === ' ' && event.target.closest('button')) return; // Keep native Space activation of toolbar controls.
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); return undo(); }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1130,6 +1291,10 @@ function startApp(model, t, manifestSha, boundLink) {
     const item = items.find(entry => entry.id === id);
     const index = candidate === null ? -1 : item?.candidates.findIndex(entry => entry.id === candidate);
     if ((id !== null && !item) || (candidate !== null && (!item || index < 0))) {
+      ui.stageGeneration++;
+      viewer.clear();
+      audioView.stop();
+      videoView.stop();
       boot(`${t.loadFailed}\nThe linked review item or candidate is unavailable.`, true);
       return { invalid: true };
     }
@@ -1137,6 +1302,7 @@ function startApp(model, t, manifestSha, boundLink) {
     return { item };
   }
   window.addEventListener('hashchange', () => {
+    if (!inspector.isConnected) { location.reload(); return; }
     const linked = hashSelection();
     if (linked.item) select(linked.item);
   });

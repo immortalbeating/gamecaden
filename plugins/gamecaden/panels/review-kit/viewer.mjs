@@ -369,17 +369,18 @@ export function createViewer(host, hooks = {}) {
     }
     hooks.onPixel?.(readPixel(Math.floor(at.x), Math.floor(at.y)));
   });
-  const release = () => {
+  const release = (event) => {
     if (state.drawing) {
       const d = state.drawing;
       state.drawing = null;
-      if (d.w >= 1 && d.h >= 1) hooks.onAnnotate?.({ frame: d.frame, x: d.x, y: d.y, w: d.w, h: d.h });
+      if (event.type === 'pointerup' && d.w >= 1 && d.h >= 1) hooks.onAnnotate?.({ frame: d.frame, x: d.x, y: d.y, w: d.w, h: d.h });
     }
     pointer = null;
     dirty = true;
   };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('lostpointercapture', release);
   canvas.addEventListener('pointerleave', () => hooks.onPixel?.(null));
   canvas.addEventListener('dblclick', () => api.fit());
   canvas.addEventListener('wheel', event => {

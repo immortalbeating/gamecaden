@@ -58,6 +58,14 @@ For several already-known read requests, pass `--requests FILE` instead of `--re
 
 Calls lasting over five seconds report the current phase and elapsed time on stderr at most once per ten seconds, then total duration. Short calls stay silent; `--quiet-progress` suppresses feedback. Stdout remains JSON. Progress uses timers and existing stage transitions, without extra file reads or diagnostic files; detailed file/byte tracing remains a troubleshooting activity.
 
+### Project-pinned I/O
+
+Some project launchers pin an installed package by path, version and manifest digest. When project guidance needs the current version, link to the binding the launcher reads. A working pin continues to serve requests even when another version is installed.
+
+When adopting or repairing a caller pinned to a Claude Code cache, copy [gamecaden_binding_diagnostics.py](../scripts/gamecaden_binding_diagnostics.py) beside that caller. Invoke `migration_hint(package_root, package_version, project_root)` only when the pinned directory is missing. If all pinned resources matched but the inventory has extra files, pass the complete set of unexpected paths as `unexpected_files`. A `None` result keeps the original error. Manifest mismatches, changed resources and missing individual files keep their integrity diagnostics.
+
+The helper recognizes Claude's retirement marker and checks its local install registry for a matching replacement. It names a version only when the applicable scope identifies one existing cache directory. Propagate a returned `binding_migration_required` hint once on UTF-8 stderr and stop before dispatch. After the authorized [binding repair](../skills/init/references/adoption.md#project-rebind), resume any previously pending write through its original request and receipt checks. A successful binding takes the usual path without consulting the host registry.
+
 <a id="2-实际能力"></a>
 ## 2. Actual capabilities
 

@@ -21,7 +21,31 @@ python scripts/check.py --suite distribution
 
 The entry point and `--help` define actual suites. Contract checks verify interfaces/file relationships; core regression checks I/O, governance, source models and review entries; distribution checks builds, integrity, installation, and recovery. Before release, run the complete suite and retain the environment, commands, actual results, and uncovered scope. Material-language behavior requires inspecting actual generated documents, including headings/labels, not only response language or tool exit codes.
 
-Run the optional isolated overview and review browser checks in a maintenance environment with Playwright and Chromium installed using `python -B -X utf8 -m unittest discover -s tests -p "test_*browser.py" -v`. They report an explicit skip when the optional browser is unavailable. Inspect actual raster output separately for visual or physical-device acceptance.
+For panel changes and releases that include them, also run the real-browser suite in a maintenance environment with Playwright and its Chromium installed:
+
+```sh
+python -B -X utf8 scripts/check.py --suite panels
+```
+
+The suite opens prepared pages with isolated browser storage. It fails on skipped cases or an empty run. The Panel interactions CI workflow runs it for changes to either panel, their entry helpers or the browser tests. The package integrity and distribution checks run separately. Game projects need these browser dependencies only if they run the toolkit maintenance tests.
+
+When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
+
+## 0.4.3 release validation — 2026-11-30
+
+On Linux with Python 3.12, `python -B -X utf8 scripts/check.py --suite all` ran 244 core, 58 distribution and 37 JavaScript cases. The six Windows-specific cases skipped on Linux passed on Windows with Python 3.14.5, together with all 13 binding diagnostic cases. On Windows, `python -B -X utf8 scripts/check.py --suite panels` ran 48 isolated Chromium cases with Playwright 1.63.0 and the workflow dependencies, with no skips.
+
+Independent Windows builds produced identical archives. The 195-file package digest is `a026fb61223e9cfd047fcc941d83354aca6b0c72cc7087705bc7dc17e0287c3e`. The ZIP SHA-256 is `2fbc2740246868079a963265d55dae04d3aa136560488a681517e3123aa60785`. Each archived resource was also read back and compared with the release manifest.
+
+### Panel interaction regressions
+
+The 0.4.2 release ran actual browser interactions. Its sprite tests did not hold a pressed transport control across a frame transition. On that release the original button disappeared before release, the click was lost and playback continued. The same held press now pauses on the first attempt in Chromium, Chrome and Firefox. The full browser suite runs in Chromium.
+
+The first interaction pass ran 38 Windows browser cases with no skips. An isolated interpreter without Playwright produced a nonzero exit as intended. Repository checks ran 243 core cases, 45 distribution cases and 37 JavaScript cases. Three Windows file-link cases skipped for lack of permission and passed separately on a Linux filesystem.
+
+Regression fixtures also exercise delayed thumbnail and source responses, candidate changes and undo, drafts during failed verification, conflicting edits in separate tabs, media teardown, cancelled regions, and overview refresh during keyboard activation and editing. The overview covers revision-bound tool requests, feedback ownership, and refreshing a delivery deep link. The multi-tab cases save in a controlled order.
+
+Ten further browser cases exercise tool recovery with a stopped overview, a new session on the same port, changed project or target bindings, an idle tab and an unavailable or mismatched Web build. Reconnection preserves the editor and requires a fresh user gesture for launch or index update. Both popup handoff and the fallback link are checked. The Windows browser suite ran all 48 cases without a skip. The repository checks ran 244 core cases, 45 distribution cases and 37 JavaScript cases, including a changed prepared declaration on a cached overview.
 
 ## 0.4.2 release validation — 2026-11-29
 

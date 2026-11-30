@@ -169,7 +169,10 @@ class OverviewSession:
         self.snapshot = None
 
     def overview(self):
-        return self.refresh() if self.snapshot is None else self.snapshot
+        if self.snapshot is None:
+            return self.refresh()
+        self.entry.check_revision()
+        return self.snapshot
 
     def preflight(self, report):
         report_path(self.entry.root, report)

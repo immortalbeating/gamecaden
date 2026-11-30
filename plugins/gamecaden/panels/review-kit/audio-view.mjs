@@ -115,8 +115,8 @@ export function createAudioView(host, t) {
 
   return {
     async show(media) {
-      const current = ++token;
       stop();
+      const current = ++token;
       sound = null;
       loopBox.checked = Boolean(media.loop);
       time.textContent = '';
@@ -128,7 +128,7 @@ export function createAudioView(host, t) {
       draw();
     },
     toggle() { if (sound) voices.length ? stop() : start(); },
-    stop,
-    destroy() { stop(); context?.close(); }
+    stop() { ++token; stop(); sound = null; time.textContent = ''; draw(); },
+    destroy() { ++token; stop(); sound = null; context?.close(); }
   };
 }

@@ -46,9 +46,68 @@ const homeWords = {
 };
 let data, page = 'overview', detail = null, lang = 'en', timer;
 let workFilter = 'all', issueFilter = 'all';
-let launching = false;
+const recoveryWords = {
+  en: {
+    reconnect:'Reconnect overview', disconnected:'Reconnection needed', retry:'Try again', opening:'Opening',
+    offline:'The overview service is disconnected. Reopen the project overview with its launcher, then reconnect here.',
+    expired:'This page’s session is no longer valid. Reconnect to the current overview, then select the tool again.',
+    foreign:'This address no longer identifies the same project. Open the original project’s overview launcher.',
+    entryChanged:'The prepared overview has changed. Reopen it with the project launcher, then reconnect here.',
+    webDown:'The play service did not provide its build ID. Start or check the project’s play service, then try again.',
+    identityInvalid:'The play service returned an invalid build ID. Check its registered identity endpoint.',
+    playStart:'The project launcher could not start the play service. Check the launcher and try again.',
+    portConflict:'Another service occupies the registered port. Check which service is running before trying again.',
+    buildChanged:'The build does not match the registered baseline. Check the delivery version before opening it.',
+    reviewChanged:'The registered review content is unavailable or has changed. Check the delivery and its binding, then try again.',
+    sourceChanged:'This selection or its source has changed. Refresh the snapshot, then choose the target again.',
+    connected:'Overview reconnected. Select the tool to open it.',
+    wait:'This target already has a request in progress.'
+  },
+  'zh-CN': {
+    reconnect:'重新连接总览', disconnected:'需要重新连接', retry:'重试', opening:'正在打开',
+    offline:'总览服务已断开。请用项目的总览启动器重新打开，再点此处重新连接。',
+    expired:'此页的会话已失效。请重新连接当前总览，再选择要打开的工具。',
+    foreign:'这个地址对应的项目已变化。请用原项目的总览启动器重新打开。',
+    entryChanged:'总览入口的配置已变化。请用项目启动器重新打开，再重新连接。',
+    webDown:'无法读取试玩服务的构建标识。请启动或检查项目的试玩服务，再重试。',
+    identityInvalid:'试玩服务返回的构建标识无效。请检查登记的构建标识地址。',
+    playStart:'项目启动器未能启动试玩服务。请检查试玩启动器，再重试。',
+    portConflict:'登记的端口由其他服务占用。请核对端口上的服务，再重试。',
+    buildChanged:'当前构建与登记的基线不一致。请核对本轮交付版本后再打开。',
+    reviewChanged:'登记的审阅内容不可用或已变化。请核对交付和入口绑定，再重试。',
+    sourceChanged:'选用的目标或来源已变化。请更新摘要，再选择要打开的目标。',
+    connected:'总览已重新连接，请选择要打开的工具。',
+    wait:'这个目标的请求正在处理中。'
+  }
+};
+const activeLaunches = new Set(), toolFailures = new Map();
+let feedbackTarget = null, connectionIssue = null, fetchingSnapshot = false, failureId = 0;
+// The local host can retire after fifteen idle minutes. A returned tab checks once, on use.
+const idleRecheckMs = 15 * 60 * 1000;
+let lastContact = 0, resumeProbe = null;
+let sourceRequest = 0, pointerDown = false, activationKey = false, pendingSnapshot = null, renderCount = 0, noticeVersion = 0, activeSource = null, refreshMainPending = false;
+function flushSnapshot() {
+  if (pendingSnapshot === null || pointerDown || activationKey) return;
+  const expected = pendingSnapshot;
+  pendingSnapshot = null;
+  setTimeout(() => {
+    if (pointerDown || activationKey) { pendingSnapshot = expected; return; }
+    applySnapshot(expected.noticeVersion, expected.previousRevision, expected.sourceInvalidated, expected.reconnected);
+  }, 0);
+}
+document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+for (const event of ['pointerup', 'pointercancel']) document.addEventListener(event, () => {
+  pointerDown = false; flushSnapshot();
+}, true);
+document.addEventListener('keydown', event => {
+  if ((event.key === ' ' || event.key === 'Enter') && event.target.closest('button, summary, a')) activationKey = true;
+}, true);
+document.addEventListener('keyup', event => {
+  if (event.key === ' ' || event.key === 'Enter') { activationKey = false; flushSnapshot(); }
+}, true);
+window.addEventListener('blur', () => { pointerDown = false; activationKey = false; flushSnapshot(); });
 const $ = selector => document.querySelector(selector);
-const t = key => words[lang][key] || homeWords[lang][key] || key;
+const t = key => words[lang][key] || homeWords[lang][key] || recoveryWords[lang][key] || key;
 const section = key => Array.isArray(data?.sections?.[key]) ? data.sections[key] : [];
 const tool = key => Array.isArray(data?.tools?.[key]) ? data.tools[key] : [];
 const display = value => value == null || value === '' ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -75,6 +134,7 @@ function icon(name) {
   return graphic;
 }
 function msg(message, url = '', persistent = false) {
+  noticeVersion++;
   const notice = $('#notice');
   notice.replaceChildren(el('span', '', message));
   if (url) {
@@ -86,17 +146,132 @@ function msg(message, url = '', persistent = false) {
   if (!url && !persistent) timer = setTimeout(() => notice.replaceChildren(), 7000);
 }
 async function request(url, options) {
-  const response = await fetch(url, options);
+  let response;
+  try { response = await fetch(url, options); }
+  catch { throw Object.assign(new Error(t('offline')), {code:'overview_unreachable'}); }
   let body;
-  try { body = await response.json(); } catch { throw Error(String(response.status)); }
-  if (!response.ok) throw Error(body.message || body.error || response.status);
+  try { body = await response.json(); }
+  catch { throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'}); }
+  if (!response.ok) throw Object.assign(new Error(body.message || body.error || response.status), {code:body.error, status:response.status});
+  lastContact = Date.now();
   return body;
 }
+
+function recovery(error) {
+  const codes = {
+    overview_unreachable:'offline', forbidden:'expired', unexpected_overview:'foreign', entry_changed:'entryChanged',
+    web_identity_unavailable:'webDown', build_changed:'buildChanged', web_identity_invalid:'identityInvalid',
+    port_conflict:'portConflict', play_start_failed:'playStart',
+    review_changed:'reviewChanged', review_missing:'reviewChanged', candidate_missing:'reviewChanged',
+    revision_conflict:'sourceChanged', content_changed:'sourceChanged', metadata_changed:'sourceChanged',
+    report_missing:'sourceChanged', report_changed:'sourceChanged', target_missing:'sourceChanged'
+  };
+  const reason = codes[error.code];
+  const session = ['offline','expired','foreign','entryChanged'].includes(reason);
+  const snapshot = reason === 'sourceChanged';
+  return {reason, text:reason ? t(reason) : `${t('error')}: ${error.message}`, action:session ? 'reconnect' : snapshot ? 'refresh' : 'retry'};
+}
+
+function rememberConnection(issue) {
+  if (issue.action !== 'reconnect') return;
+  connectionIssue = issue;
+  $('#refresh').textContent = t('reconnect');
+  $('#tools-caption').textContent = t('disconnected');
+}
+function checkProject(snapshot, previous) {
+  if (!previous.project?.key || snapshot?.project?.key !== previous.project.key ||
+      typeof snapshot.token !== 'string' || !snapshot.token || typeof snapshot.revision !== 'string' || !snapshot.revision) {
+    throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
+  }
+}
+function checkAfterIdle() {
+  if (resumeProbe || !data || connectionIssue || fetchingSnapshot || Date.now() - lastContact < idleRecheckMs) return resumeProbe;
+  const previous = data;
+  resumeProbe = request('/api/overview', {cache:'no-store'}).then(next => {
+    if (data !== previous || fetchingSnapshot) return;
+    checkProject(next, previous);
+    if (next.token !== previous.token) throw Object.assign(new Error(t('expired')), {code:'forbidden'});
+  }).catch(error => {
+    if (data !== previous || fetchingSnapshot) return;
+    const issue = recovery(error);
+    rememberConnection(issue);
+    msg(issue.text, '', true);
+    return issue;
+  }).finally(() => { resumeProbe = null; });
+  return resumeProbe;
+}
+window.addEventListener('focus', () => { if (!document.hidden) checkAfterIdle(); });
+window.addEventListener('pageshow', event => { if (event.persisted) checkAfterIdle(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAfterIdle(); });
+
+function toolKey(kind, id) {
+  return JSON.stringify([kind === 'graph-refresh' ? 'graph' : kind, id]);
+}
+function toolButton(label, kind, target, cls = '') {
+  const control = button(label, () => launch(kind, target, control), cls);
+  control.dataset.toolKey = toolKey(kind, target.id);
+  control.dataset.toolAction = kind;
+  control.dataset.toolFingerprint = target.fingerprint || '';
+  return control;
+}
+function clearFailure(key) {
+  const failure = toolFailures.get(key);
+  if (!failure) return;
+  if (failure.trigger?.getAttribute('aria-describedby') === failure.text.id) failure.trigger.removeAttribute('aria-describedby');
+  if (failure.box.contains(document.activeElement) && failure.trigger?.isConnected) failure.trigger.focus({preventScroll:true});
+  failure.box.remove();
+  toolFailures.delete(key);
+}
+function placeFailure(key, failure) {
+  if (!failure.trigger.isConnected) {
+    const controls = [...document.querySelectorAll('[data-tool-action]')].filter(node =>
+      node.dataset.toolKey === key && node.dataset.toolAction === failure.kind);
+    const next = controls.find(node => Boolean(node.closest('aside')) === failure.inTools) || controls[0];
+    if (!next) return;
+    failure.trigger = next;
+  }
+  failure.trigger.setAttribute('aria-describedby', failure.text.id);
+  if (failure.trigger.nextElementSibling !== failure.box) failure.trigger.after(failure.box);
+}
+function restoreFailures() {
+  for (const [key, failure] of toolFailures) {
+    const current = tool(failure.box.dataset.toolFeedback).find(row => row.id === failure.target.id);
+    if (!current || current.fingerprint !== failure.target.fingerprint) clearFailure(key);
+    else placeFailure(key, failure);
+  }
+}
+function toolError(kind, target, trigger, issue) {
+  const group = kind === 'graph-refresh' ? 'graph' : kind, key = toolKey(kind, target.id);
+  rememberConnection(issue);
+  let failure = toolFailures.get(key);
+  if (!failure) {
+    const box = el('div', 'tool-feedback'), text = el('p');
+    text.id = 'tool-error-' + (++failureId);
+    box.dataset.toolFeedback = group;
+    box.dataset.targetId = target.id;
+    box.dataset.state = 'error';
+    const fix = button('', () => {
+      if (failure.issue.action === 'retry') return launch(failure.kind, failure.target, failure.trigger);
+      void refreshSnapshot(failure.issue.action === 'reconnect', failure);
+    }, 'link');
+    box.append(text, fix);
+    failure = {box, text, fix};
+    toolFailures.set(key, failure);
+  }
+  if (failure.trigger && failure.trigger !== trigger) failure.trigger.removeAttribute('aria-describedby');
+  Object.assign(failure, {kind, target, trigger, issue, inTools:Boolean(trigger.closest('aside'))});
+  failure.text.textContent = issue.text;
+  failure.fix.textContent = t(issue.action);
+  placeFailure(key, failure);
+  msg(issue.text);
+}
 function navigate(next) {
+  sourceRequest++;
   if (new URLSearchParams(location.search).has('delivery')) history.replaceState(null, '', location.pathname);
   page = next; detail = null; render(); $('#main').focus();
 }
 function back() {
+  sourceRequest++;
   if (detail?.type === 'delivery') return navigate('deliveries');
   detail = detail?.previous || null; render(); $('#main').focus();
 }
@@ -134,12 +309,12 @@ function graphFacts(target) {
     facts.append(el('span', '', target.requested_paths
       ? `${t('checkedPaths')} · ${target.sampled_paths}/${target.requested_paths}` : t('noSamples')));
   }
-  facts.append(button(t('graphRefresh'), () => launch('graph-refresh', target), 'link'));
+  facts.append(toolButton(t('graphRefresh'), 'graph-refresh', target, 'link'));
   return facts;
 }
 function renderTools() {
   const root = $('#tools'); root.replaceChildren();
-  $('#tools-title').textContent = t('tools'); $('#tools-caption').textContent = t('separate');
+  $('#tools-title').textContent = t('tools'); $('#tools-caption').textContent = t(connectionIssue ? 'disconnected' : 'separate');
   const any = ['play','review','graph'].some(key => tool(key).length);
   document.querySelector('aside').hidden = !any;
   document.querySelector('.layout').classList.toggle('no-tools', !any);
@@ -152,7 +327,8 @@ function renderTools() {
       select.append(...toolContents(key, t('chooseReview') + ' · ' + targets.length));
       picker.append(select);
       for (const target of targets) {
-        const option = button(target.title, () => launch('review', target), 'review-option');
+        const option = toolButton(target.title, 'review', target, 'review-option');
+        option.dataset.identity = JSON.stringify(['review', target.id, target.fingerprint]);
         if (target.current) option.append(el('small', 'badge', t('currentRound')));
         picker.append(option);
       }
@@ -169,14 +345,17 @@ function renderTools() {
       root.append(choose);
       continue;
     }
-    const item = button('', () => launch(key, preferred), 'tool');
+    const item = toolButton('', key, preferred, 'tool');
     item.setAttribute('aria-label', `${t(key)} · ${preferred.title}`);
+    item.dataset.identity = JSON.stringify([key, preferred.id, preferred.fingerprint]);
     const [graphic, copy] = toolContents(key, preferred.title);
     copy.append(el('small', 'tool-status', key === 'graph' && preferred.status === 'ready'
       ? t('graphReady') : targetStatus(preferred)));
     item.append(graphic, copy);
-    root.append(item);
-    if (key === 'graph') root.append(graphFacts(preferred));
+    const entry = el('div', 'tool-entry');
+    entry.append(item);
+    if (key === 'graph') entry.append(graphFacts(preferred));
+    root.append(entry);
   }
 }
 function targetStatus(target) {
@@ -185,45 +364,110 @@ function targetStatus(target) {
     stale:'索引需更新', unindexed:'尚未建立索引', unknown:'索引可用 · 时效未知'};
   return labels[target.status] || display(target.message || target.status);
 }
-async function launch(kind, target) {
-  if (launching) return;
-  launching = true;
+async function launch(kind, target, trigger) {
+  const key = toolKey(kind, target.id);
+  const probe = checkAfterIdle();
+  const issue = probe && await probe;
+  if (activeLaunches.has(key)) { msg(t('wait')); return; }
+  if (connectionIssue || issue) { toolError(kind, target, trigger, connectionIssue || issue); return; }
+  const group = kind === 'graph-refresh' ? 'graph' : kind;
+  const current = tool(group).find(item => item.id === target.id);
+  if (!current || !target.fingerprint || current.fingerprint !== target.fingerprint) {
+    msg(t('stale'), '', true); return;
+  }
+  activeLaunches.add(key);
+  trigger.setAttribute('aria-busy', 'true');
+  const launchProjectKey = data.project?.key, sessionToken = data.token;
   let reserved = null;
   try {
-    const pending = lang === 'zh-CN' ? '正在打开' : 'Opening';
-    msg(`${pending} ${target.title || target.id}…`, '', true);
+    const pending = `${t('opening')} ${target.title || target.id}…`;
+    msg(pending, '', true);
     if (target.opens_url === true) {
       reserved = window.open('about:blank', '_blank');
-      if (reserved) reserved.opener = null;
+      if (reserved) {
+        reserved.opener = null;
+        try {
+          reserved.document.title = pending;
+          if (reserved.document.body) reserved.document.body.textContent = pending;
+        } catch { /* Some browser hosts restrict access to their new tab. */ }
+      }
     }
     const result = await request('/api/launch', {method:'POST', headers:{'Content-Type':'application/json','X-Gamecaden-Token':data.token}, body:JSON.stringify({tool:kind,id:target.id,revision:data.revision})});
+    if (data.token !== sessionToken || data.project?.key !== launchProjectKey ||
+        !tool(group).some(row => row.id === target.id && row.fingerprint === target.fingerprint)) {
+      if (reserved && !reserved.closed) reserved.close();
+      msg(t('sourceChanged'), '', true);
+      return;
+    }
     let fallback = '';
     if (result.url) {
       const url = new URL(result.url, location.href);
       if (!['http:','https:'].includes(url.protocol)) throw Error('Invalid URL');
-      if (reserved && !reserved.closed) reserved.location.href = url.href;
-      else fallback = url.href;
+      if (reserved && !reserved.closed) {
+        try { reserved.location.href = url.href; }
+        catch { fallback = url.href; }
+      } else fallback = url.href;
     } else if (reserved && !reserved.closed) reserved.close();
+    clearFailure(key);
     msg(result.message || result.status, fallback);
-    if (kind === 'play') showLaunchFeedback({...target, fingerprint:result.fingerprint || target.fingerprint});
+    if (kind === 'play') showLaunchFeedback({...target, fingerprint:result.fingerprint || target.fingerprint}, launchProjectKey);
   } catch (error) {
     if (reserved && !reserved.closed) reserved.close();
-    msg(`${t('error')}: ${error.message}`);
+    if (data.token !== sessionToken) msg(t('connected'));
+    else if (tool(group).some(row => row.id === target.id && row.fingerprint === target.fingerprint)) {
+      toolError(kind, target, trigger, recovery(error));
+    } else msg(t('sourceChanged'), '', true);
   } finally {
-    launching = false;
+    activeLaunches.delete(key);
+    trigger.removeAttribute('aria-busy');
   }
 }
-function showLaunchFeedback(target) {
+function showLaunchFeedback(target, projectKey) {
+  feedbackTarget = {target, projectKey};
+  restoreLaunchFeedback();
+}
+function restoreLaunchFeedback() {
+  if (!feedbackTarget) return;
+  const {target, projectKey} = feedbackTarget;
+  const current = tool('play').find(item => item.id === target.id);
+  if (!projectKey || data.project?.key !== projectKey || !current || current.fingerprint !== target.fingerprint) {
+    feedbackTarget = null;
+    document.querySelectorAll('[data-launch-feedback]').forEach(node => node.remove());
+    return;
+  }
   const host = $('#launch-feedback') || $('#notice');
+  if (host.id === 'notice') clearTimeout(timer);
+  const identity = JSON.stringify([projectKey, target.id, target.fingerprint]);
+  const old = host.querySelector('[data-launch-feedback]');
+  if (old?.dataset.launchFeedback === identity) return;
+  if (old) old.remove();
   const control = button(`${t('afterLaunch')} · ${target.title || target.id}`, () => draftEditor(target), 'link');
+  control.dataset.launchFeedback = identity;
   host.append(control);
-  clearTimeout(timer);
 }
 async function showSource(row) {
+  const requestId = ++sourceRequest, originRender = renderCount;
+  activeSource = {requestId, originRender};
   try {
     const source = await request(`/api/source?id=${encodeURIComponent(row.id)}&revision=${encodeURIComponent(data.revision)}`);
+    if (requestId !== sourceRequest || renderCount !== originRender) return;
     detail = {type:'source', row:source, previous:detail}; render(); $('#main').focus();
-  } catch (error) { msg(`${t('stale')} ${error.message}`); }
+  } catch (error) {
+    if (requestId === sourceRequest && renderCount === originRender) {
+      const issue = recovery(error);
+      rememberConnection(issue);
+      msg(issue.action === 'reconnect' ? issue.text : `${t('stale')} ${error.message}`, '', issue.action === 'reconnect');
+    }
+  }
+  finally {
+    if (activeSource?.requestId === requestId) {
+      activeSource = null;
+      if (refreshMainPending) {
+        refreshMainPending = false;
+        if (renderCount === originRender && !detail) render();
+      }
+    }
+  }
 }
 function sourceView(main, row) {
   main.append(button('← '+t('back'), back, 'link'), el('h1','',row.title || row.path || row.id));
@@ -291,7 +535,7 @@ function targetDetails(parent, target) {
   if (target.baseline) parent.append(el('p','muted',`${t('baseline')}: ${display(target.baseline)}`));
   if (target.message || target.status) parent.append(el('p','muted',targetStatus(target)));
   const actions = el('div','actions');
-  actions.append(button(`${t('launch')} ${target.title || t('play')}`, () => launch('play',target),'primary'));
+  actions.append(toolButton(`${t('launch')} ${target.title || t('play')}`, 'play', target, 'primary'));
   const report = reportFor(target);
   if (report) actions.append(button(t('report'), () => showSource(report),'link'));
   parent.append(actions);
@@ -320,14 +564,14 @@ function delivery(parent) {
   }
   const actions = el('div', 'actions round-actions');
   if (target) {
-    const play = button(t('playRound'), () => launch('play', target), 'primary');
+    const play = toolButton(t('playRound'), 'play', target, 'primary');
     play.prepend(icon('launch'));
     play.title = target.title;
     actions.append(play);
     if (target.status === 'unavailable') focus.append(el('p', 'diagnostic', targetStatus(target)));
   }
   if (review) {
-    const open = button(t('reviewRound'), () => launch('review', review), target ? '' : 'primary');
+    const open = toolButton(t('reviewRound'), 'review', review, target ? '' : 'primary');
     open.prepend(icon('layers'));
     open.title = review.title;
     actions.append(open);
@@ -375,6 +619,7 @@ function factSource(fact) {
 }
 function openingFact(fact, label) {
   const details = el('details', 'opening-fact');
+  details.dataset.identity = JSON.stringify(['opening-fact', label, fact.source_id || '', label === t('assessment') ? fact.text : '']);
   const summary = el('summary');
   if (label) summary.append(el('strong', 'fact-label', label));
   summary.append(el('span', 'fact-text', fact.text));
@@ -502,7 +747,7 @@ function sourceDiagnostics(main) {
   const box = el('details','diagnostic');
   box.append(el('summary', '', t('diagnostics')));
   if (originals.size) {
-    const group = el('details');
+    const group = el('details', 'diagnostic-sources');
     group.append(el('summary', '', `${t('originalSources')} (${originals.size})`), originalSourceList(originals));
     box.append(group);
   }
@@ -533,7 +778,7 @@ function assetView(main,row) {
   for (const candidate of candidates) {
     const box = el('div','version'); box.append(el('strong','',candidate.id || t('unknown')));
     for (const value of [candidate.version, candidate.manifest]) if (value) box.append(el('p','muted',display(value)));
-    for (const entry of tool('review').filter(x => meta.id && candidate.id && x.asset === meta.id && x.candidate === candidate.id)) box.append(button(`${t('review')} · ${entry.title || entry.id}`,()=>launch('review',entry)));
+    for (const entry of tool('review').filter(x => meta.id && candidate.id && x.asset === meta.id && x.candidate === candidate.id)) box.append(toolButton(`${t('review')} · ${entry.title || entry.id}`, 'review', entry));
     main.append(box);
   }
   heading(main,t('uses'));
@@ -548,14 +793,16 @@ function deliveryView(main,row) {
   main.append(button(t('report'),()=>showSource(row),'link'));
   if (row.image) main.append(reportFigure(row));
   for (const target of tool('play').filter(x => x.report === row.path)) targetDetails(main,target);
-  for (const target of tool('review').filter(x => x.report === row.path)) main.append(button(`${t('review')} · ${target.title || target.id}`,()=>launch('review',target)));
+  for (const target of tool('review').filter(x => x.report === row.path)) main.append(toolButton(`${t('review')} · ${target.title || target.id}`, 'review', target));
   playtestSummary(main,row);
   const feedback = el('div'); feedback.id='launch-feedback'; main.append(feedback);
 }
-function drafts() {
-  try { const value = JSON.parse(localStorage.getItem('gamecaden-overview-drafts-v2') || '[]'); return Array.isArray(value) ? value : []; }
-  catch { return []; }
+function readDrafts() {
+  const value = JSON.parse(localStorage.getItem('gamecaden-overview-drafts-v2') || '[]');
+  if (!Array.isArray(value)) throw Error('Invalid draft storage');
+  return value;
 }
+function drafts() { try { return readDrafts(); } catch { return []; } }
 function projectDrafts() { return data?.project?.key ? drafts().filter(draft => draft.projectKey === data.project.key) : []; }
 function draftKey(target) { return JSON.stringify([data.project.key,target.id,target.baseline ?? null,target.fingerprint]); }
 function storeDrafts(value) { localStorage.setItem('gamecaden-overview-drafts-v2',JSON.stringify(value)); }
@@ -567,7 +814,9 @@ function draftView(main,target) {
   main.append(button('← '+t('back'),back,'link'),el('h1','',t('draft')),
     el('p','muted',`${t('target')}: ${target.title || target.id} · ${t('baseline')}: ${display(target.baseline) || t('noBaseline')}`),el('p','muted',t('unwritten')));
   if (!data.project?.key || !target.fingerprint) { main.append(el('p','diagnostic',t('missingKey'))); return; }
+  const projectKey = data.project.key, project = data.project.id;
   const key = draftKey(target), existing = projectDrafts().find(item => item.key === key);
+  let original = JSON.stringify(existing ?? null);
   const sceneLabel = el('label','',t('scene')); sceneLabel.htmlFor = 'draft-scene';
   const scene = el('input'); scene.id='draft-scene'; scene.maxLength=256; scene.value=existing?.scene || '';
   const label = el('label','',t('draft')); label.htmlFor='draft-text';
@@ -576,9 +825,15 @@ function draftView(main,target) {
   const actions = el('div','actions');
   actions.append(button(t('save'),()=>{
     try {
-      const items = drafts().filter(item => item.key !== key);
-      items.push({key,projectKey:data.project.key,project:data.project.id,target:{id:target.id,title:target.title,baseline:target.baseline ?? null,fingerprint:target.fingerprint},scene:scene.value,text:input.value,writtenBack:false});
-      storeDrafts(items); nav(); msg(t('saved'));
+      const current = tool('play').find(item => item.id === target.id);
+      if (data.project?.key !== projectKey || !current || current.fingerprint !== target.fingerprint ||
+          (current.baseline ?? null) !== (target.baseline ?? null)) throw Error(t('stale'));
+      const stored = readDrafts();
+      if (JSON.stringify(stored.find(item => item.key === key) ?? null) !== original) throw Error(t('stale'));
+      const items = stored.filter(item => item.key !== key);
+      const saved = {key,projectKey,project,target:{id:target.id,title:target.title,baseline:target.baseline ?? null,fingerprint:target.fingerprint},scene:scene.value,text:input.value,writtenBack:false};
+      items.push(saved);
+      storeDrafts(items); original = JSON.stringify(saved); nav(); msg(t('saved'));
     } catch (error) { msg(`${t('error')}: ${error.message}`); }
   },'primary'));
   main.append(actions);
@@ -596,13 +851,20 @@ function showDrafts(main) {
       const payload = {projectKey:draft.projectKey,project:draft.project,target:draft.target,scene:draft.scene,text:draft.text,writtenBack:false};
       const url = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
       const link = el('a'); link.href=url; link.download='gamecaden-play-feedback.json'; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }),button(t('delete'),()=>{storeDrafts(drafts().filter(item => item.key !== draft.key)); render();}));
+    }),button(t('delete'),()=>{
+      try {
+        const stored = readDrafts();
+        if (JSON.stringify(stored.find(item => item.key === draft.key) ?? null) !== JSON.stringify(draft)) throw Error(t('stale'));
+        storeDrafts(stored.filter(item => item.key !== draft.key)); render();
+      } catch (error) { msg(`${t('error')}: ${error.message}`); }
+    }));
     node.append(actions); box.append(node);
   }
   main.append(box);
 }
-function render() {
+function renderChrome() {
   nav(); renderTools();
+  if (toolFailures.size) queueMicrotask(restoreFailures);
   $('#project').textContent = data.project?.name || data.project?.id || '';
   const snapshotTime = data.generated_at ? new Date(data.generated_at).toLocaleString(lang) : '';
   const bound = currentTarget() || tool('review').find(target => target.current);
@@ -611,8 +873,12 @@ function render() {
   $('#revision').hidden = !report;
   $('#snapshot').textContent = snapshotTime ? `${t('snapshot')} · ${snapshotTime}` : t('snapshot');
   $('#snapshot').title = display(data.revision);
-  $('#refresh').textContent = t('refresh'); document.documentElement.lang = lang;
+  $('#refresh').textContent = t(connectionIssue ? 'reconnect' : 'refresh'); document.documentElement.lang = lang;
   $('#nav').setAttribute('aria-label', lang === 'zh-CN' ? '项目页面' : 'Project pages');
+}
+function render() {
+  renderCount++;
+  renderChrome();
   const main = $('#main'); main.replaceChildren();
   if (detail?.type === 'source') return sourceView(main,detail.row);
   if (detail?.type === 'asset') return assetView(main,detail.row);
@@ -633,6 +899,7 @@ function render() {
   else list(main,section(page));
 }
 function renderSnapshot() {
+  sourceRequest++;
   lang = data.language === 'zh-CN' ? 'zh-CN' : 'en';
   detail = null;
   const requested = new URLSearchParams(location.search).get('delivery');
@@ -654,14 +921,122 @@ async function load() {
   catch (error) { $('#main').replaceChildren(el('p','diagnostic',`${t('error')}: ${error.message}`)); }
   finally { refresh.disabled = false; }
 }
-$('#refresh').addEventListener('click',async()=>{
+// Restore only uniquely identified controls; never match changed targets by position.
+function interactionKey(node) {
+  const item = node.closest('.home-item');
+  const context = item?.querySelector('.record-link, strong')?.textContent || '';
+  if (node.dataset.toolAction) {
+    const surface = node.closest('aside') ? 'sidebar' : node.closest('.versions') ? 'version' : 'main';
+    return JSON.stringify(['tool', surface, node.dataset.toolAction, node.dataset.toolKey, node.dataset.toolFingerprint]);
+  }
+  if (node.tagName === 'DETAILS') {
+    if (node.dataset.identity) return JSON.stringify(['details', node.dataset.identity]);
+    const stable = ['review-picker', 'versions', 'goal-conditions', 'diagnostic', 'diagnostic-sources', 'outcome-plan'];
+    const kind = stable.find(name => node.classList.contains(name));
+    return JSON.stringify(['details', kind || node.className, context,
+      kind ? '' : node.querySelector(':scope > summary')?.textContent]);
+  }
+  if (node.dataset.identity) return JSON.stringify(['target', node.dataset.identity]);
+  const owner = node.closest('details');
+  if (node.tagName === 'SUMMARY' && owner) return JSON.stringify(['summary', interactionKey(owner)]);
+  return JSON.stringify(['control', node.tagName, node.id, node.className, context,
+    owner ? interactionKey(owner) : '', node.getAttribute('aria-label') || node.textContent]);
+}
+function interactionSnapshot() {
+  const details = [...document.querySelectorAll('details[open]')].map(interactionKey);
+  const focused = document.activeElement;
+  const focus = focused?.matches('button, summary, a, input, textarea') ? interactionKey(focused) : null;
+  return {details, focus};
+}
+function restoreInteraction(state) {
+  const details = [...document.querySelectorAll('details')];
+  for (const key of state.details) {
+    const matches = details.filter(node => interactionKey(node) === key);
+    if (matches.length === 1) matches[0].open = true;
+  }
+  if (state.focus) {
+    const matches = [...document.querySelectorAll('button, summary, a, input, textarea')]
+      .filter(node => interactionKey(node) === state.focus);
+    if (matches.length === 1 && matches[0].isConnected) matches[0].focus({preventScroll:true});
+  }
+}
+function sourceInCurrentView() {
+  return activeSource && activeSource.requestId === sourceRequest && activeSource.originRender === renderCount;
+}
+function applySnapshot(noticeAtRefresh, previousRevision, sourceInvalidated, reconnected) {
+  const interaction = interactionSnapshot();
+  lang = data.language === 'zh-CN' ? 'zh-CN' : 'en';
+  let missingDetail = false, reboundDetail = false;
+  if (detail?.type === 'delivery' || detail?.type === 'asset') {
+    const rows = section(detail.type === 'delivery' ? 'deliveries' : 'assets');
+    const identity = detail.type === 'delivery' ? detail.row.path : detail.row.id;
+    const matches = identity ? rows.filter(row => detail.type === 'delivery'
+      ? row.path === identity : row.id === identity) : [];
+    if (matches.length === 1) {
+      detail = {...detail, row:matches[0]};
+      reboundDetail = true;
+      render();
+    } else { missingDetail = true; renderChrome(); }
+  } else if (detail || sourceInCurrentView()) {
+    renderChrome();
+    if (sourceInCurrentView()) refreshMainPending = true;
+  } else { refreshMainPending = false; render(); }
+  restoreInteraction(interaction);
+  if (missingDetail || noticeVersion === noticeAtRefresh) {
+    const staleDetail = detail && detail.type !== 'draft' && !reboundDetail && previousRevision !== data.revision;
+    msg(missingDetail ? (detail.type === 'delivery' ? deliveryWords[lang].missing : t('stale')) :
+      sourceInvalidated ? t('stale') : staleDetail ? (lang === 'zh-CN' ? '摘要已更新。请重新打开详情以读取最新来源。' :
+      'Snapshot refreshed. Reopen this detail to read the latest source.') : t(reconnected ? 'connected' : 'updated'), '', missingDetail);
+  }
+  restoreLaunchFeedback();
+}
+async function refreshSnapshot(reconnect = false, originFailure = null) {
   if (!data) return load();
+  if (fetchingSnapshot) return;
+  fetchingSnapshot = true;
+  const refresh = $('#refresh'), previous = data, refreshNoticeVersion = noticeVersion;
+  refresh.disabled = true;
+  let reconnected = reconnect || Boolean(connectionIssue);
+  let rejectedSession = ['expired', 'entryChanged'].includes(connectionIssue?.reason);
+  const collect = token => request('/api/refresh', {method:'POST',headers:{'Content-Type':'application/json','X-Gamecaden-Token':token},body:'{}'});
   try {
-    $('#refresh').disabled=true;
-    data=await request('/api/refresh',{method:'POST',headers:{'Content-Type':'application/json','X-Gamecaden-Token':data.token},body:'{}'});
-    if (renderSnapshot()) msg(t('updated'));
-    else msg(deliveryWords[lang].missing, '', true);
-  } catch (error) { msg(`${t('error')}: ${error.message}`); }
-  finally { $('#refresh').disabled=false; }
-});
+    let next;
+    if (!reconnected) {
+      try {
+        next = await collect(previous.token);
+      } catch (error) {
+        if (error.code !== 'forbidden') throw error;
+        reconnected = true;
+        rejectedSession = true;
+      }
+    }
+    // A fresh snapshot carries the current session. Opening a tool always needs another user gesture.
+    if (reconnected) {
+      next = await request('/api/overview', {cache:'no-store'});
+      checkProject(next, previous);
+      // Older hosts can return the cached snapshot even after rejecting its entry or token.
+      if (rejectedSession && next.token === previous.token) next = await collect(next.token);
+    }
+    checkProject(next, previous);
+    data = next;
+    connectionIssue = null;
+    refresh.textContent = t('refresh');
+    const changed = previous.revision !== next.revision || previous.token !== next.token;
+    const sourceInvalidated = sourceInCurrentView() && changed;
+    if (changed) sourceRequest++;
+    for (const [key, failure] of toolFailures) {
+      if (failure.issue.action === 'reconnect' || (failure.issue.action === 'refresh' && (changed || failure === originFailure))) clearFailure(key);
+    }
+    pendingSnapshot = {previousRevision:previous.revision, sourceInvalidated, noticeVersion:refreshNoticeVersion, reconnected};
+    flushSnapshot();
+  } catch (error) {
+    const issue = recovery(error);
+    if (originFailure) toolError(originFailure.kind, originFailure.target, originFailure.trigger, issue);
+    else { rememberConnection(issue); msg(issue.text, '', true); }
+  } finally {
+    fetchingSnapshot = false;
+    refresh.disabled = false;
+  }
+}
+$('#refresh').addEventListener('click', () => refreshSnapshot());
 load();

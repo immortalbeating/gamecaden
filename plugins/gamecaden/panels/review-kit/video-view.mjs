@@ -40,8 +40,8 @@ export function createVideoView(host, t, hooks = {}) {
 
   const api = {
     async show(next) {
+      api.stop();
       const current = ++token;
-      video.pause();
       media = next;
       loopBox.checked = video.loop = Boolean(next.loop);
       time.textContent = '';
@@ -49,10 +49,10 @@ export function createVideoView(host, t, hooks = {}) {
       if (current !== token) return;
       video.src = loaded.src;
     },
-    toggle() { if (video.src) video.paused ? video.play() : video.pause(); },
+    toggle() { if (video.src) video.paused ? video.play().catch(() => paint()) : video.pause(); },
     // Steps whole frames at the declared rate; seeking to the frame centre avoids landing on a boundary.
     step(n) { video.pause(); video.currentTime = Math.max(0, Math.min(video.duration || 0, (frameIndex() + n + 0.5) / fps())); },
-    stop() { video.pause(); }
+    stop() { ++token; video.pause(); video.removeAttribute('src'); video.load(); media = null; paint(); }
   };
   playButton.onclick = () => api.toggle();
   host.querySelector('[data-act="back"]').onclick = () => api.step(-1);

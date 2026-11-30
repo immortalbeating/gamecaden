@@ -30,6 +30,8 @@ During delivery, register the selected current version and preserve historical v
 
 When delivering a round, check the relevant entry and share its exact delivery detail or prepared launcher with the user. Include the playable version, what to try and where to leave feedback when applicable. Report unavailable targets with the corresponding recovery action.
 
+When the project serves a Web build on demand, connect its existing local starter to the bound play action and verify the build after wake-up. Keep overview reading and unrelated tools available while the build service is stopped. See [overview tool recovery](../panels/overview/README.md) for connection and target failures.
+
 Use the default report location above for new rounds. For a retained report at an existing project path, register its stable scope, round, and original path in the [overview target declaration](../panels/overview/README.md#register-retained-reports). Point all of that round's tool targets at the same report. Bind each target to its own build or manifest version. Keep original evidence at its maintained path and link it from the report. Index formal records and exclude verified tool-output directories as described in [source registration](workspace.md#2-portable-fields).
 
 When first adopting an overview or investigating slow refreshes, check its [source scope and refresh cost](../panels/overview/README.md#source-scope-and-refresh-cost). Confirm the formal identities and maintained entry documents before excluding producer outputs, then measure affected operations on representative project sources.

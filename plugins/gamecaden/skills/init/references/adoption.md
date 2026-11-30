@@ -52,7 +52,14 @@ Modify confirmed invalid mappings or links, preserving unrelated conventions. Wh
 
 When repairing primary document responsibilities has been requested, organize affected documents under adopt and align original sources; ordinary continuation does not automatically become full-project repair because a new entrypoint is absent. Package updates do not independently migrate projects or change original fact owners.
 
-Report a package/binding update as such. Claim adoption of changed behavior only after checking affected project rules and tool entrypoints within the requested scope.
+<a id="project-rebind"></a>
+### Rebinding a project tool
+
+When the project is switching its installed Gamecaden package, use its existing binding and effective entrypoints.
+
+1. Verify the selected package's identity, version and contents against its release manifest. Change the path, version and manifest digest together in the binding the caller actually reads. Check the configured interpreter if the tool requirements changed. For a project-owned caller pinned to a host cache, follow [project-pinned I/O](../../../shared/local-io.md#project-pinned-io).
+2. In active guidance that repeats the **current installed version**, point to the binding instead. Typical locations are the effective host guide and the project index. An explicit compatibility limit is a project decision and needs review only if the new package crosses it. Receipts, prior handoffs and frozen deliveries retain the version used at the time.
+3. Apply the changes relevant to this project's adopted features. Refresh an affected launcher or prepared entry and check its normal use. Confirm the I/O binding with a minimal read through the project entrypoint. If a binding failure was an active blocker, update its current status after the corresponding route succeeds. Report which behavior was verified and where.
 
 <a id="migrate只移交获授权范围"></a>
 ## migrate: transfer only authorized scope

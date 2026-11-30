@@ -33,7 +33,7 @@ Read [Workspace conventions](../../shared/workspace.md). Start from the user-spe
 - When a new directory has no runtime entrypoint, explicitly retain unknowns. Intended engines and future features are target materials, not verified runtime capabilities.
 - Do not guess multiple candidate roots or conflicting authoritative sources from directory names/times. Continue useful read-only identification; clarify only when a write target needs deciding.
 
-Read [Adoption and handover reference](references/adoption.md) for old projects, conflicts, repair or migrate branches; simple new projects do not load all migration details in advance.
+Read the [adoption and handover reference](references/adoption.md) for existing projects, conflicts, repair or migration. When switching the package used by a project tool, follow [binding repair](references/adoption.md#project-rebind) to synchronize its effective entrypoints.
 
 When adoption involves game material responsibilities or using derived views, handle only relevant sources under [Material responsibilities](../../shared/material-requirements.md) and [Source reading](../../shared/source-reading.md); mapping does not equal adoption.
 

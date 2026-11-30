@@ -20,15 +20,20 @@ sys.path.insert(0, str(ROOT / 'tests'))
 def run(command):
     return subprocess.run(command, cwd=ROOT).returncode == 0
 
-def regression(pattern):
+def regression(pattern, *, require_complete=False):
     suite = unittest.TestLoader().discover(str(ROOT / 'tests'), pattern=pattern)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
+    if require_complete and (not result.testsRun or result.skipped):
+        print("Incomplete panel run. Install Playwright, its Chromium and the browser fixture dependencies.", file=sys.stderr)
+        return False
     return result.wasSuccessful()
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--suite', choices=['all', 'core', 'distribution'], default='all')
+    parser.add_argument('--suite', choices=['all', 'core', 'distribution', 'panels'], default='all')
     args = parser.parse_args()
+    if args.suite == 'panels':
+        return 0 if regression('test_*browser.py', require_complete=True) else 1
     spec = importlib.util.spec_from_file_location('distribution', BUNDLE / 'scripts/gamecaden.py')
     dist = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dist)

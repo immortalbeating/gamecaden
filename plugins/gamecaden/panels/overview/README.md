@@ -6,6 +6,10 @@ The home page draws the player experience from Vision and the current goal from 
 
 Reopening while the local service is running reuses its in-memory summary. A new service process reads the registered sources again. Refresh remains explicit, and ordinary page navigation uses the loaded summary.
 
+The local overview can stop after 15 idle minutes. An old tab checks the connection when it returns from a long absence or next opens a tool. A failed action keeps its explanation and recovery control beside the selected target. If the host stopped, reopen the project's overview launcher and choose **Reconnect overview**. A connection to the same project preserves the current page and play-feedback editor. Select a tool again to open it or to request an index update. A changed build or review binding calls for checking the delivery version and refreshing the snapshot.
+
+For a local Web build whose service stops when idle, its project adapter can call the project's existing noninteractive launcher on a verified play request. Check the registered target, local service identity and port ownership, start or reuse that service, then verify the served build ID before returning the URL. Opening the overview and checking a snapshot should work independently of that service. Exercise cold start, reuse and an occupied port when adopting this arrangement.
+
 ### Source scope and refresh cost
 
 Roadmap milestones may have a planned outcome, a recorded judgment with outstanding conditions, or a separate overall assessment. The overview preserves those distinctions and links back to the source. Registered external files are grouped by source instead of counted as structured records. The Assets page links registered original ledgers even when they have no structured asset rows. Opening a supported original text is bounded to 8 MiB and checks its source revision.

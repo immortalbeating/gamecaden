@@ -1,8 +1,8 @@
 # Installation, Updates, and Standalone Use
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.4.2; published versions retain their original content. The former account address remains only as a GitHub compatibility redirect. See [repository migration](repository-migration.md) for switching existing installations.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.4.3; published versions retain their original content. The former account address remains only as a GitHub compatibility redirect. See [repository migration](repository-migration.md) for switching existing installations.
 
-0.4.2 refines the overview and review kit, brainstorm alignment, isolated Web playtesting and native CBM Lens integration. Existing record identities and schema v1 remain supported; new v1 presentation fields are optional. Package upgrades do not rewrite project guidance or prepared entries. Reprepare affected overview and review entries, verify their bindings, and retain frozen rounds at their original baselines.
+0.4.3 updates the overview and review kit. Refresh the current prepared entries at their existing browser origins and verify their project-specific actions. Keep frozen review manifests and baselines. For a project that pins its I/O tools, follow the [binding repair](../plugins/gamecaden/skills/init/references/adoption.md#project-rebind).
 
 0.4.0 added the project overview, independent review kit, delivery preflight, collection exclusions and AR execution shorthand. The former live panel, HTTP host and bridge are retired: migrate their launchers to the corresponding prepared entries. Upgrade all workspace readers before adopting collection `exclude`. Existing record identities, Task paths, schema v1 and operation receipt formats retain their supported readers. Pinned older tags retain their corresponding contracts. The system needs Python 3.12+ with venv support; the first local-tool invocation automatically prepares independent dependencies.
 
@@ -34,7 +34,7 @@ The first step refreshes the installation source, and the second installs the pl
 
 ### Pinned Versions and Switching Update Methods
 
-For reproducibility or stable pinned use, specify a tag, for example `codex plugin marketplace add immortalbeating/gamecaden --ref v0.4.2`. Refreshing a pinned tag still reads that tag rather than automatically moving to later released tags; deliberate upgrades require changing the target version.
+For reproducibility or stable pinned use, specify a tag, for example `codex plugin marketplace add immortalbeating/gamecaden --ref v0.4.3`. Refreshing a pinned tag still reads that tag rather than automatically moving to later released tags; deliberate upgrades require changing the target version.
 
 If previously registered with `--ref v0.1.0`, explicitly replace the old marketplace registration before switching to the default branch:
 
@@ -117,6 +117,8 @@ When directories already contain files, check ownership and differences first; o
 ## Installation, Project Adoption, and Runtime Tools
 
 Installation provides discovery entry points. Project adoption is usually completed by an explicit request such as `Use Gamecaden init to adopt this project`; effective project guidance supports later natural continuation. Choose either plugin or standalone installation to avoid duplicate discovery of the same package in one host.
+
+Projects that pin a tool to an installed package carry that pin through a host update. To switch a project, verify the selected package, update its existing binding, and check the affected entrypoints during the same [binding repair](../plugins/gamecaden/skills/init/references/adoption.md#project-rebind).
 
 Skill bodies require no Python. Plugin or npx installation supplies resources and discovery entry points; before actual project adoption or first local I/O, separately check and prepare an independent environment under [tool readiness and invocation](../plugins/gamecaden/shared/local-io.md#1-environment-and-invocation). The bundled launcher requires Python 3.12+, and the first tool invocation may automatically prepare dependencies; read-only consultation or init inspect does not automatically install or write project guidance. See the [optional review kit](../plugins/gamecaden/panels/review-kit/README.md). Installation validation from the earlier round is not model behavior, game execution, or human acceptance.
 

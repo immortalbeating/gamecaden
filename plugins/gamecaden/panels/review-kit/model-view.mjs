@@ -141,12 +141,16 @@ export function createModelView(host) {
     camera.updateProjectionMatrix();
   }
 
+  let active = false;
   function loop() {
     raf = requestAnimationFrame(loop);
-    if (!host.isConnected || host.closest('[hidden]')) return;
     const delta = clock.getDelta();
-    mixer?.update(delta);
-    if (root && state.turntable) root.rotation.y += delta * 0.6;
+    if (!host.isConnected || host.closest('[hidden]')) { active = false; return; }
+    // Discard time spent detached or hidden, including the first frame after returning.
+    const elapsed = active ? delta : 0;
+    active = true;
+    mixer?.update(elapsed);
+    if (root && state.turntable) root.rotation.y += elapsed * 0.6;
     controls.update();
     renderer.render(scene, camera);
   }

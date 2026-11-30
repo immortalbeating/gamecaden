@@ -36,7 +36,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 @unittest.skipUnless(importlib.util.find_spec('playwright'), 'Optional Playwright environment required')
-class ReviewBrowser(unittest.TestCase):
+class ReviewBrowserFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
@@ -87,6 +87,166 @@ class ReviewBrowser(unittest.TestCase):
         value = json.loads(self.page.locator('dialog[open] pre').inner_text())
         self.page.locator('dialog[open] [data-close]').click()
         return value['entries'][0]
+
+    def press_across(self, locator, while_pressed):
+        locator.scroll_into_view_if_needed()
+        point = locator.evaluate('el => {const b = el.getBoundingClientRect(); return [b.x + b.width/2, b.y + b.height/2]}')
+        self.page.mouse.move(*point)
+        self.page.mouse.down()
+        try:
+            while_pressed()
+        finally:
+            self.page.mouse.up()
+
+
+class ReviewBrowser(ReviewBrowserFixture):
+    def test_sprite_transport_survives_a_frame_tick_and_keeps_keyboard_focus(self):
+        self.manifest({'kind': 'sprite', 'url': 'image.png', 'frameWidth': 2, 'frameHeight': 8,
+                       'frameCount': 4, 'fps': 8, 'loop': True})
+        self.opened()
+        play = self.page.locator('[data-time=play]')
+        def next_tick():
+            frame = self.page.locator('[data-frame].on').get_attribute('data-frame')
+            self.page.wait_for_function("f => document.querySelector('[data-frame].on').dataset.frame !== f", arg=frame)
+        self.press_across(play, next_tick)
+        self.assertEqual(play.get_attribute('title'), 'Play (Space)')
+        self.assertTrue(play.evaluate('b => document.activeElement === b'))
+        paused = self.page.locator('.frame-label').inner_text()
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.locator('.frame-label').inner_text(), paused)
+        self.page.keyboard.press('Space')
+        next_tick()
+        self.press_across(self.page.locator('[data-frame="2"]'), next_tick)
+        self.assertEqual(self.page.locator('[data-frame].on').get_attribute('data-frame'), '2')
+        self.assertEqual(play.get_attribute('title'), 'Play (Space)')
+        self.page.locator('[data-time=prev]').click()
+        self.page.locator('[data-time=next]').click()
+        self.assertEqual(self.page.locator('[data-frame].on').get_attribute('data-frame'), '2')
+        speed = self.page.locator('[data-speed="0.5"]')
+        speed.focus()
+        self.page.keyboard.press('Space')
+        self.assertEqual(speed.get_attribute('aria-pressed'), 'true')
+
+    def test_thumbnail_completion_during_a_queue_or_candidate_press(self):
+        for target in ('queue', 'version'):
+            with self.subTest(target=target):
+                self.manifest({'kind': 'image', 'url': 'image.png'})
+                path = self.root / 'review-manifest.json'
+                value = json.loads(path.read_text(encoding='utf-8'))
+                extra = {'id': 'later', 'media': {'kind': 'image', 'url': 'later.png'}}
+                value['items'][0]['candidates'].append(extra)
+                value['items'].append({'id': 'other', 'candidates': [extra]})
+                path.write_text(json.dumps(value), encoding='utf-8')
+                requests = []
+                self.page.route('**/later.png', lambda route: requests.append(route))
+                self.opened()
+                self.page.wait_for_function("document.querySelector('[data-index=\"1\"]') !== null")
+                who = self.page.locator('[data-index="1"]' if target == 'queue' else '[data-candidate="1"]')
+                def thumbnail_arrives():
+                    self.assertTrue(requests)
+                    requests[0].fulfill(body=self.image, content_type='image/png')
+                    self.page.locator('[data-index="1"] .thumb img').wait_for()
+                self.press_across(who, thumbnail_arrives)
+                self.assertIn('item=other' if target == 'queue' else 'candidate=later', self.page.url)
+                self.page.unroute('**/later.png')
+
+    def test_toolbar_pressed_during_delayed_media_and_keyboard_export(self):
+        self.manifest({'kind': 'image', 'url': 'later.png'})
+        requests = []
+        self.page.route('**/later.png', lambda route: requests.append(route))
+        self.page.goto(self.origin)
+        grid = self.page.locator('[data-toggle=grid]')
+        grid.wait_for()
+        before = grid.get_attribute('aria-pressed')
+        def image_arrives():
+            self.assertTrue(requests)
+            requests[0].fulfill(body=self.image, content_type='image/png')
+            self.page.locator('[data-decision="accept"]:enabled').wait_for()
+        self.press_across(grid, image_arrives)
+        self.assertNotEqual(grid.get_attribute('aria-pressed'), before)
+        self.assertTrue(grid.evaluate('el => document.activeElement === el'))
+        self.page.locator('[data-act=export]').click()
+        tab = self.page.locator('[data-export-mode=md]')
+        tab.focus()
+        self.page.keyboard.press('Space')
+        self.assertEqual(tab.get_attribute('aria-pressed'), 'true')
+        self.assertTrue(tab.evaluate('el => document.activeElement === el'))
+        self.page.keyboard.press('Escape')
+        self.assertTrue(self.page.locator('[data-act=export]').evaluate('el => document.activeElement === el'))
+
+    def test_one_shot_stops_at_the_last_frame_and_replays(self):
+        self.manifest({'kind': 'sprite', 'url': 'image.png', 'frameWidth': 2, 'frameHeight': 8,
+                       'frameCount': 4, 'fps': 5, 'loop': False})
+        self.opened()
+        play = self.page.locator('[data-time=play]')
+        finished = self.page.locator('[data-time=play][title="Play (Space)"]')
+        self.page.wait_for_function("document.querySelector('[data-frame].on').dataset.frame > 0")
+        finished.wait_for()
+        self.assertEqual(self.page.locator('[data-frame].on').get_attribute('data-frame'), '3')
+        play.click()
+        self.page.locator('[data-time=play][title="Pause (Space)"]').wait_for()
+        self.assertNotEqual(self.page.locator('[data-frame].on').get_attribute('data-frame'), '3')
+        finished.wait_for()
+        self.assertEqual(self.page.locator('[data-frame].on').get_attribute('data-frame'), '3')
+
+    def test_restored_regions_and_decisions_are_visible_in_the_timeline_and_versions(self):
+        self.manifest({'kind': 'sprite', 'url': 'image.png', 'sha256': hashlib.sha256(self.image).hexdigest(),
+                       'frameWidth': 4, 'frameHeight': 4, 'frameCount': 4, 'fps': 4, 'loop': False})
+        path = self.root / 'review-manifest.json'
+        value = json.loads(path.read_bytes())
+        candidates = value['items'][0]['candidates']
+        candidates.append({**candidates[0], 'id': 'other'})
+        path.write_text(json.dumps(value), encoding='utf-8')
+        self.opened()
+        self.page.locator('[data-frame="1"]').click()
+        self.page.locator('[data-zoom="8"]').click()
+        self.page.locator('[data-view="annotate"]').click()
+        canvas = self.page.locator('.stage canvas').bounding_box()
+        x, y = canvas['x'] + canvas['width']/2, canvas['y'] + canvas['height']/2
+        self.page.mouse.move(x - 8, y - 8)
+        self.page.mouse.down()
+        self.page.mouse.move(x + 8, y + 8)
+        self.page.mouse.up()
+        self.page.locator('[data-frame="1"].noted').wait_for()
+        self.page.locator('[data-decision=accept]').click()
+        self.assertEqual(self.page.locator('[data-candidate="0"] .dot.accept').count(), 1)
+        self.page.reload()
+        self.page.locator('[data-act=note]:not([readonly])').wait_for()
+        self.page.locator('[data-note-text="0"]').wait_for()
+        self.assertEqual(self.page.locator('[data-frame="1"].noted').count(), 1)
+        self.assertEqual(self.page.locator('[data-candidate="0"] .dot.accept').count(), 1)
+
+    def test_transient_thumbnail_recovers_and_delayed_backdrop_respects_latest_pick(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        path = self.root / 'review-manifest.json'
+        value = json.loads(path.read_text(encoding='utf-8'))
+        value['review']['backdrops'] = [{'id': 'night', 'url': 'bg.png'}]
+        value['items'].append({'id': 'other', 'candidates': [{'id': 'v1', 'media': {'kind':'image', 'url':'thumb.png'}}]})
+        path.write_text(json.dumps(value), encoding='utf-8')
+        thumb_attempts, backdrops = [], []
+        def thumbnail(route):
+            thumb_attempts.append(route.request.url)
+            if len(thumb_attempts) == 1:
+                route.abort()
+            else:
+                route.fulfill(content_type='image/png', body=self.image)
+        def background(route):
+            if route.request.resource_type == 'fetch':
+                backdrops.append(route)
+            else:
+                route.fulfill(content_type='image/png', body=self.image)
+        self.page.route('**/thumb.png', thumbnail)
+        self.page.route('**/bg.png', background)
+        self.opened()
+        self.page.locator('[data-index="1"] .thumb img').wait_for()
+        self.assertEqual(len(thumb_attempts), 2)
+        self.page.locator('[data-bg="backdrop:night"]').click()
+        self.page.locator('[data-bg=dark]').click()
+        with self.page.expect_response(lambda r: r.url.endswith('/bg.png') and r.request.resource_type == 'fetch'):
+            backdrops[0].fulfill(content_type='image/png', body=self.image)
+        # Finish the same image decode used by the delayed selection.
+        self.page.evaluate("async () => (await import('./media.mjs')).loadImage(location.origin + '/bg.png').then(() => null)")
+        self.assertEqual(self.page.locator('[data-bg=dark]').get_attribute('aria-pressed'), 'true')
 
     def test_version_bound_link_selects_exact_candidate_and_rejects_a_changed_manifest(self):
         self.manifest({'kind': 'image', 'url': 'image.png'})
@@ -252,11 +412,17 @@ class ReviewBrowser(unittest.TestCase):
         self.assertTrue(self.feedback()['stale'])
 
     def test_real_font_versions_are_isolated_and_rich_overflow_cannot_pass(self):
-        fonts = Path(os.environ.get('WINDIR', '/nonexistent')) / 'Fonts'
-        if not all((fonts / name).is_file() for name in ('arial.ttf', 'cour.ttf')):
+        win = Path(os.environ.get('WINDIR', '/nonexistent')) / 'Fonts'
+        linux = Path('/usr/share/fonts/truetype/dejavu')
+        mac = Path('/System/Library/Fonts/Supplemental')
+        pairs = [(win / 'arial.ttf', win / 'cour.ttf'),
+                 (linux / 'DejaVuSans.ttf', linux / 'DejaVuSansMono.ttf'),
+                 (mac / 'Arial.ttf', mac / 'Courier New.ttf')]
+        fonts = next((pair for pair in pairs if all(path.is_file() for path in pair)), None)
+        if fonts is None:
             self.skipTest('Two distinct local test fonts unavailable')
-        shutil.copyfile(fonts / 'arial.ttf', self.root / 'a.ttf')
-        shutil.copyfile(fonts / 'cour.ttf', self.root / 'b.ttf')
+        shutil.copyfile(fonts[0], self.root / 'a.ttf')
+        shutil.copyfile(fonts[1], self.root / 'b.ttf')
         self.manifest({'kind': 'text', 'languages': {'en': 'sample'}})
         self.opened()
         result = self.page.evaluate('''async () => {

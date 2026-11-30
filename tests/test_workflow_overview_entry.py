@@ -76,6 +76,16 @@ class OverviewEntryTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         return entry.port
 
+    def test_cached_overview_rechecks_the_prepared_target_declaration(self):
+        port = self.session()
+        self.assertEqual(request_json(port, "GET", "/api/overview")[0], 200)
+        original = self.declaration.read_bytes()
+        self.declaration.write_bytes(original + b"\n")
+        status, problem = request_json(port, "GET", "/api/overview")
+        self.assertEqual((status, problem["error"]), (409, "entry_changed"))
+        self.declaration.write_bytes(original)
+        self.assertEqual(request_json(port, "GET", "/api/overview")[0], 200)
+
     def test_bound_sources_and_launch_requests(self):
         with patch.object(OverviewSources, "summary", side_effect=AssertionError("Host startup read the source snapshot")):
             port = self.session()

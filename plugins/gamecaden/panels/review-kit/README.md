@@ -68,6 +68,8 @@ Reuse the prepared formal review entry for current work and preserve formal hist
 
 ## Decisions and feedback
 
+Item feedback becomes editable when the current candidate's content check finishes successfully or identifies an unbound preview. During a recheck the saved item note stays visible and the general round note remains editable. A failed check keeps the original draft available for recovery. Undo returns to the candidate whose decision it restores. If another browser tab has saved a conflicting edit to the same item, export the current tab's feedback before reloading.
+
 The reviewer chooses accept, revise (optionally local edit or regenerate) or reject per item, selects aspects, writes a note, and draws region annotations bound to the frame shown when drawing starts and to source-pixel coordinates (available in sprite views, tile maps and the single and lighting image views; not on composited layers or repeated/resampled image views). Videos take timestamps in the note instead of regions. Undo covers decision changes. The draft lives in `localStorage` per review id and round.
 
 Export produces `gamecaden.review-feedback.v1` JSON and a Markdown summary. Each item includes `digest` equal to `reviewDigest`, the original `decisionManifestSha256`, source, verification files and decision details. It states `storage: "browser-draft"` and `writtenBack: false`.

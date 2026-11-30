@@ -1,12 +1,16 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import socket
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 import urllib.error
 import urllib.request
@@ -20,6 +24,85 @@ class ReviewEntryTest(unittest.TestCase):
         if ok:
             self.assertEqual(p.returncode, 0, p.stderr)
         return p
+
+    def test_service_cache_tracks_content_config_and_concurrent_requests(self):
+        spec = importlib.util.spec_from_file_location('review_entry_cache', SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            entry = root / 'entry'; entry.mkdir()
+            (root / 'a.png').write_bytes(b'a'); (root / 'b.png').write_bytes(b'b')
+            (entry / 'kit.js').write_bytes(b'kit')
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
+            config = {'root': str(root), 'entry': str(entry), 'port': port, 'identity': 'test', 'idleSeconds': 2, 'kitFiles': ['kit.js']}
+            config_path = entry / module.CONFIG
+            config_path.write_text(json.dumps(config))
+            manifest_path = entry / module.MANIFEST
+            manifest = {'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'test'}, 'items': [
+                {'id': str(i), 'candidates': [{'id': 'one', 'media': {'kind': 'image', 'url': '../a.png'}}]} for i in range(100)]}
+            manifest_path.write_text(json.dumps(manifest))
+            calls = [0]
+            original = module.url_path
+            def count(*args, **kwargs):
+                calls[0] += 1
+                return original(*args, **kwargs)
+            module.url_path = count
+            thread = threading.Thread(target=module.serve, args=(entry,), daemon=True); thread.start()
+            base = f'http://127.0.0.1:{port}'
+            def get(path):
+                try:
+                    with urllib.request.urlopen(base + path, timeout=5) as response:
+                        return response.status, response.read()
+                except urllib.error.HTTPError as error:
+                    error.close()
+                    return error.code, b''
+            for _ in range(100):
+                try:
+                    self.assertEqual(get('/a.png'), (200, b'a'))
+                    break
+                except OSError:
+                    time.sleep(.02)
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                self.assertEqual(list(pool.map(get, ['/a.png'] * 16)), [(200, b'a')] * 16)
+            self.assertLess(calls[0], 30)
+            self.assertEqual(get('/entry/kit.js'), (200, b'kit'))
+            before = manifest_path.stat()
+            raw = manifest_path.read_bytes()
+            manifest_path.write_bytes(raw.replace(b'../a.png', b'../b.png'))
+            os.utime(manifest_path, ns=(before.st_atime_ns, before.st_mtime_ns))
+            self.assertEqual(get('/b.png'), (200, b'b'))
+            self.assertEqual(get('/a.png')[0], 404)
+            manifest_path.write_bytes(b'invalid')
+            self.assertEqual(get('/b.png')[0], 404)
+            manifest_path.write_bytes(raw)
+            self.assertEqual(get('/a.png'), (200, b'a'))
+            config['kitFiles'] = []
+            config_path.write_text(json.dumps(config))
+            self.assertEqual(get('/entry/kit.js')[0], 404)
+            thread.join(timeout=4)
+            self.assertFalse(thread.is_alive())
+
+    def test_cache_rechecks_symlink_targets(self):
+        spec = importlib.util.spec_from_file_location('review_entry_symlink_cache', SCRIPT)
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve(); entry = root / 'entry'; entry.mkdir()
+            a = root / 'a.png'; a.write_bytes(b'a')
+            b = root / 'b.png'; b.write_bytes(b'b')
+            link = entry / 'image.png'
+            try:
+                link.symlink_to(a)
+            except OSError:
+                self.skipTest('symlink creation unavailable')
+            (entry / module.MANIFEST).write_text(json.dumps({'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'test'}, 'items': [
+                {'id': 'one', 'candidates': [{'id': 'one', 'media': {'kind': 'image', 'url': 'image.png'}}]}]}))
+            cache = module.AllowedCache(root, entry)
+            self.assertTrue(cache.contains(a, {}))
+            link.unlink(); link.symlink_to(b)
+            self.assertFalse(cache.contains(a, {}))
+            self.assertTrue(cache.contains(b, {}))
 
     def test_prepare_preserves_and_validates_declared_entry(self):
         with tempfile.TemporaryDirectory() as temp:

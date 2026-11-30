@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.4.2**；已发布的标签与发行包保持原内容。原账号地址仅保留GitHub兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.4.3**。原账号地址保留 GitHub 兼容跳转。
 
-0.4.2 改进基于原始来源的项目总览和交付审阅，支持按轮次展示、明确审阅选择与原生 CBM Lens 状态；同时加强头脑风暴中的对齐与方案压力检验，补充隔离 Web 试玩指引。原有身份和 schema v1 继续兼容，新增 v1 字段为可选项。已采用项目应重新准备受影响入口，并保留冻结轮次。完整更新见[变更记录](CHANGELOG.md)和[安装指引](docs/installation.md)。
+0.4.3 修复审阅面板播放时暂停按钮丢点击的问题，保护校验期间和多个标签页中的反馈草稿。总体面板可在本地服务停机后重新连接，再打开所选工具。项目切换工作流版本时使用同一份绑定，项目 I/O 入口可识别 Claude Code 的旧插件缓存。完整更新见[变更记录](CHANGELOG.md)和[安装指引](docs/installation.md)。
 
 Gamecaden 是面向 Codex、Claude Code及兼容Skill宿主的游戏开发工作流：从已有目标和项目记录继续工作，把设计、实现、资产、验证和收尾接回真实来源。
 
