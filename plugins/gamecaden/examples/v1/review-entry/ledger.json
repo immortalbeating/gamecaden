@@ -1,6 +1,8 @@
 {
-  "version": "sample-ledger-r1",
+  "version": "demo-r2",
+  "round": 2,
   "items": [
-    {"id": "sample-hero", "candidateId": "sample-v1", "title": "Sample hero", "file": "media/sample.png"}
+    {"id": "sample-hero", "candidateId": "sample-v1", "title": "Sample hero", "file": "media/sample.png"},
+    {"id": "sample-waypoint", "candidateId": "waypoint-v1", "title": "Waypoint marker", "file": "media/waypoint.png"}
   ]
 }

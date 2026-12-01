@@ -91,7 +91,8 @@
     },
     "item": {
       "type": "object",
-      "required": ["id", "candidates"],
+      "required": ["id"],
+      "oneOf": [{ "required": ["candidates"], "not": { "required": ["question"] } }, { "required": ["question"], "not": { "required": ["candidates"] } }],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "group": { "type": "string" },
@@ -103,6 +104,7 @@
         "meta": { "type": "object" },
         "spec": { "$ref": "#/$defs/spec" },
         "refs": { "type": "array", "items": { "$ref": "#/$defs/ref" } },
+        "question": { "type": "object", "required": ["position", "options", "impact"], "properties": { "position": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "impact": { "type": "string" } }, "additionalProperties": false },
         "candidates": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/candidate" } }
       }
     },

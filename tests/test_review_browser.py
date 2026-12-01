@@ -458,16 +458,19 @@ class ReviewBrowser(ReviewBrowserFixture):
         self.page.locator('[data-act="rerun"]').click()
         self.page.locator('[data-decision="accept"]:enabled').wait_for()
         exported = self.feedback()
-        self.assertEqual(exported['verification']['state'], 'pending')
+        self.assertEqual(exported['verification']['state'], 'bound')
+        self.assertTrue(exported['stale'])
         self.assertIsNone(exported['decision'])
         held = []
         self.page.route('**/slow.txt', lambda route: held.append(route))
         self.page.locator('[data-index="0"]').click()
+        self.page.locator('[data-act=rerun]').click()
         self.page.locator('.notice').filter(has_text='Checking the current content').wait_for()
         self.assertFalse(self.page.locator('[data-decision="accept"]').is_enabled())
-        exported = self.feedback()
-        self.assertTrue(exported['stale'])
-        self.assertIsNone(exported['decision'])
+        self.page.locator('[data-act=export]').click()
+        self.page.locator('dialog[open] [role=status]').wait_for()
+        self.assertEqual(self.page.locator('dialog[open] [data-export]').count(), 0)
+        self.page.locator('dialog[open] [data-close]').click()
         for route in held:
             route.abort()
 

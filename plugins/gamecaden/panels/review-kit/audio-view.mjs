@@ -42,6 +42,7 @@ export function createAudioView(host, t) {
 
   const ctx = () => (context ||= new (window.AudioContext || window.webkitAudioContext)());
   const label = () => { playButton.textContent = voices.length ? t.audioStop : t.audioPlay; };
+  const readiness = ready => { playButton.disabled = !ready; host.querySelector('[data-act="burst"]').disabled = !ready; host.setAttribute('aria-busy', String(!ready)); if (!ready) time.textContent = t.bindingPending; };
 
   function draw(progress = -1) {
     const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
@@ -118,17 +119,20 @@ export function createAudioView(host, t) {
       stop();
       const current = ++token;
       sound = null;
+      readiness(false);
       loopBox.checked = Boolean(media.loop);
-      time.textContent = '';
       draw();
-      const loaded = await loadAudio(media.url);
+      let loaded;
+      try { loaded = await loadAudio(media.url); }
+      catch (error) { if (current === token) time.textContent = t.mediaFailed || 'Media failed to load'; throw error; }
       if (current !== token) return;
       sound = loaded;
+      readiness(true);
       time.textContent = `${sound.audio.duration.toFixed(2)}s · ${sound.audio.sampleRate} Hz · ${sound.audio.numberOfChannels}ch`;
       draw();
     },
     toggle() { if (sound) voices.length ? stop() : start(); },
-    stop() { ++token; stop(); sound = null; time.textContent = ''; draw(); },
+    stop() { ++token; stop(); sound = null; readiness(false); draw(); },
     destroy() { ++token; stop(); sound = null; context?.close(); }
   };
 }

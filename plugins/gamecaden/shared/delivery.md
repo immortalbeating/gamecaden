@@ -42,7 +42,7 @@ On first adoption or after an entry or binding migration, start from the launche
 
 When the layout changes, compare the desktop and narrow first screens with the adopted design using real round data. Check the initial goal, representative media when supplied, and primary action. Compare outcome judgments and outstanding conditions with their original records. For later changes, repeat only the affected checks. Record isolated previews and successful use through the project's formal launcher separately.
 
-Play and review feedback enter the workflow as scoped drafts. Check the exact target, baseline and evidence, then write approved outcomes to the supported original source. Report successful writeback only after readback.
+Play observations stay with their build. An adopted AR review submits replies through the [round feedback](#round-feedback) entry.
 
 ### Project tool reminders
 
@@ -58,7 +58,7 @@ Assets and develop update the project adapter and generated manifest after chang
 
 Verify checks actual media loading, candidate/criteria identity, stale feedback and export at that entry. Close updates original facts first, then refreshes only existing affected current entries and navigation; frozen delivery rounds retain their own baselines. The [anonymous example](../examples/v1/review-entry/README.md) demonstrates adaptation without copying another project's thresholds.
 
-Feedback remains a browser draft until written back. Before using an exported decision, locate the original item and candidate, check its review digest, manifest/source baseline, stale flag and actual dependency hashes. Failed or pending bindings cannot establish current acceptance. Unbound previews require an explicit scoped judgment of the actual content instead of assuming file identity. A feedback preflight is read-only and does not authenticate the reviewer or save a decision. Record authorized feedback through the original source's supported I/O and revision checks, then read it back. Keep technical results, reviewer acceptance, selection, runtime use and release distinct.
+Feedback remains a browser draft until written back. Before using an exported decision, locate the original item and candidate, check its review digest, manifest/source baseline, stale flag and actual dependency hashes. Failed or pending bindings cannot establish current acceptance. Unbound previews require an explicit scoped judgment of the actual content instead of assuming file identity. Feedback preflight reports verified observations separately from eligible decisions. A reviewer may leave a note or annotation before deciding. Preflight is read-only and does not authenticate the reviewer or save a decision. Record authorized feedback through the original source's supported I/O and revision checks, then read it back. Keep technical results, reviewer acceptance, selection, runtime use and release distinct.
 
 ## Consolidated review
 
@@ -67,14 +67,20 @@ Prepare one short Markdown review at the [selected AR scope's delivery point](ex
 State the scope, original work references, actual baseline and generation time, followed by:
 
 1. **Results:** completed and incomplete outcomes, relevant checks/limits, and how to open the result.
-2. **AI decisions:** stable local labels, the choice, main reason/meaningful alternative, and the consequence of changing it. Distinguish delegated AI choices from items still requiring the user's decision.
+2. **Review items:** one row per question worth reviewing. State what the AI adopted or proposes and why. For an experience question, say what to judge and link the relevant result.
 3. **Review materials:** direct links to the relevant screenshot, comparison, playable state, design section or check result. Embed useful images; explain necessary controls. Supply missing material needed for judgment, without requiring a new screenshot, video or page for every item.
-4. **User input:** actual reserved questions, known gaps, and feedback by item label. State when none remain.
+4. **User input:** identify any item whose answer holds a specific next action. Users can reply by label from the report itself.
 
 When a current round has a representative image, mark its existing Markdown image or local image link in the report with `<!-- gamecaden:overview-image -->` on the same line. Choose a frame or comparison that shows the delivered result at its intended use. The home card can reuse a clearly labeled gameplay capture from older reports. A text-only round uses a compact card.
 
-Keep the decision list near the top and link each item directly to its material and original source. A list of document titles is insufficient navigation. Group related items without hiding delegated disputes. Detailed histories stay in their original locations; this delivery is a versioned reading aid, not another editable decision store.
+For panel review, keep the template's six column positions and heading marker. Localize headings and content. Put direct Markdown links in the source column, separate actual options with `<br>`, and escape literal table pipes as `\|`. Leave unused cells blank. Omit the table if there are no review items. Prepare the [round entry](../panels/review-kit/README.md#round-review) at delivery.
 
 For a round with relevant verification or playtest guidance, use only the applicable marked subsections of the review template. Localize the headings and keep their trailing `<!-- gamecaden:playtest:… -->` markers unchanged. Under each heading, write up to three short, single-line plain-text bullets beginning with `- `. Separate the check result and its actual scope from what the user still needs to experience and any known gaps. Keep detailed evidence and links in the existing report. The overview reads these bullets from the bound round's report. Older reports remain readable with their existing summary and original text.
 
 AI writes delivery files through available file tools, checks links and reads them back. Authoritative source changes still use the project's supported I/O and version checks. Record review feedback in original sources before claiming it saved; a delivery file alone does not establish user acceptance, runtime integration or release.
+
+### Round feedback
+
+Read new submissions for the owning work's report with `review feedback --root <project> --report <report> --pending` through the [tool launcher](local-io.md#1-environment-and-invocation). A receipt beside the report preserves submitted wording, round and version. The report remains the delivery snapshot. For a Markdown-only review, use the user's replies by item label.
+
+Record actual decisions in their maintained sources. Apply the existing [work selection](../skills/flow/references/change-work.md#2-same-task-or-a-new-task) and [historical closure](../skills/close/references/closure-and-sync.md#3-distinguish-correct-historical-closure-and-past-misjudgment) rules to requested changes. Group work by its delivery and acceptance. After readback, use `review resolve` for the submission and item with its handling result and carrying work, if any. A note may be retained as an observation. Show the change in the next affected delivery.

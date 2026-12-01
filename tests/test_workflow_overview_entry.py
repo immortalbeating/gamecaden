@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/gamecaden/
 from overview_actions import ActionError, CURRENT_PLATFORM, OverviewActions, project_path, read_targets
 from overview_entry import OverviewServer, OverviewSession, PreparedEntry, prepare
 from overview_sources import OverviewSources, SourceError
+import overview_sources
 from workflow_project import Project
 from workflow_formats import yaml_load, yaml_dump
 
@@ -216,8 +217,12 @@ class OverviewEntryTest(unittest.TestCase):
                                      targets="targets.json", language="en", platform=CURRENT_PLATFORM, port=free_port()))
         session = OverviewSession(PreparedEntry(prepared["entry"]))
         with patch.object(Project, "source_inventory", side_effect=AssertionError("preflight scanned project records")):
-            checked = session.preflight(original)
+            with patch.object(session.sources, "_review_locations", wraps=session.sources._review_locations) as locations, \
+                 patch.object(overview_sources, "document_preview", wraps=overview_sources.document_preview) as preview:
+                checked = session.preflight(original)
             self.assertEqual(checked["status"], "ready")
+            self.assertEqual(locations.call_count, 2)
+            self.assertEqual(preview.call_count, 1)
             self.assertEqual([row["id"] for row in checked["tools"]["play"]], ["current"])
             self.assertEqual(requests, ["/build-id.json"])
             self.assertEqual(session.preflight(REPORT)["status"], "unverified")

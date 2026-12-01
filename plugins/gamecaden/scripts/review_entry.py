@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Prepare and serve an optional local review entry; never updates project sources."""
 import argparse
+import contextlib
+import secrets
+import tempfile
 import hashlib
 import http.server
 import json
+import math
 import mimetypes
 import os
 from pathlib import Path
@@ -17,6 +21,9 @@ import time
 import urllib.parse
 import http.client
 import webbrowser
+
+if __name__ == '__main__':
+    sys.dont_write_bytecode = True
 
 CONFIG = 'review-entry.json'
 MANIFEST = 'review-manifest.json'
@@ -32,7 +39,7 @@ def read_manifest(path):
     return validate_manifest(json.loads(path.read_text(encoding='utf-8')))
 
 
-def validate_manifest(data):
+def validate_manifest(data, defer_entry=False):
     if not isinstance(data, dict) or data.get('schema') != 'gamecaden.review-manifest.v1' or not isinstance(data.get('items'), list):
         raise ValueError('invalid manifest schema or items')
     if not isinstance(data.get('review'), dict) or not isinstance(data['review'].get('id'), str) or not data['review']['id']:
@@ -61,6 +68,13 @@ def validate_manifest(data):
                 _ = parsed.port
             except ValueError:
                 raise ValueError('invalid primary reference URL: ' + item['id'])
+        question = item.get('question')
+        if question is not None:
+            if not isinstance(question, dict) or not isinstance(question.get('position'), str) or not isinstance(question.get('impact'), str) or not isinstance(question.get('options'), list) or any(not isinstance(o, str) or not o for o in question['options']) or len(set(question['options'])) != len(question['options']):
+                raise ValueError('invalid question: ' + item['id'])
+            if item.get('candidates'):
+                raise ValueError('question cannot have candidates: ' + item['id'])
+            continue
         candidates = item.get('candidates')
         if not isinstance(candidates, list) or not candidates:
             raise ValueError('missing candidates: ' + item['id'])
@@ -69,17 +83,18 @@ def validate_manifest(data):
             if not isinstance(c, dict) or not isinstance(c.get('id'), str) or not c['id'] or c['id'] in candidate_ids or not isinstance(c.get('media'), dict) or not c['media'].get('kind'):
                 raise ValueError('invalid or duplicate candidate: ' + item['id'])
             candidate_ids.add(c['id'])
-    entry = data['review'].get('entry')
-    if entry is not None:
-        if not isinstance(entry, dict) or not isinstance(entry.get('item'), str) or not entry['item']:
+    if not defer_entry:
+        entry = data['review'].get('entry')
+        if entry is not None:
+            if not isinstance(entry, dict) or not isinstance(entry.get('item'), str) or not entry['item']:
+                raise ValueError('invalid review entry item')
+            item = next((item for item in data['items'] if item['id'] == entry['item']), None)
+            if item is None:
+                raise ValueError('review entry item unavailable')
+            if 'candidate' in entry and (not isinstance(entry['candidate'], str) or not any(c['id'] == entry['candidate'] for c in item.get('candidates', []))):
+                raise ValueError('review entry candidate unavailable')
+        elif 'entry' in data['review']:
             raise ValueError('invalid review entry item')
-        item = next((item for item in data['items'] if item['id'] == entry['item']), None)
-        if item is None:
-            raise ValueError('review entry item unavailable')
-        if 'candidate' in entry and (not isinstance(entry['candidate'], str) or not any(c['id'] == entry['candidate'] for c in item['candidates'])):
-            raise ValueError('review entry candidate unavailable')
-    elif 'entry' in data['review']:
-        raise ValueError('invalid review entry item')
     return data
 
 
@@ -161,10 +176,45 @@ def read_config(entry, expected=None):
 
 
 def prepare(args):
+    for name in ('manifest', 'report', 'scope', 'round', 'baseline', 'language'):
+        if not hasattr(args, name): setattr(args, name, None)
     root = Path(args.root).resolve(strict=True)
     entry = inside(root, root / args.entry)
-    manifest = inside(root, Path(args.manifest).resolve(strict=True))
-    manifest_data = read_manifest(manifest)
+    if not args.manifest and not args.report:
+        raise ValueError('prepare requires --manifest or --report')
+    manifest_arg = Path(args.manifest) if args.manifest else None
+    manifest = inside(root, (manifest_arg if manifest_arg.is_absolute() else root / manifest_arg).resolve(strict=True)) if manifest_arg else None
+    report_arg = Path(args.report) if args.report else None
+    report = inside(root, (report_arg if report_arg.is_absolute() else root / report_arg).resolve(strict=True)) if report_arg else None
+    report_bytes = bounded_project_file(root, report, 8 * 1024 * 1024) if report else None
+    source_manifest_bytes = bounded_project_file(root, manifest, 8 * 1024 * 1024) if manifest else None
+    manifest_data = validate_manifest(json.loads(source_manifest_bytes), defer_entry=bool(report)) if manifest else None
+    if report and manifest == entry / MANIFEST:
+        raise ValueError('AR source manifest cannot be the prepared manifest')
+    if report:
+        from review_report import read_review_items
+        report_items = read_review_items(root, report, report_bytes)
+        if manifest_data:
+            review = manifest_data['review']
+            for key, supplied in (('id', args.scope), ('round', args.round), ('baseline', args.baseline)):
+                actual = review.get(key)
+                if key == 'baseline' and isinstance(actual, dict):
+                    actual = actual.get('label')
+                if supplied is not None and str(actual) != supplied:
+                    raise ValueError('manifest review ' + key + ' does not match supplied value')
+            if 'round' not in review or 'baseline' not in review:
+                raise ValueError('AR manifest needs review round and baseline')
+            if re.fullmatch(r'r[0-9]+', report.parent.name, re.I) and (str(review['round']).removeprefix('r') != report.parent.name[1:] or review['id'] != report.parent.parent.name):
+                raise ValueError('manifest scope or round does not match report location')
+        else:
+            inferred_round = report.parent.name if re.fullmatch(r'r[0-9]+', report.parent.name, re.I) else '1'
+            inferred_scope = report.parent.parent.name if inferred_round != '1' else (report.parent.relative_to(root).as_posix() or 'project')
+            review = {'id': args.scope or inferred_scope, 'round': args.round or inferred_round, 'baseline': {'label': args.baseline or digest(report_bytes), 'refs': []}}
+            if args.language: review['language'] = args.language
+            manifest_data = {'schema': 'gamecaden.review-manifest.v1', 'review': review, 'items': []}
+        manifest_data = rebase_urls(manifest_data, manifest.parent if manifest else report.parent, entry, root)
+        manifest_data['items'] = rebase_urls(report_items, report.parent, entry, root) + manifest_data['items']
+        validate_manifest(manifest_data)
     kit = Path(__file__).resolve().parent.parent / 'panels' / 'review-kit'
     if not kit.is_dir():
         raise ValueError('prepare must run from the installed Gamecaden package')
@@ -182,13 +232,15 @@ def prepare(args):
             shutil.copytree(child, target, dirs_exist_ok=True)
         else:
             shutil.copy2(child, target)
-    if manifest != entry / MANIFEST:
-        rebased = rebase_urls(manifest_data, manifest.parent, entry, root)
+    if report or manifest != entry / MANIFEST:
+        rebased = manifest_data if report else rebase_urls(manifest_data, manifest.parent, entry, root)
         (entry / MANIFEST).write_text(json.dumps(rebased, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     shutil.copy2(__file__, entry / HELPER)
     identity = digest((str(root) + '\n' + str(entry)).encode())
     port = args.port or (20000 + int(identity[:8], 16) % 30000)
     config = {'version': 1, 'root': str(root), 'entry': str(entry), 'python': sys.executable, 'port': port, 'idleSeconds': args.idle_seconds, 'kitFiles': [p.relative_to(kit).as_posix() for p in kit.rglob('*') if p.is_file() and p.name != 'README.md']}
+    if report:
+        config['roundFeedback'] = {'report': report.relative_to(root).as_posix(), 'reportSha256': digest(report_bytes), 'manifestSource': manifest.relative_to(root).as_posix() if manifest else None, 'manifestSourceSha256': digest(source_manifest_bytes) if manifest else None, 'manifestSha256': digest((entry / MANIFEST).read_bytes()), 'review': manifest_data['review']}
     config['identity'] = digest(json.dumps({'root': str(root), 'entry': str(entry), 'port': port}, sort_keys=True).encode())
     (entry / CONFIG).write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
     if args.platform == 'windows':
@@ -261,12 +313,284 @@ class AllowedCache:
             return target in self.paths
 
 
+
+def round_state(entry):
+    config, root = load_config(entry)
+    binding = config.get('roundFeedback')
+    if not isinstance(binding, dict):
+        raise ValueError('round feedback is not enabled')
+    for path_key, sha_key in (('report', 'reportSha256'), ('manifestSource', 'manifestSourceSha256')):
+        name = binding.get(path_key)
+        if name is None and path_key == 'manifestSource':
+            continue
+        if not isinstance(name, str) or Path(name).is_absolute() or '..' in Path(name).parts:
+            raise ValueError('invalid round source path')
+        if digest(bounded_project_file(root, root / name, 8 * 1024 * 1024)) != binding.get(sha_key):
+            raise ValueError('round source changed: ' + path_key)
+    raw = bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024)
+    if digest(raw) != binding.get('manifestSha256'):
+        raise ValueError('prepared manifest changed')
+    manifest = validate_manifest(json.loads(raw))
+    review = manifest['review']
+    if any(review.get(k) != binding['review'].get(k) for k in ('id', 'round', 'baseline')):
+        raise ValueError('round identity changed')
+    return config, root, binding, manifest
+
+
+def report_receipt_path(root, report):
+    report = Path(report).absolute()
+    relative = report.relative_to(root)
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink() or current.is_junction():
+            raise ValueError('linked project path')
+    if not report.parent.is_dir():
+        raise ValueError('report directory unavailable')
+    name = 'feedback.json' if report.name == 'review.md' else report.stem + '.feedback.json'
+    path = report.parent / name
+    inside(root, path)
+    if path.is_symlink() or path.is_junction():
+        raise ValueError('linked feedback receipt')
+    return path
+
+
+def receipt_path(entry, root):
+    config, _ = load_config(entry)
+    return report_receipt_path(root, root / config['roundFeedback']['report'])
+
+
+@contextlib.contextmanager
+def receipt_lock(path, root):
+    lock = path.with_name('.' + path.name + '.lock')
+    inside(root, lock)
+    if lock.is_symlink() or lock.is_junction():
+        raise ValueError('linked feedback lock')
+    with lock.open('ab') as handle:
+        if handle.tell() == 0:
+            handle.write(b'0')
+            handle.flush()
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError('feedback receipt is busy') from exc
+        try:
+            yield
+        finally:
+            if os.name == 'nt':
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def read_receipt_path(path, root):
+    if not path.exists():
+        return None, None
+    raw = bounded_project_file(root, path, 16 * 1024 * 1024)
+    data = json.loads(raw)
+    if (not isinstance(data, dict) or data.get('schema') != 'gamecaden.round-feedback.v1'
+            or not isinstance(data.get('submissions'), list)):
+        raise ValueError('invalid feedback receipt')
+    return data, digest(raw)
+
+
+def read_receipt(entry, root, binding, path=None):
+    path = path or report_receipt_path(root, root / binding['report'])
+    data, revision = read_receipt_path(path, root)
+    if data is None:
+        return {'schema': 'gamecaden.round-feedback.v1', 'review': binding['review'],
+                'report': binding['report'], 'reportSha256': binding['reportSha256'],
+                'manifestSha256': binding['manifestSha256'], 'submissions': []}, None
+    if (data.get('review') != binding['review'] or data.get('report') != binding['report'] or
+            data.get('reportSha256') != binding['reportSha256'] or
+            data.get('manifestSha256') != binding['manifestSha256']):
+        raise ValueError('feedback receipt belongs to another or historical round')
+    return data, revision
+
+
+def write_receipt_path(path, root, data, expected, check=None):
+    _, current = read_receipt_path(path, root)
+    if current != expected:
+        raise ValueError('feedback receipt changed')
+    raw = (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+    if len(raw) > 16 * 1024 * 1024:
+        raise ValueError('feedback receipt exceeds limit')
+    fd, name = tempfile.mkstemp(prefix='.feedback-', suffix='.tmp', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if check:
+            check()
+        _, latest = read_receipt_path(path, root)
+        if latest != expected:
+            raise ValueError('feedback receipt changed')
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+    return digest(raw)
+
+
+def receipt_view(data, revision, pending=False):
+    submissions = data['submissions']
+    if pending:
+        submissions = []
+        for submission in data['submissions']:
+            handling = submission.get('handling', {})
+            feedback = submission['feedback']
+            pending_items = [row['itemId'] for row in feedback['entries'] if row['itemId'] not in handling]
+            if feedback['general'].strip() and '@general' not in handling:
+                pending_items.append('@general')
+            if pending_items:
+                submissions.append({**submission, 'pending': pending_items})
+    return {'enabled': True, 'submissions': submissions, 'manifestSha256': data['manifestSha256'],
+            'revision': revision}
+
+
+def feedback_view(entry, pending=False):
+    _, root, binding, _ = round_state(entry)
+    data, revision = read_receipt(entry, root, binding)
+    return receipt_view(data, revision, pending)
+
+
+def direct_feedback(root, report, pending=False):
+    path = report_receipt_path(root, report)
+    data, revision = read_receipt_path(path, root)
+    relative = report.relative_to(root).as_posix()
+    if data is None:
+        raw = bounded_project_file(root, report, 8 * 1024 * 1024) if report.exists() else None
+        return {'enabled': True, 'submissions': [], 'manifestSha256': None, 'revision': None,
+                'review': None, 'report': relative, 'reportSha256': digest(raw) if raw is not None else None,
+                'sourceStatus': 'current' if raw is not None else 'missing'}
+    if data.get('report') != relative or not isinstance(data.get('reportSha256'), str):
+        raise ValueError('feedback receipt has no matching report identity')
+    view = receipt_view(data, revision, pending)
+    view['review'] = data['review']
+    view['report'] = relative
+    view['reportSha256'] = data['reportSha256']
+    if not report.exists():
+        view['sourceStatus'] = 'missing'
+    else:
+        view['sourceStatus'] = ('current' if digest(bounded_project_file(root, report, 8 * 1024 * 1024)) == data['reportSha256'] else 'historical')
+    return view
+
+
+def submit_feedback(entry, feedback):
+    _, root, binding, manifest = round_state(entry)
+    if not isinstance(feedback, dict):
+        raise ValueError('invalid feedback envelope')
+    sid = feedback.get('submissionId')
+    if not isinstance(sid, str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}', sid):
+        raise ValueError('invalid submissionId')
+    if feedback.get('review') != {k: manifest['review'].get(k) for k in ('id', 'round', 'baseline')}:
+        raise ValueError('round identity changed')
+    if not isinstance(feedback.get('general'), str):
+        raise ValueError('invalid general feedback')
+    if not feedback['general'].strip() and not feedback.get('entries'):
+        raise ValueError('empty submission')
+    output = validate_feedback(entry, feedback)
+    if output['problems']:
+        raise ValueError('feedback invalid: ' + json.dumps(output['problems'], ensure_ascii=False))
+    path = report_receipt_path(root, root / binding['report'])
+    def check_binding():
+        _, current_root, current_binding, _ = round_state(entry)
+        if current_root != root or current_binding != binding:
+            raise ValueError('review round binding changed')
+    with receipt_lock(path, root):
+        check_binding()
+        data, revision = read_receipt(entry, root, binding, path)
+        existing = next((row for row in data['submissions'] if row['submissionId'] == sid), None)
+        if existing:
+            if existing['feedback'] != feedback:
+                raise ValueError('submissionId already used for different feedback')
+        else:
+            data['submissions'].append({'submissionId': sid, 'feedback': feedback, 'handling': {}})
+            write_receipt_path(path, root, data, revision, check_binding)
+    return feedback_view(entry)
+
+
+def resolve_path(root, report, submission, item, result, work, expected, check=None):
+    if not result.strip():
+        raise ValueError('result is required')
+    path = report_receipt_path(root, report)
+    with receipt_lock(path, root):
+        direct_feedback(root, report)
+        if check:
+            check()
+        data, revision = read_receipt_path(path, root)
+        if data is None:
+            raise ValueError('feedback receipt does not exist')
+        if revision != expected:
+            raise ValueError('feedback receipt changed; refresh revision')
+        row = next((s for s in data['submissions'] if s['submissionId'] == submission), None)
+        if not row:
+            raise ValueError('submission unavailable')
+        if item == '@general':
+            if not row['feedback']['general'].strip():
+                raise ValueError('general feedback unavailable')
+        elif not any(r['itemId'] == item for r in row['feedback']['entries']):
+            raise ValueError('feedback item unavailable')
+        row['handling'][item] = {'result': result, 'work': work}
+        write_receipt_path(path, root, data, revision, check)
+    return direct_feedback(root, report)
+
+
+def resolve_feedback(entry, submission, item, result, work, expected):
+    _, root, binding, _ = round_state(entry)
+    def check_binding():
+        _, current_root, current_binding, _ = round_state(entry)
+        if current_root != root or current_binding != binding:
+            raise ValueError('review round binding changed')
+    return resolve_path(root, root / binding['report'], submission, item, result, work, expected, check_binding)
+
 def serve(entry, expected=None):
     config, root, _ = read_config(entry, expected)
     allowed_cache = AllowedCache(root, entry)
+    token = secrets.token_urlsafe(32)
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
+        def send_json(self, data, status=200):
+            payload = json.dumps(data, ensure_ascii=False).encode('utf-8')
+            self.send_response(status); self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store'); self.send_header('Content-Length', str(len(payload)))
+            self.end_headers(); self.wfile.write(payload)
+        def do_POST(self):
+            authority = self.headers.get('Host')
+            if (self.headers.get_all('Host') != [authority] or authority not in {f'127.0.0.1:{config["port"]}', f'localhost:{config["port"]}'}
+                    or self.headers.get('Origin') != 'http://' + authority or self.headers.get('Sec-Fetch-Site') == 'cross-site'
+                    or self.headers.get('X-Gamecaden-Token') != token or self.path not in ('/api/round-feedback', '/api/round-feedback-preflight')
+                    or self.headers.get_content_type() != 'application/json'):
+                self.send_error(403); return
+            try:
+                current, current_root, _ = read_config(entry)
+                if current_root != root or any(current[k] != config[k] for k in ('entry', 'port', 'identity')):
+                    raise ValueError('review service binding changed')
+                size = int(self.headers.get('Content-Length', '0'))
+                if size < 1 or size > 1024 * 1024: raise ValueError('invalid content length')
+                data = json.loads(self.rfile.read(size))
+                if self.path == '/api/round-feedback-preflight':
+                    _, _, binding, manifest = round_state(entry)
+                    expected_review = {k: manifest['review'].get(k) for k in ('id', 'round', 'baseline')}
+                    if not isinstance(data, dict) or data.get('review') != expected_review or data.get('manifestSha256') != binding['manifestSha256']:
+                        raise ValueError('round identity or manifest changed')
+                    view = validate_feedback(entry, data)
+                else:
+                    view = submit_feedback(entry, data)
+                    view['token'] = token
+                self.server.last = time.monotonic()
+                self.send_json(view)
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                self.send_json({'error': str(exc)}, 400)
         def do_GET(self):
             authority = self.headers.get('Host')
             port = config['port']
@@ -281,6 +605,9 @@ def serve(entry, expected=None):
                 current, current_root, config_sha = read_config(entry)
                 if current_root != root or any(current[key] != config[key] for key in ('entry', 'port', 'identity')):
                     raise ValueError('review service binding changed')
+                if self.path == '/api/round-feedback':
+                    view = feedback_view(entry); view['token'] = token
+                    self.send_json(view); return
                 if self.path == '/favicon.ico':
                     self.send_response(204); self.end_headers(); return
                 if self.path == '/__review_health__':
@@ -291,6 +618,16 @@ def serve(entry, expected=None):
                 if '\\' in decoded or '\x00' in decoded:
                     raise ValueError('invalid path')
                 target = inside(root, root / decoded.lstrip('/'))
+                binding = current.get('roundFeedback')
+                if binding:
+                    name = binding.get('report')
+                    if not isinstance(name, str) or Path(name).is_absolute() or '..' in Path(name).parts:
+                        raise ValueError('invalid round report path')
+                    report = root / name
+                    receipt_name = 'feedback.json' if report.name == 'review.md' else report.stem + '.feedback.json'
+                    reserved = report.parent / receipt_name
+                    if target in {inside(root, reserved), inside(root, reserved.with_name('.' + receipt_name + '.lock'))}:
+                        raise ValueError('feedback receipt is private')
                 if not allowed_cache.contains(target, current) or not target.is_file():
                     raise ValueError('not available')
                 payload = target.read_bytes()
@@ -389,7 +726,7 @@ def overview_selection(entry):
             row.get('manifest_sha256') != digest(raw_manifest) or not isinstance(row.get('item'), str)):
             return None
         item = next((item for item in manifest['items'] if item['id'] == row['item']), None)
-        if not item or ('candidate' in row and not any(c['id'] == row['candidate'] for c in item['candidates'])):
+        if not item or ('candidate' in row and not any(c['id'] == row['candidate'] for c in item.get('candidates', []))):
             return None
         if (bounded_project_file(root, overview / 'overview-entry.json', 65536) != raw_config or
             bounded_project_file(root, target_path, 8 * 1024 * 1024) != raw or
@@ -434,26 +771,73 @@ def ensure_entry(entry, python=None, expected_config=None):
     return {'url': url, 'reused': reused}
 
 
-def preflight(entry, feedback_path):
+def has_observation(row):
+    note = row.get('note')
+    if isinstance(note, str) and note.strip():
+        return True
+    aspects = row.get('aspects')
+    if isinstance(aspects, list) and any(isinstance(a, str) and a.strip() for a in aspects):
+        return True
+    annotations = row.get('annotations')
+    def coordinate(value):
+        return type(value) is int or (type(value) is float and math.isfinite(value))
+    return isinstance(annotations, list) and any(
+        isinstance(a, dict) and all(coordinate(a.get(k)) for k in ('x', 'y', 'w', 'h'))
+        and a['w'] > 0 and a['h'] > 0 for a in annotations)
+
+
+def validate_feedback(entry, feedback):
     config, root = load_config(entry)
     manifest_path = entry / MANIFEST
-    manifest = read_manifest(manifest_path)
-    feedback = json.loads(feedback_path.read_text(encoding='utf-8'))
+    manifest_raw = manifest_path.read_bytes()
+    manifest = validate_manifest(json.loads(manifest_raw))
     if not isinstance(feedback, dict) or feedback.get('schema') != 'gamecaden.review-feedback.v1' or feedback.get('writtenBack') is not False or not isinstance(feedback.get('entries'), list):
         raise ValueError('invalid feedback envelope')
-    baseline = digest(manifest_path.read_bytes())
+    baseline = digest(manifest_raw)
     items = {item['id']: item for item in manifest['items']}
-    output = {'writtenBack': False, 'manifestSha256': baseline, 'eligible': [], 'problems': []}
+    output = {'writtenBack': False, 'manifestSha256': baseline, 'eligible': [], 'observations': [], 'problems': []}
+    if feedback.get('manifestSha256') != baseline:
+        output['problems'].append({'itemId': None, 'problems': ['manifest baseline changed']})
+    seen = set()
     for row in feedback['entries']:
         problems = []
         if not isinstance(row, dict):
             output['problems'].append({'itemId': None, 'problems': ['invalid row']}); continue
-        item = items.get(row.get('itemId'))
-        candidate = next((c for c in item['candidates'] if c['id'] == row.get('candidateId')), None) if item else None
+        item_id = row.get('itemId')
+        item = items.get(item_id)
+        if not isinstance(item_id, str) or item_id in seen:
+            output['problems'].append({'itemId': item_id, 'problems': ['invalid or duplicate item']})
+            continue
+        seen.add(item_id)
+        if item and 'question' in item:
+            answer = row.get('answer')
+            note = row.get('note')
+            if feedback.get('manifestSha256') != baseline:
+                problems.append('manifest baseline changed')
+            if set(row) - {'itemId', 'answer', 'note'} or not isinstance(note, str):
+                problems.append('invalid question feedback')
+            if answer is not None:
+                if not isinstance(answer, dict) or answer.get('kind') not in ('keep', 'choose', 'revise'):
+                    problems.append('invalid question answer')
+                elif answer['kind'] == 'choose':
+                    if set(answer) != {'kind', 'option'} or answer.get('option') not in item['question']['options']:
+                        problems.append('question option unavailable')
+                elif set(answer) != {'kind'}:
+                    problems.append('invalid question answer')
+            if answer is None and (not isinstance(note, str) or not note.strip()):
+                problems.append('empty question feedback')
+            target = {'itemId': item_id}
+            if problems:
+                output['problems'].append({**target, 'problems': problems})
+            else:
+                output['observations' if answer is None else 'eligible'].append(target)
+            continue
+        candidate = next((c for c in item.get('candidates', []) if c['id'] == row.get('candidateId')), None) if item else None
         if feedback.get('manifestSha256') != baseline or row.get('decisionManifestSha256') != baseline: problems.append('manifest baseline changed')
         if not candidate: problems.append('candidate identity missing or changed')
         if row.get('stale') is not False: problems.append('stale or missing stale state')
-        if row.get('decision') not in ('accept', 'revise', 'reject'): problems.append('missing decision')
+        observation = 'decision' in row and row['decision'] is None and has_observation(row)
+        if row.get('decision') not in ('accept', 'revise', 'reject') and not observation: problems.append('missing decision')
         if not isinstance(row.get('reviewDigest'), str) or not re.fullmatch(r'review:[0-9a-f]{64}', row['reviewDigest']) or row.get('digest') != row.get('reviewDigest'): problems.append('invalid review identity')
         if candidate:
             source = candidate.get('source')
@@ -498,7 +882,13 @@ def preflight(entry, feedback_path):
         if problems:
             output['problems'].append({**target, 'problems': problems})
         else:
-            output['eligible'].append(target)
+            output['observations' if observation else 'eligible'].append(target)
+    return output
+
+
+def preflight(entry, feedback_path):
+    feedback = json.loads(feedback_path.read_text(encoding='utf-8'))
+    output = validate_feedback(entry, feedback)
     print(json.dumps(output, ensure_ascii=False, indent=2))
     return bool(output['problems'])
 
@@ -507,7 +897,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     subs = p.add_subparsers(dest='command', required=True)
     prep = subs.add_parser('prepare')
-    prep.add_argument('--root', required=True); prep.add_argument('--entry', default='deliveries/entries/review'); prep.add_argument('--manifest', required=True)
+    prep.add_argument('--root', required=True); prep.add_argument('--entry', default='deliveries/entries/review'); prep.add_argument('--manifest'); prep.add_argument('--report'); prep.add_argument('--scope'); prep.add_argument('--round'); prep.add_argument('--baseline'); prep.add_argument('--language')
     prep.add_argument('--platform', choices=['windows', 'posix'], default='windows' if os.name == 'nt' else 'posix')
     prep.add_argument('--port', type=int); prep.add_argument('--idle-seconds', type=int, default=900)
     for name in ('open', 'serve', 'preflight'):
@@ -515,6 +905,18 @@ def main():
         if name == 'open': sub.add_argument('--no-browser', action='store_true')
         if name == 'serve': sub.add_argument('--config-sha256')
         if name == 'preflight': sub.add_argument('--feedback', required=True)
+    feedback_cmd = subs.add_parser('feedback')
+    resolve = subs.add_parser('resolve')
+    for command in (feedback_cmd, resolve):
+        command.add_argument('--entry')
+        command.add_argument('--root')
+        command.add_argument('--report')
+    feedback_cmd.add_argument('--pending', action='store_true')
+    resolve.add_argument('--submission', required=True)
+    resolve.add_argument('--item', required=True)
+    resolve.add_argument('--result', required=True)
+    resolve.add_argument('--work', default='')
+    resolve.add_argument('--revision', required=True)
     args = p.parse_args()
     try:
         if args.command == 'prepare':
@@ -522,7 +924,27 @@ def main():
             prepare(args)
         elif args.command == 'open': open_entry(Path(args.entry).resolve(), args.no_browser)
         elif args.command == 'serve': serve(Path(args.entry).resolve(), args.config_sha256)
-        else: return int(preflight(Path(args.entry).resolve(), Path(args.feedback)))
+        elif args.command == 'preflight': return int(preflight(Path(args.entry).resolve(), Path(args.feedback)))
+        else:
+            if bool(args.entry) == bool(args.root and args.report) or bool(args.root) != bool(args.report):
+                raise ValueError('supply --entry or both --root and --report')
+            if args.entry:
+                entry = Path(args.entry).resolve()
+                if args.command == 'feedback':
+                    result = feedback_view(entry, args.pending)
+                else:
+                    result = resolve_feedback(entry, args.submission, args.item, args.result, args.work, args.revision)
+            else:
+                root = Path(args.root).resolve(strict=True)
+                report_arg = Path(args.report)
+                report = (report_arg if report_arg.is_absolute() else root / report_arg).absolute()
+                if not report.is_relative_to(root) or '..' in report.relative_to(root).parts:
+                    raise ValueError('path escapes project boundary')
+                if args.command == 'feedback':
+                    result = direct_feedback(root, report, args.pending)
+                else:
+                    result = resolve_path(root, report, args.submission, args.item, args.result, args.work, args.revision)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
     except (ValueError, OSError, KeyError, json.JSONDecodeError) as exc:
         print(str(exc), file=sys.stderr); return 1
     return 0

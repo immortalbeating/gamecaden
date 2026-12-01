@@ -1,8 +1,8 @@
 # Installation, Updates, and Standalone Use
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.4.3; published versions retain their original content. The former account address remains only as a GitHub compatibility redirect. See [repository migration](repository-migration.md) for switching existing installations.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.5.0; published versions retain their original content. The former account address remains only as a GitHub compatibility redirect. See [repository migration](repository-migration.md) for switching existing installations.
 
-0.4.3 updates the overview and review kit. Refresh the current prepared entries at their existing browser origins and verify their project-specific actions. Keep frozen review manifests and baselines. For a project that pins its I/O tools, follow the [binding repair](../plugins/gamecaden/skills/init/references/adoption.md#project-rebind).
+0.5.0 adds [AR round review](../plugins/gamecaden/panels/review-kit/README.md#round-review). Reprepare adopted entries at their existing origins. Preserve frozen reports, manifests and receipts. For pinned project tools, follow the [binding repair](../plugins/gamecaden/skills/init/references/adoption.md#project-rebind).
 
 0.4.0 added the project overview, independent review kit, delivery preflight, collection exclusions and AR execution shorthand. The former live panel, HTTP host and bridge are retired: migrate their launchers to the corresponding prepared entries. Upgrade all workspace readers before adopting collection `exclude`. Existing record identities, Task paths, schema v1 and operation receipt formats retain their supported readers. Pinned older tags retain their corresponding contracts. The system needs Python 3.12+ with venv support; the first local-tool invocation automatically prepares independent dependencies.
 
@@ -34,7 +34,7 @@ The first step refreshes the installation source, and the second installs the pl
 
 ### Pinned Versions and Switching Update Methods
 
-For reproducibility or stable pinned use, specify a tag, for example `codex plugin marketplace add immortalbeating/gamecaden --ref v0.4.3`. Refreshing a pinned tag still reads that tag rather than automatically moving to later released tags; deliberate upgrades require changing the target version.
+For reproducibility or stable pinned use, specify a tag, for example `codex plugin marketplace add immortalbeating/gamecaden --ref v0.5.0`. Refreshing a pinned tag still reads that tag rather than automatically moving to later released tags; deliberate upgrades require changing the target version.
 
 If previously registered with `--ref v0.1.0`, explicitly replace the old marketplace registration before switching to the default branch:
 

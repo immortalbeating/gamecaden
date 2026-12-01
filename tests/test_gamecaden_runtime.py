@@ -272,8 +272,19 @@ class RuntimeTests(unittest.TestCase):
             with self.subTest(script=script):
                 process = subprocess.run([str(self.empty_python), str(package / "scripts" / script), "--help"],
                                          capture_output=True, text=True, encoding="utf-8", env=env)
-                self.assertEqual(process.returncode, 2)
-                self.assertEqual(json.loads(process.stdout)["status"], "not_ready")
+                if script == "review_entry.py":
+                    self.assertEqual(process.returncode, 0, process.stderr)
+                    project = self.case / "review-project"
+                    shutil.copytree(package / "examples/v1/project", project)
+                    prepared = subprocess.run(
+                        [str(self.empty_python), str(package / "scripts" / script), "prepare",
+                         "--root", str(project), "--report", "deliveries/reviews/T-002-feedback/r1/review.md"],
+                        capture_output=True, text=True, encoding="utf-8", env=env)
+                    self.assertEqual(prepared.returncode, 0, prepared.stderr)
+                    self.assertTrue((Path(json.loads(prepared.stdout)["entry"]) / "review-manifest.json").is_file())
+                else:
+                    self.assertEqual(process.returncode, 2)
+                    self.assertEqual(json.loads(process.stdout)["status"], "not_ready")
                 self.assertNotIn("ModuleNotFoundError", process.stderr)
         self.assertEqual(snapshot(package), before)
         self.assertFalse(self.home.exists())

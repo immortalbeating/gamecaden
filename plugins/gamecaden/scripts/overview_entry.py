@@ -177,16 +177,13 @@ class OverviewSession:
     def preflight(self, report):
         report_path(self.entry.root, report)
         self.entry.check_revision()
-        inventory = self.sources.delivery_inventory(report)
-        reviews, diagnostics = inventory
-        reports = {row["path"]: row["id"] for row, _ in reviews}
-        if not reports and not diagnostics:
-            diagnostics = [{"code": "report_unregistered", "path": report,
-                            "message": "No report is discoverable or explicitly registered at this path."}]
-        tools = self.actions.describe(reports, verify=True, report=report)
-        self.entry.check_revision()
-        checked(self.sources.delivery_inventory(report) == inventory,
-                "The delivery report changed during preflight. Check the round again.", "revision_conflict")
+        with self.sources.checked_delivery_inventory(report) as (reviews, diagnostics):
+            reports = {row["path"]: row["id"] for row, _ in reviews}
+            if not reports and not diagnostics:
+                diagnostics = [{"code": "report_unregistered", "path": report,
+                                "message": "No report is discoverable or explicitly registered at this path."}]
+            tools = self.actions.describe(reports, verify=True, report=report)
+            self.entry.check_revision()
         statuses = {row["status"] for rows in tools.values() for row in rows}
         status = "blocked" if diagnostics or "unavailable" in statuses else (
             "unverified" if statuses - {"ready"} else "ready"

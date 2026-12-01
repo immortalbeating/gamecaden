@@ -20,15 +20,14 @@ Prepared: {{actual_time_and_timezone}}
 ### Known issues and coverage <!-- gamecaden:playtest:limits -->
 - {{known_issue_or_unchecked_scope}}
 
-## AI decisions
+## Review items <!-- gamecaden:review:items -->
 
-| Item | Choice and main reason / meaningful alternative | Result or comparison | Effect of changing it |
-|---|---|---|---|
-| {{stable_local_label}} | {{attributed_choice_and_tradeoff}} | {{direct_material_and_original_record_links}} | {{affected_work}} |
+| Item | Question | AI position and reason | Other options | Source and evidence | Effect of a change |
+|---|---|---|---|---|---|
+| {{stable_local_label}} | {{what_to_judge}} | {{adopted_or_proposed_choice_and_why}} | {{options_if_any}} | {{original_record_and_result_links}} | {{affected_work_if_any}} |
 
 ## Review materials
 {{direct_visual_play_design_or_check_materials_with_needed_controls}}
 
 ## User input
-{{actual_reserved_questions_or_none_and_known_gaps}}
-{{how_to_reply_by_item_label}}
+{{item_labels_that_need_an_answer_and_the_dependent_next_step}}

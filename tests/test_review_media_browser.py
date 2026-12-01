@@ -55,8 +55,7 @@ class MediaInteractions(base.ReviewBrowserFixture):
         self.page.wait_for_function("typeof window.releaseAudio === 'function'")
         self.page.evaluate('() => { window.audioTest.view.stop(); window.releaseAudio(); }')
         self.page.evaluate('window.audioPending')
-        self.page.locator('body > div:last-child [data-act="play"]').click()
-        self.assertEqual(self.page.locator('body > div:last-child .audio-time').inner_text(), '')
+        self.assertTrue(self.page.locator('body > div:last-child [data-act="play"]').is_disabled())
         self.assertEqual(self.page.locator('body > div:last-child [data-act="play"]').inner_text(), 'Play')
 
     def test_video_load_play_step_and_unload(self):
@@ -193,3 +192,78 @@ class MediaInteractions(base.ReviewBrowserFixture):
         self.page.evaluate('() => { window.lateModel.active = false; window.lateModel.host.remove(); window.releaseModel(); }')
         self.assertIsNone(self.page.evaluate('window.lateModel.pending'))
         self.page.evaluate('window.lateModel.view.destroy()')
+
+    def test_empty_annotation_escape_undo_once(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        self.opened()
+        self.page.locator('[data-view="annotate"]').click()
+        box = self.page.locator('.stage canvas').bounding_box()
+        x, y = box['x'] + box['width']/2, box['y'] + box['height']/2
+        self.page.mouse.move(x-30, y-30)
+        self.page.mouse.down()
+        self.page.mouse.move(x+30, y+30)
+        self.page.mouse.up()
+        note = self.page.locator('[data-note-text="0"]')
+        note.wait_for()
+        self.assertTrue(note.evaluate('el => el === document.activeElement'))
+        self.page.keyboard.press('Escape')
+        self.page.keyboard.press('Control+z')
+        self.assertEqual(self.page.locator('[data-note-text]').count(), 0)
+        self.page.locator('[data-view="annotate"]').click()
+        self.page.mouse.move(x-30, y-30)
+        self.page.mouse.down()
+        self.page.mouse.move(x+30, y+30)
+        self.page.mouse.up()
+        note = self.page.locator('[data-note-text="0"]')
+        note.fill('Comment')
+        self.page.keyboard.press('Escape')
+        self.page.keyboard.press('Control+z')
+        self.assertEqual(self.page.locator('[data-note-text="0"]').input_value(), '')
+        self.page.keyboard.press('Control+z')
+        self.assertEqual(self.page.locator('[data-note-text]').count(), 0)
+
+    def test_loading_controls_are_disabled_until_media_ready(self):
+        self.manifest({'kind': 'sprite', 'url': 'image.png', 'frameWidth': 2, 'frameHeight': 8, 'frameCount': 4, 'fps': 8})
+        held = []
+        self.page.route('**/image.png', lambda route: held.append(route))
+        self.page.goto(self.origin, wait_until='domcontentloaded')
+        self.page.locator('[data-frame="3"]').wait_for()
+        self.assertTrue(self.page.locator('[data-frame="3"]').is_disabled())
+        self.assertEqual(self.page.locator('.timeline').get_attribute('aria-busy'), 'true')
+        while held:
+            held.pop().continue_()
+        self.page.unroute('**/image.png')
+        self.page.locator('[data-frame="3"]:enabled').wait_for()
+        self.page.locator('[data-frame="3"]').click()
+        self.assertEqual(self.page.locator('[data-frame="3"]').get_attribute('aria-current'), 'true')
+
+    def test_pending_audio_play_is_disabled(self):
+        with wave.open(str(self.root / 'tone.wav'), 'wb') as out:
+            out.setparams((1, 2, 8000, 8000, 'NONE', 'not compressed'))
+            out.writeframes(b'\0\0' * 8000)
+        self.manifest({'kind': 'audio', 'url': 'tone.wav'})
+        held = []
+        self.page.route('**/tone.wav', lambda route: held.append(route))
+        self.page.goto(self.origin, wait_until='domcontentloaded')
+        play = self.page.locator('.audio-panel [data-act="play"]')
+        play.wait_for()
+        self.assertTrue(play.is_disabled())
+        while held:
+            held.pop().continue_()
+        self.page.unroute('**/tone.wav')
+        play.wait_for(state='visible')
+        self.page.locator('.audio-panel [data-act="play"]:enabled').wait_for()
+        play.click()
+        self.assertEqual(play.inner_text(), 'Stop')
+
+    def test_refresh_restores_only_one_current_sprite_frame(self):
+        self.manifest({'kind': 'sprite', 'url': 'image.png', 'frameWidth': 2, 'frameHeight': 8, 'frameCount': 4, 'fps': 8})
+        self.opened()
+        self.page.locator('[data-frame="3"]').click()
+        self.page.evaluate('''() => { const original = window.fetch; window.releaseRefresh = null; window.fetch = async (...args) => { if (String(args[0]).includes('image.png')) { window.fetch = original; await new Promise(resolve => window.releaseRefresh = resolve); } return original(...args); }; }''')
+        self.page.locator('[data-act=rerun]').click()
+        self.page.wait_for_function('window.releaseRefresh !== null')
+        self.page.evaluate('window.releaseRefresh()')
+        self.page.locator('[data-frame="3"][aria-current=true]').wait_for()
+        self.assertEqual(self.page.locator('[data-frame][aria-current=true]').count(), 1)
+        self.assertEqual(self.page.locator('[data-frame].on').count(), 1)

@@ -4,9 +4,11 @@ The optional overview reads an adopted workspace, the original project records, 
 
 The home page draws the player experience from Vision and the current goal from an explicit plan or its bound work. Expand a summary to read through to the original. System rows distinguish recorded status and gaps from design scope. The current delivery presents up to three short playtest points beside the round's representative image when available. Mark a local PNG, JPEG, or WebP in the original report as described in [consolidated review](../../shared/delivery.md#consolidated-review). Checks, controls, and full source metadata remain available in delivery details. The home card's review action opens that round's registered item and candidate. The independent tools area offers a round selector when several review targets are prepared.
 
-Reopening while the local service is running reuses its in-memory summary. A new service process reads the registered sources again. Refresh remains explicit, and ordinary page navigation uses the loaded summary.
+Ordinary navigation uses the loaded summary. Page and delivery URLs support reload and browser Back and Forward. Returning from a delivery opened in the overview takes the reader to the page they came from. Reopening while the service is running reuses its in-memory summary. A new service process reads the registered sources again.
 
 The local overview can stop after 15 idle minutes. An old tab checks the connection when it returns from a long absence or next opens a tool. A failed action keeps its explanation and recovery control beside the selected target. If the host stopped, reopen the project's overview launcher and choose **Reconnect overview**. A connection to the same project preserves the current page and play-feedback editor. Select a tool again to open it or to request an index update. A changed build or review binding calls for checking the delivery version and refreshing the snapshot.
+
+Each launched build offers a feedback action beside its own play control. This also applies to comparison builds in the same round. The tab keeps unfinished text for that exact project, target and build across navigation and reload. **Save draft** stores it across tabs. If another tab saves a different draft, the editor lets the user read that version and recover their own text before choosing what to keep.
 
 For a local Web build whose service stops when idle, its project adapter can call the project's existing noninteractive launcher on a verified play request. Check the registered target, local service identity and port ownership, start or reuse that service, then verify the served build ID before returning the URL. Opening the overview and checking a snapshot should work independently of that service. Exercise cold start, reuse and an occupied port when adopting this arrangement.
 
@@ -34,6 +36,8 @@ Give `prepare` a project-owned JSON declaration with `--targets <project-relativ
 
 The default port follows the local entry path. Reopening after preparation lets the previous host for that entry retire. The browser keeps local drafts for that address. Export any draft you need before moving the entry or changing its port. A port occupied by another service requires a free port.
 
+In this example R1 is the default play target. The R2 report offers standard and high-contrast markers from the same build. Replace the example URLs and report paths with those of your prepared deliveries.
+
 ```json
 {
   "schema": "gamecaden.overview-targets.v1",
@@ -43,13 +47,34 @@ The default port follows the local entry path. Reopening after preparation lets 
       "title": "Demo r1",
       "kind": "web",
       "url": "http://127.0.0.1:4173/demo-r1/",
+      "build_id_path": "/demo-r1/build-id.json",
       "baseline": "demo-r1",
       "report": "deliveries/reviews/demo/r1/review.md",
       "current": true
+    },
+    {
+      "id": "demo-r2",
+      "title": "R2 standard markers",
+      "kind": "web",
+      "url": "http://127.0.0.1:4173/demo-r2/",
+      "build_id_path": "/demo-r2/build-id.json",
+      "baseline": "demo-r2",
+      "report": "deliveries/reviews/demo/r2/review.md"
+    },
+    {
+      "id": "demo-r2-contrast",
+      "title": "R2 high-contrast markers",
+      "kind": "web",
+      "url": "http://127.0.0.1:4173/demo-r2/?markers=high-contrast",
+      "build_id_path": "/demo-r2/build-id.json",
+      "baseline": "demo-r2",
+      "report": "deliveries/reviews/demo/r2/review.md"
     }
   ]
 }
 ```
+
+Open the R2 report and launch R1 from the sidebar. Its feedback action belongs in the notification area and names R1. Launch each R2 variant from the report and enter a different note. Returning to each target's feedback action restores its own text, even though both share the R2 report and build ID. To link the [two-item review](../../examples/v1/review-entry/README.md) to R2, register its prepared entry and manifest SHA-256 under `review` with the same R2 report path.
 
 - **Play.** Register a prepared HTTP(S) URL or a native target. A native target uses `kind: "native"`, a project-relative `program`, `platform` (`windows`, `macos`, or `linux`), and its lowercase `sha256`. Supply optional `cwd`, an argument string list `args`, and a `files` object mapping build dependencies to their SHA-256 digests. Include build data, such as a separate pack file, when it determines the delivered behavior. The start action checks the registered files. The Web action opens its declared URL. Use a versioned deployment URL and evidence for a retained Web baseline. An executable start or a browser handoff has its own result separate from game verification. An owned live process for the same target can be reported as still running.
 - **Review.** Register `id`, `title`, the project-relative prepared `entry`, and the lowercase `manifest_sha256`. A bound selection adds the manifest's `item` and optional `candidate`. An asset-version action also declares `asset` as the original ledger ID and uses the same candidate ID in the ledger and review manifest. Prepare the entry with the current [review kit](../review-kit/README.md). Review links are checked again by the review page when it reads its manifest.
@@ -58,6 +83,8 @@ The default port follows the local entry path. Reopening after preparation lets 
 Set `current: true` for the explicit default play target and for a current review target when applicable. A `report` is a normalized project-relative path to the actual retained report. An early prototype or independent review can be opened using an entry without a report. Report-only rounds remain available as records.
 
 ### Register retained reports
+
+For an [AR round](../review-kit/README.md#round-review), register its prepared entry with the same report path and manifest hash. A target without an item opens the complete queue from the delivery card and detail.
 
 New reports are found under `deliveries/reviews/<scope>/r<round>/review.md`, using the chosen delivery root. Add a `reports` array to the same target declaration to include existing UTF-8 Markdown reports in other locations.
 
@@ -82,7 +109,7 @@ After preparing the overview, check the selected report and its bound targets be
 python scripts/gamecaden_runtime.py run --no-install overview -- preflight --entry /path/to/project/deliveries/entries/overview --report deliveries/reviews/demo/r1/review.md
 ```
 
-The command reads the prepared declaration and the selected report. It checks round conflicts, report availability and any registered report digest, native executable and dependency digests, and the review manifest and candidate identifiers. It leaves project files, processes, and the browser alone. It does not scan Task and evidence collections.
+The command reads the prepared declaration and the selected report. It checks round conflicts, report availability and any registered report digest, native executable and dependency digests, and the review manifest and candidate identifiers. It parses the selected report once, then rechecks its registration and observed bytes after checking the targets. Task and evidence collections remain outside this check.
 
 A Web target can declare `build_id_path`, such as `/demo-r1/build-id.json`, on the same origin as its URL. The endpoint must return a JSON object whose `buildId` matches the registered `baseline`. Preflight and launch use this check without following redirects. With a URL alone, preflight reports `unverified` and the existing URL can still open. The command returns 0 for `ready` and 2 for `blocked` or `unverified`. Invalid entry or conflicting round errors return 1. These results establish only the registered identity checks. Check actual gameplay, review media, and user acceptance separately.
 

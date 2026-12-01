@@ -9,6 +9,7 @@ if __name__ == "__main__":
 
 import argparse
 import base64
+from collections import ChainMap
 import copy
 from datetime import datetime, timezone
 import json
@@ -740,13 +741,23 @@ class Workflow:
                 old.update(asset)
                 asset = old
             self.project.semantic("asset", asset, ledger_path.parent, changed=changed)
+            selected_ids = {use["candidate_id"] for use in asset["selected_uses"]}
             for candidate in asset["candidates"]:
                 if candidate["id"] not in retained:
                     self.project.check_candidate(candidate, ledger_path.parent, asset["id"])
                     validated_candidates.append(candidate["id"])
                     continue
                 try:
-                    self.project.check_candidate(candidate, ledger_path.parent, asset["id"])
+                    diagnostic_project = self.project
+                    if candidate["id"] not in selected_ids:
+                        # Historical health is informational. Isolate its reads, while
+                        # retaining prior observations and cached identity resolution.
+                        # Later real dependencies are read through the original project.
+                        diagnostic_project = copy.copy(self.project)
+                        diagnostic_project.observed = ChainMap({}, self.project.observed)
+                        diagnostic_project.documents = ChainMap({}, self.project.documents)
+                        diagnostic_project._source_locations = ChainMap({}, self.project._source_locations)
+                    diagnostic_project.check_candidate(candidate, ledger_path.parent, asset["id"])
                 except WorkflowError as exc:
                     historical_diagnostics.append({"candidate_id": candidate["id"], "scope": "retained_history",
                                                    "error": exc.item()})

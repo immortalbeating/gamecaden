@@ -4,9 +4,9 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.4.3**. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.5.0**. The former address remains a GitHub compatibility redirect.
 
-0.4.3 fixes missed review controls, protects drafts across checks and tabs, and lets an overview recover its tool connections after the local service stops. Project I/O callers can explain a retired Claude Code installation and use one binding when switching releases. See the [changelog](CHANGELOG.md) and [installation guide](docs/installation.md).
+0.5.0 connects autonomous review reports, project feedback and follow-up work. It also narrows verification to the change and improves panel interaction and recovery. See the [changelog](CHANGELOG.md) and [installation guide](docs/installation.md).
 
 Since 0.3.0, large settled operational receipts use lossless compression. Current tools read legacy receipts; versions before 0.3.0 cannot decode the compressed format. Upgrade the tools used by all clients sharing a project's operation store together; a package rollback does not convert stored receipts. Project documents retain their existing identities and locations.
 

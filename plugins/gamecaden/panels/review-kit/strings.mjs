@@ -1,6 +1,7 @@
 // UI strings. The manifest's review.language selects a table; unknown languages fall back to English.
 const tables = {
   'zh-CN': {
+    noEligible: '没有可提交的新反馈', withheld: '未提交的草稿', questionImpact: '影响', questionKeep: '同意此方案', questionRevise: '请求修改', questionChoose: '选择方案', questionChoosePlaceholder: '请选择', questionNote: '条目意见', submitRound: '提交本轮反馈', submitted: '已提交', submittedFeedback: '已提交的意见', handled: '已处理', alreadySubmitted: '当前反馈已提交', submitFailed: '提交失败，可重试',
     loading: '正在载入审阅清单…',
     loadFailed: '审阅清单载入失败',
     draftOnly: '草稿只存在本浏览器',
@@ -18,6 +19,8 @@ const tables = {
     reviewing: '当前评审', reference: '对照', visible: '当前显示', reviewIdentity: '审阅版本',
     annotationsCompare: '关闭对比后可框选批注；已有批注对应当前评审版本',
     bindingPending: '正在核对当前内容，完成后可记录结论',
+    exportPending: '等待核验', exportFailed: '核验失败',
+    filteredItem: '当前条目已被筛选隐藏，请先选择列表中的条目', exportChecking: '正在核对导出条目，剩余', exportRetry: '校验期间内容发生变化，请关闭后重试',
     bindingFailed: '当前内容无法核验或与清单不符，请更新材料后重新检查',
     bindingUnbound: '此预览未完整绑定文件版本，本次结论需结合实际预览核对；下次打开会要求复审',
     fit: '适配', actualPixels: '原始像素', grid: '像素网格', pivot: '轴心', bounds: '包围盒', onion: '洋葱皮',
@@ -78,6 +81,7 @@ const tables = {
     }
   },
   en: {
+    noEligible: 'No new eligible feedback', withheld: 'Drafts withheld', questionImpact: 'Impact', questionKeep: 'Agree with this approach', questionRevise: 'Request revision', questionChoose: 'Choose an option', questionChoosePlaceholder: 'Select an option', questionNote: 'Item note', submitRound: 'Submit round feedback', submitted: 'Submitted', submittedFeedback: 'Submitted feedback', handled: 'Handled', alreadySubmitted: 'Current feedback already submitted', submitFailed: 'Submission failed; retry',
     loading: 'Loading review manifest…',
     loadFailed: 'Could not load the review manifest',
     draftOnly: 'Draft kept in this browser only',
@@ -95,6 +99,8 @@ const tables = {
     reviewing: 'Reviewing', reference: 'Reference', visible: 'Visible', reviewIdentity: 'Review version',
     annotationsCompare: 'Turn comparison off to annotate. Existing regions belong to the review candidate.',
     bindingPending: 'Checking the current content before recording a decision',
+    exportPending: 'Verification pending', exportFailed: 'Verification failed',
+    filteredItem: 'The current item is filtered out; select an item in the list', exportChecking: 'Checking export entries, remaining', exportRetry: 'Content changed during verification; close and retry',
     bindingFailed: 'Content could not be verified or differs from the manifest. Update the material and check again.',
     bindingUnbound: 'This preview is not fully bound to file versions. Verify its actual content; reopening requires a fresh review.',
     fit: 'Fit', actualPixels: 'Actual pixels', grid: 'Pixel grid', pivot: 'Pivot', bounds: 'Bounds', onion: 'Onion skin',

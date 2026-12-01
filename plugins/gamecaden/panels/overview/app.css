@@ -601,3 +601,8 @@ summary {
   cursor:pointer;
   color:var(--blue);
 }
+
+@media (max-width:480px) {
+  nav { flex-wrap:wrap; gap:0; overflow:visible; }
+  nav button { padding:8px 10px; font-size:14px; }
+}

@@ -235,3 +235,8 @@ input, textarea { caret-color: var(--accent); }
   .topbar .progress, .topbar .draft-state:not(.unavailable) { display: none; }
   .inspector { border-left: 0; overflow: visible; }
 }
+
+.question-view p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.round-status { max-width: 24rem; overflow-wrap: anywhere; font-size: 12px; }
+.question-decisions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.question-decisions .decision { height: auto; min-height: 40px; padding: 6px; }

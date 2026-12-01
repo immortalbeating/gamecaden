@@ -8,11 +8,11 @@ Prepared: 2026-10-31, Asia/Shanghai.
 
 The records distinguish consumer A's available evidence from consumer B's missing coverage. They do not establish complete integration. Read [the existing check](../../../../game-workflow/evidence/EV-002.md) alongside the original work.
 
-## AI decisions
+## Review items <!-- gamecaden:review:items -->
 
-| Item | Choice and main reason / meaningful alternative | Result or comparison | Effect of changing it |
-|---|---|---|---|
-| 01 | AI: retain separate consumer conclusions because A's result does not cover B. A combined pass would hide the gap. | [Scoped evidence](../../../../game-workflow/evidence/EV-002.md); [original work](../../../../game-workflow/tasks/T-002-feedback.md) | A combined conclusion requires actual coverage of B. |
+| Item | Question | AI position and reason | Other options | Source and evidence | Effect of a change |
+|---|---|---|---|---|---|
+| 01 | How should the two consumers be reported? | AI adopted separate conclusions. Only consumer A has been checked. | Defer the combined conclusion until both are checked | [Scoped evidence](../../../../game-workflow/evidence/EV-002.md), [original work](../../../../game-workflow/tasks/T-002-feedback.md) | A combined result needs coverage of B. |
 
 ## Review materials
 
@@ -20,4 +20,4 @@ Open the scoped evidence above to inspect what it supports. This fixture demonst
 
 ## User input
 
-No real user decision is requested by this fictional example. In an actual delivery, reply by item label, such as "01: keep the choice", or name the replacement and scope. Save that feedback in the original work.
+No user decision is required to continue this example.

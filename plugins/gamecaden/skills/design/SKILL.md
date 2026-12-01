@@ -62,7 +62,7 @@ Explain current changes and boundaries, relevant state, each part's responsibili
 
 Organize implementation around observable results and actual dependencies, prioritizing unknowns that block delivery. Investigate technical facts first; when experiments are necessary, explain the question, allowed change scope and observation grounds. For document-only requests, deliver experiment arrangements without running unauthorized prototypes.
 
-Match verification to actual commitments: normal player paths, state transitions, consumer integration and necessary human acceptance. Explain evidence coverage without inventing commands, runtime results or adoption status.
+Match verification to the committed player paths, state transitions, consumers and necessary human acceptance. When planning costly checks, use the [decision they support](../../shared/verification.md#1-first-establish-what-is-being-proven) to choose their timing. Describe the expected coverage and distinguish it from observed results.
 
 Handle ordinary reversible implementation and local presentation choices under existing agreements. Clarify unresolved user-reserved outcomes, compatibility, permissions or costs. For conflicting user requirements, recommend a resolution with reasons while retaining their actual scope.
 

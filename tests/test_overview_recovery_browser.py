@@ -56,6 +56,217 @@ class OverviewRecoveryBrowser(unittest.TestCase):
             self.thread.join(3)
             self.server = None
 
+    def test_navigation_unsaved_focus_and_source_coalescing(self):
+        from playwright.sync_api import Error, expect, sync_playwright
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Error as exc:
+                self.skipTest('Optional Chromium unavailable: ' + str(exc))
+            context = browser.new_context(viewport={'width': 320, 'height': 700})
+            context.route('http://127.0.0.1:4173/**', lambda route: route.fulfill(body='fixture'))
+            page = context.new_page()
+            page.goto(f'http://127.0.0.1:{self.port}/')
+            with page.expect_popup() as popup:
+                page.get_by_role('button', name='Play · Build A').click()
+            popup.value.close()
+            feedback = page.locator('.delivery-card').get_by_role('button', name='Record feedback for this target')
+            feedback.click()
+            page.locator('#draft-text').fill('Unsaved observation')
+            page.get_by_role('button', name='← Back').click()
+            expect(feedback).to_be_visible()
+            feedback.click()
+            expect(page.locator('#draft-text')).to_have_value('Unsaved observation')
+            self.assertEqual(page.evaluate("localStorage.getItem('gamecaden-overview-drafts-v2')"), None)
+            page.get_by_role('button', name='Plans & work').click()
+            expect(page.get_by_role('button', name='Deliveries', exact=True)).to_be_in_viewport()
+            page.reload()
+            expect(page.get_by_role('heading', name='Plans & work')).to_be_visible()
+            filt = page.get_by_role('button', name='All', exact=True)
+            filt.focus(); page.keyboard.press('Enter')
+            expect(filt).to_be_focused()
+            source = page.get_by_role('button', name='View source ›').first
+            requests = []
+            page.on('request', lambda req: requests.append(req.url) if '/api/source?' in req.url else None)
+            page.route('**/api/source?*', lambda route: (page.wait_for_timeout(500), route.continue_()))
+            source.evaluate('(node) => { node.click(); node.click(); }')
+            expect(page.locator('pre.source')).to_be_visible()
+            self.assertEqual(len(requests), 1)
+            page.get_by_role('button', name='← Back').click()
+            page.get_by_role('button', name='Deliveries', exact=True).click()
+            page.get_by_role('button', name='View details ›').first.click()
+            expect(page).to_have_url(__import__('re').compile('delivery='))
+            page.go_back()
+            expect(page.get_by_role('heading', name='Deliveries')).to_be_visible()
+            page.go_forward()
+            expect(page).to_have_url(__import__('re').compile('delivery='))
+            page.get_by_role('button', name='← Back').click()
+            expect(page.get_by_role('heading', name='Deliveries')).to_be_visible()
+            context.close()
+            browser.close()
+
+    def test_play_feedback_stays_with_its_round_and_variant(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        self.stop_server()
+        comparison = 'deliveries/reviews/Comparison/r2/review.md'
+        report = self.root / comparison
+        report.parent.mkdir(parents=True)
+        report.write_text('# Comparison\n', encoding='utf-8')
+        targets = json.loads(self.targets.read_text(encoding='utf-8'))
+        variant = targets['play'][1]
+        variant['report'] = comparison
+        targets['play'].append({**variant, 'id': 'c', 'title': 'Build C', 'url': 'http://127.0.0.1:4173/c'})
+        self.targets.write_text(json.dumps(targets), encoding='utf-8')
+        prepare(Namespace(root=self.root, entry='deliveries/entries/overview',
+                          delivery_root='deliveries', workspace='game-workflow/workspace.yaml',
+                          targets='targets.json', port=self.port, language='en', platform=CURRENT_PLATFORM))
+        self.start_server()
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.context.route('http://127.0.0.1:4173/**', lambda route: route.fulfill(body='Test build'))
+            origin = f'http://127.0.0.1:{self.port}/'
+            page.goto(origin + '?delivery=' + comparison)
+            main = page.locator('main')
+            with page.expect_popup() as opened:
+                page.get_by_role('button', name='Play · Build A', exact=True).click()
+            opened.value.close()
+            expect(page.locator('#notice').get_by_role('button', name='Record feedback for this target · Build A')).to_be_visible()
+            expect(main.locator('[data-launch-feedback]')).to_have_count(0)
+            for title, note in [('Build B', 'First comparison'), ('Build C', 'Second comparison')]:
+                with page.expect_popup() as opened:
+                    main.get_by_role('button', name='Launch ' + title, exact=True).click()
+                opened.value.close()
+                main.get_by_role('button', name='Record feedback for this target · ' + title).click()
+                page.locator('#draft-text').fill(note)
+                main.get_by_role('button', name='← Back').click()
+            for title in ('Build B', 'Build C'):
+                expect(main.get_by_role('button', name='Record feedback for this target · ' + title)).to_be_visible()
+
+            page.get_by_role('navigation').get_by_role('button', name='Overview', exact=True).click()
+            page.locator('.delivery-card').get_by_role('link', name='Delivery details').click()
+            main.get_by_role('button', name='View report', exact=True).first.click()
+            expect(main.locator('pre.source')).to_be_visible()
+            main.get_by_role('button', name='← Back').click()
+            expect(main.locator('[data-launch-feedback]')).to_have_count(1)
+            expect(main.get_by_role('button', name='Record feedback for this target · Build A')).to_be_visible()
+            expect(page.locator('#notice [data-launch-feedback]')).to_have_count(0)
+            page.goto(origin + '?delivery=' + comparison)
+            main.get_by_role('button', name='Record feedback for this target · Build B').click()
+            expect(page.locator('#draft-text')).to_have_value('First comparison')
+            browser.close()
+
+    def test_delivery_return_uses_actual_origin_and_history(self):
+        from playwright.sync_api import Error, expect, sync_playwright
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Error as exc:
+                self.skipTest('Optional Chromium unavailable: ' + str(exc))
+            page = browser.new_page()
+            page.goto(f'http://127.0.0.1:{self.port}/')
+            page.get_by_role('link', name='Delivery details').click()
+            delivery_url = page.url
+            page.get_by_role('button', name='← Back').click()
+            expect(page.get_by_role('heading', name='Project overview')).to_be_visible()
+            page.go_forward()
+            self.assertEqual(page.url, delivery_url)
+            page.go_back()
+            expect(page.get_by_role('heading', name='Project overview')).to_be_visible()
+            page.get_by_role('button', name='Deliveries', exact=True).click()
+            page.get_by_role('button', name='Deliveries', exact=True).click()
+            page.get_by_role('button', name='View details ›').first.click()
+            page.get_by_role('button', name='← Back').click()
+            expect(page.get_by_role('heading', name='Deliveries')).to_be_visible()
+            page.go_back()
+            expect(page.get_by_role('heading', name='Project overview')).to_be_visible()
+            page.go_forward()
+            expect(page.get_by_role('heading', name='Deliveries')).to_be_visible()
+            page.go_forward()
+            self.assertIn('delivery=', page.url)
+            direct = browser.new_page()
+            direct.goto(delivery_url)
+            direct.get_by_role('button', name='← Back').click()
+            expect(direct.get_by_role('heading', name='Deliveries')).to_be_visible()
+            self.assertNotIn('delivery=', direct.url)
+            direct.go_back()
+            self.assertNotIn('delivery=', direct.url)
+            browser.close()
+
+    def test_unsaved_draft_conflict_can_view_saved_and_resume_local(self):
+        from playwright.sync_api import Error, expect, sync_playwright
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Error as exc:
+                self.skipTest('Optional Chromium unavailable: ' + str(exc))
+            context = browser.new_context()
+            context.route('http://127.0.0.1:4173/**', lambda route: route.fulfill(body='fixture'))
+            first = context.new_page()
+            second = context.new_page()
+            for page in (first, second):
+                page.goto(f'http://127.0.0.1:{self.port}/')
+                with page.expect_popup() as popup:
+                    page.get_by_role('button', name='Play · Build A').click()
+                popup.value.close()
+                page.get_by_role('button', name='Record feedback for this target').click()
+            first.locator('#draft-text').fill('Local unsaved')
+            second.locator('#draft-text').fill('Saved elsewhere')
+            second.get_by_role('button', name='Save draft').click()
+            first.get_by_role('button', name='← Back').click()
+            first.get_by_role('button', name='Record feedback for this target').click()
+            first.get_by_role('button', name='Save draft').click()
+            expect(first.get_by_text('The saved draft changed in another tab.', exact=False)).to_be_visible()
+            expect(first.locator('#draft-text')).to_have_value('Local unsaved')
+            first.get_by_role('button', name='View saved version').click()
+            expect(first.locator('#draft-text')).to_have_value('Saved elsewhere')
+            expect(first.locator('#draft-text')).to_have_attribute('readonly', '')
+            expect(first.locator('#draft-scene')).to_have_attribute('readonly', '')
+            expect(first.get_by_role('button', name='Save draft')).to_be_disabled()
+            first.get_by_role('button', name='Save draft').evaluate('(button) => button.click()')
+            first.get_by_role('button', name='Use saved version', exact=True).click()
+            expect(first.get_by_role('button', name='Save draft')).to_be_enabled()
+            first.get_by_role('button', name='Continue with my edits').click()
+            expect(first.get_by_role('button', name='Save draft')).to_be_enabled()
+            expect(first.locator('#draft-text')).to_have_value('Local unsaved')
+            first.get_by_role('button', name='Save draft').click()
+            expect(first.get_by_text('Draft saved locally.')).to_be_visible()
+            first.locator('#draft-text').fill('Keep after deletion')
+            second.evaluate("localStorage.removeItem('gamecaden-overview-drafts-v2')")
+            first.get_by_role('button', name='Save draft').click()
+            first.get_by_role('button', name='View saved version').click()
+            expect(first.get_by_role('button', name='Save draft')).to_be_disabled()
+            expect(first.get_by_role('button', name='Use saved version', exact=True)).to_have_count(0)
+            first.get_by_role('button', name='Save draft').evaluate('(button) => button.click()')
+            self.assertIsNone(first.evaluate("localStorage.getItem('gamecaden-overview-drafts-v2')"))
+            first.get_by_role('button', name='Continue with my edits').click()
+            expect(first.locator('#draft-text')).to_have_value('Keep after deletion')
+            context.close()
+            browser.close()
+
+    def test_refresh_does_not_reclaim_focus_after_user_moves(self):
+        from playwright.sync_api import Error, expect, sync_playwright
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Error as exc:
+                self.skipTest('Optional Chromium unavailable: ' + str(exc))
+            page = browser.new_page()
+            page.goto(f'http://127.0.0.1:{self.port}/')
+            page.route('**/api/refresh', lambda route: (page.wait_for_timeout(500), route.continue_()))
+            refresh = page.locator('#refresh')
+            expect(refresh).to_be_enabled()
+            refresh.focus()
+            with page.expect_response('**/api/refresh'):
+                page.evaluate("""() => {
+                    document.querySelector('#refresh').click();
+                    setTimeout(() => document.querySelector('#nav button').focus(), 50);
+                }""")
+            expect(page.locator('#nav button').first).to_be_focused()
+            browser.close()
+
     def test_stop_restart_recovers_without_replaying_and_keeps_page_state(self):
         from playwright.sync_api import Error, expect, sync_playwright
         with sync_playwright() as playwright:

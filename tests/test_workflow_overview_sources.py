@@ -30,8 +30,10 @@ class OverviewSourcesTests(unittest.TestCase):
         self.assertTrue(sections["deliveries"])
         self.assertTrue(any(row["kind"] == "roadmap" for row in sections["work"]))
         row = sections["work"][0]
-        with patch.object(self.adapter, "summary", side_effect=AssertionError("detail rebuilt overview")):
+        with patch.object(self.adapter, "summary", side_effect=AssertionError("detail rebuilt overview")), \
+             patch.object(self.adapter.model, "check_snapshot", wraps=self.adapter.model.check_snapshot) as check:
             detail = self.adapter.read(row["id"], summary["revision"])
+        self.assertEqual(check.call_count, 1)
         self.assertEqual(detail["text"], (self.root / row["path"]).read_bytes().decode("utf-8-sig"))
         self.assertTrue(detail["source_revision"].startswith("sha256:"))
         with self.assertRaises(SourceError) as error:
@@ -53,6 +55,33 @@ class OverviewSourcesTests(unittest.TestCase):
         with self.assertRaises(SourceError) as error:
             self.adapter.read(row["id"], summary["revision"])
         self.assertEqual(error.exception.code, "revision_conflict")
+
+    def test_preflight_rechecks_report_bytes_and_registration_at_exit(self):
+        report = "deliveries/reviews/T-002-feedback/r1/review.md"
+        path = self.root / report
+        original = path.read_bytes()
+        with self.assertRaises(SourceError) as error:
+            with self.adapter.checked_delivery_inventory(report) as (rows, diagnostics):
+                self.assertEqual(len(rows), 1)
+                self.assertFalse(diagnostics)
+                path.write_bytes(b"!" + original[1:])
+        self.assertEqual(error.exception.code, "revision_conflict")
+
+        retained = "deliveries/retained.md"
+        self.adapter.registered_reports = [{"scope": "demo", "round": "r2", "path": retained}]
+        with self.assertRaises(SourceError) as error:
+            with self.adapter.checked_delivery_inventory(retained) as (rows, diagnostics):
+                self.assertFalse(rows)
+                self.assertEqual(diagnostics[0]["code"], "report_missing")
+                (self.root / retained).write_text("# Ready\n", encoding="utf-8")
+        self.assertEqual(error.exception.code, "revision_conflict")
+
+        with self.assertRaises(SourceError) as error:
+            with self.adapter.checked_delivery_inventory(retained):
+                duplicate = self.root / "deliveries/reviews/demo/r2/review.md"
+                duplicate.parent.mkdir(parents=True)
+                duplicate.write_text("# Another report\n", encoding="utf-8")
+        self.assertEqual(error.exception.code, "round_conflict")
 
     def test_refresh_reads_task_for_collection_and_final_validation(self):
         original = Path.read_bytes

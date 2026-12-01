@@ -31,6 +31,42 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## 0.5.0 release validation — 2026-12-02
+
+An isolated Chromium run opened the mixed queue from a prepared overview, submitted a change of plan and an observation on the bound audio candidate, then read both from the original report in a fresh process. Resolving the change against an existing Task left the observation pending. Reopening the review showed the submitted wording and carrying Task. The report bytes stayed unchanged.
+
+A separate fresh-session trial processed a submitted round in an anonymous project. The executor continued an outstanding acceptance check in the existing Task, assigned a new request against a correctly closed delivery to follow-up work, retained the general observation and read back the handling references. This exercised planning and routing only.
+
+The Linux Python 3.12 runs covered 254 core and 58 distribution cases, with six Windows-specific skips. Node.js 24 passed all 37 JavaScript cases. On Windows, all 74 isolated Chromium cases passed with Playwright 1.65.2 and Chromium 159. An isolated marketplace upgraded the published 0.4.3 archive to the release candidate and verified its 197 packaged resources. Two builds produced identical ZIP bytes.
+
+### Verification scope and panel interactions
+
+A three-scenario instruction comparison gave two independent readers the same facts with either the published or revised guidance. Both scheduled a representative check before scaling and the complete matrix at the required delivery, pursued an observed measurement error until the delivery judgment was supported, and distinguished a settled save from a registered source or a downstream result. This exercise covered those decisions. Project-wide review time and model cost remain unmeasured.
+
+In an instrumented delivery preflight, report-directory enumeration fell from four calls to two and the selected report went through the content reader once instead of four times. The final version and byte checks still detected a changed report, a conflicting registration and a wrong build. Reading one Task required one whole-model snapshot check instead of two. A concurrent edit to an unselected historical asset no longer blocked registration of a new candidate. Selected, shared and explicitly required dependencies still produced a conflict when changed.
+
+Chromium regressions cover two saved review decisions after reload through JSON export and the receiving preflight, changed or unavailable media, shared dependencies, filtered keyboard selection, frame and audio readiness, and annotation undo. Overview cases exercise Back, Forward and reload, narrow navigation, focus after filtering or refresh, same-source request coalescing, and unsaved play feedback during navigation and conflicting saves in another tab. Project-shaped fixtures exercised the original adapter and report paths with isolated browser storage.
+
+On Windows with Python 3.14.5, `python -B -X utf8 scripts/check.py --suite all` ran 249 core cases (247 passed, two skipped), 58 distribution cases (57 passed, one skipped) and 37 JavaScript cases (all passed). The three file and directory symlink cases skipped for Windows permissions passed on a Linux filesystem under WSL with Python 3.12.3. The separate `--suite panels` run passed all 67 browser cases with Playwright 1.65.2 and Chromium 159.0.8154.6. Full game runs and human acceptance were outside these checks.
+
+### Follow-up across adopted entries
+
+A multi-round browser replay found that launching the default build from the sidebar on another delivery placed its feedback action inside the open report. Feedback actions now follow the exact build and reporting context. The regression also revisits two comparison builds with the same baseline, restores their separate drafts and checks the sidebar handoff from an unrelated report.
+
+The review receiver previously returned a failed preflight for a bound note without a decision in the same export as a valid decision. The same JSON now returns one eligible decision and one observation. Note-only feedback still goes through the manifest, source, digest, file and freshness checks. Both receivers operated read-only.
+
+A live on-demand Lens refresh updated the bound index and brought its changed sample up to date. The other project on the shared daemon retained its own index time and watch state. A graph query returned a caller and callee confirmed in the original source. Independent image, audio, video and comparison entries were opened from an overview with isolated browser storage. Testing the native play feedback handoff used a simulated launch response.
+
+The follow-up passed 68 real Chromium cases with no skips. The core suite ran 249 cases on Windows with two file-system symlink cases skipped for local permissions. Both passed separately on a Linux filesystem. The public package inventory verified all 195 resources.
+
+### Public panel example
+
+The existing play declaration covers the default R1 and two R2 targets with a shared baseline. In an isolated overview using the documented declaration and temporary Web builds, both reports passed preflight. Launching R1 from the R2 report offered R1 feedback in the notification area. Each R2 variant restored its own text after a page reload.
+
+The existing review export regression uses the public two-item ledger and adapter. It accepts the hero, records an observation on the waypoint, reloads the page on the waypoint and downloads JSON without reopening the hero. The receiver reads the exact item and candidate IDs into separate decision and observation lists. Replacing just the hero image invalidates its earlier decision and preserves the waypoint feedback. The same inputs against the published 0.4.3 kit reproduced the missing hero decision and the rejected note-only row.
+
+The Windows core suite ran 249 cases. Two symlink cases skipped for local permissions and passed on a Linux filesystem, alongside the sample's prepare and refresh check. All 68 Chromium panel cases passed. A temporary archive included both sample images and verified 196 package resources.
+
 ## 0.4.3 release validation — 2026-11-30
 
 On Linux with Python 3.12, `python -B -X utf8 scripts/check.py --suite all` ran 244 core, 58 distribution and 37 JavaScript cases. The six Windows-specific cases skipped on Linux passed on Windows with Python 3.14.5, together with all 13 binding diagnostic cases. On Windows, `python -B -X utf8 scripts/check.py --suite panels` ran 48 isolated Chromium cases with Playwright 1.63.0 and the workflow dependencies, with no skips.

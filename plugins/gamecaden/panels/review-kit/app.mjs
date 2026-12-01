@@ -3,7 +3,7 @@ import { stringsFor } from './strings.mjs';
 import { createViewer, frameDuration } from './viewer.mjs';
 import { createAudioView } from './audio-view.mjs';
 import { createVideoView } from './video-view.mjs';
-import { checkCandidate, cachedResult, loadImage } from './media.mjs';
+import { checkCandidate, cachedResult, loadImage, fileDigests } from './media.mjs';
 import { sha256Hex, parsePalette } from './analysis.mjs';
 import { reviewDigest, draftState } from './review-identity.mjs';
 
@@ -100,7 +100,8 @@ function normalize(manifest, base) {
       }
       return { ...c, media };
     });
-    if (!candidates.length) continue;
+    if (!candidates.length && !raw.question) continue;
+    if (raw.question && (candidates.length || typeof raw.question.position !== 'string' || !Array.isArray(raw.question.options) || raw.question.options.some(o => typeof o !== 'string') || typeof raw.question.impact !== 'string')) throw new Error(`Invalid question: ${raw.id}`);
     const rawRefs = raw.refs || [];
     if (!Array.isArray(rawRefs) || rawRefs.some(ref => !ref || typeof ref !== 'object' || (ref.primary !== undefined && typeof ref.primary !== 'boolean'))) throw new Error(`Invalid primary reference: ${raw.id}`);
     const selected = rawRefs.filter(ref => ref.primary === true);
@@ -265,11 +266,12 @@ function startApp(model, t, manifestSha, boundLink) {
     expandedCompare: typeof toolbarPreferences.expandedCompare === 'boolean' ? toolbarPreferences.expandedCompare : !matchMedia('(max-width: 900px)').matches
   };
 
+  let receiver = null, pendingSubmission = null;
   const app = $('#app');
   app.innerHTML = `
     <header class="topbar">
       <span class="title">${esc(review.title || review.id || 'Review')}</span>
-      ${review.round !== undefined ? `<span class="chip mono">r${esc(review.round)}</span>` : ''}
+      ${review.round !== undefined ? `<span class="chip mono">r${esc(String(review.round).replace(/^r/i, ''))}</span>` : ''}
       ${review.baseline?.label ? `<span class="chip mono" title="${esc(t.baseline)}">${esc(review.baseline.label)}</span>` : ''}
       <a class="item-primary btn" target="_blank" rel="noopener noreferrer" hidden></a>
       <span class="spacer"></span>
@@ -277,6 +279,7 @@ function startApp(model, t, manifestSha, boundLink) {
       <span class="draft-state"><span class="dot"></span><span class="label"></span></span>
       <button type="button" class="icon-btn" data-act="context" title="${esc(t.contextButton)}">${icon('info')}</button>
       <button type="button" class="icon-btn mono" data-act="help" title="${esc(t.shortcuts)}">?</button>
+      <button type="button" class="btn" data-act="submit-round" hidden>${esc(t.submitRound)}</button><span class="round-status" role="status"></span>
       <button type="button" class="btn primary" data-act="export">${icon('download')}${esc(t.exportFeedback)}</button>
     </header>
     <div class="body">
@@ -305,7 +308,9 @@ function startApp(model, t, manifestSha, boundLink) {
         <div class="timeline" hidden></div>
         <div class="versions" hidden></div>
       </main>
-      <aside class="inspector"></aside>
+      <aside class="inspector"><div class="inspector-content"></div>
+        <details class="section" data-round-history hidden><summary>${esc(t.submittedFeedback)}</summary><ul></ul></details>
+      </aside>
     </div>
     <dialog data-dialog="export"></dialog>
     <dialog data-dialog="help"></dialog>
@@ -319,7 +324,7 @@ function startApp(model, t, manifestSha, boundLink) {
     if (open) { reveal(ui.current); paintRows(); }
   });
   const list = $('.queue-list', app), spacerBox = $('.spacer-box', app), stage = $('.stage', app);
-  const viewbar = $('.viewbar', app), timeline = $('.timeline', app), versions = $('.versions', app), inspector = $('.inspector', app);
+  const viewbar = $('.viewbar', app), timeline = $('.timeline', app), versions = $('.versions', app), inspector = $('.inspector-content', app);
   const host = $('.stage-host', app), readout = $('.readout', app), badge = $('.stage-badge', app), message = $('.stage-message', app);
 
   const viewer = createViewer(stage, {
@@ -387,10 +392,28 @@ function startApp(model, t, manifestSha, boundLink) {
   }
   function entryState(item) {
     const entry = draft.entries[item.id];
+    if (item.question) return { entry, stale: Boolean(entry && entry.manifestSha256 !== manifestSha), pending: false };
     const candidate = entry ? item.candidates.find(c => c.id === entry.candidateId) : candidateOf(item);
     return draftState(entry, candidate && { ...candidate, verification: verificationFor(item, candidate) }, sessionId);
   }
-  const decisionOf = item => { const { entry, stale, pending } = entryState(item); return entry && !stale && !pending ? entry.decision : null; };
+  const decisionOf = item => { const { entry, stale, pending } = entryState(item); return entry && !stale && !pending ? (item.question ? (entry.answer?.kind === 'revise' ? 'revise' : entry.answer ? 'accept' : null) : entry.decision) : null; };
+
+  function adoptSavedDraft(stored, externalChanges) {
+    if (externalChanges) {
+      ui.undo = ui.undo.filter(step => edited.has(step.id) ||
+        JSON.stringify(draftValue(stored, step.id)) === JSON.stringify(draftValue(savedDraft, step.id)));
+      if (ui.current) ui.candidate.set(ui.current.id, ui.current.candidates.indexOf(candidateOf(ui.current)));
+    }
+    savedDraft = clone(stored);
+    draft = stored;
+    edited.clear();
+    if (externalChanges && ui.current && inspector.isConnected) {
+      renderVersions();
+      renderTimeline();
+      buildRows();
+      viewer.annotations(currentAnnotations());
+    }
+  }
 
   function persistDraft() {
     if (!edited.size) return;
@@ -403,24 +426,13 @@ function startApp(model, t, manifestSha, boundLink) {
       });
       if (!storageConflict) {
         const externalChanges = JSON.stringify(stored) !== JSON.stringify(savedDraft);
-        if (externalChanges) {
-          ui.undo = ui.undo.filter(step => edited.has(step.id) ||
-            JSON.stringify(draftValue(stored, step.id)) === JSON.stringify(draftValue(savedDraft, step.id)));
-        }
         for (const key of edited) {
           if (key === generalField) stored.general = draft.general;
           else if (Object.hasOwn(draft.entries, key)) stored.entries[key] = draft.entries[key];
           else delete stored.entries[key];
         }
         localStorage.setItem(storageKey, JSON.stringify(stored));
-        if (externalChanges && ui.current) ui.candidate.set(ui.current.id, ui.current.candidates.indexOf(candidateOf(ui.current)));
-        savedDraft = clone(stored);
-        draft = stored;
-        edited.clear();
-        if (externalChanges && ui.current && inspector.isConnected) {
-          renderInspector(); renderVersions(); renderTimeline(); buildRows();
-          viewer.annotations(currentAnnotations());
-        }
+        adoptSavedDraft(stored, externalChanges);
       }
     } catch { storageOk = false; }
     renderTopbar();
@@ -435,6 +447,16 @@ function startApp(model, t, manifestSha, boundLink) {
   function mutate(item, change, record = true) {
     const candidate = candidateOf(item);
     if (!canEdit(item)) return;
+    if (item.question) {
+      if (record) ui.undo.push({ id: item.id, before: clone(draft.entries[item.id]) });
+      const existing = draft.entries[item.id];
+      const entry = entryState(item).stale && record
+        ? { answer: null, note: existing?.note || '', manifestSha256: manifestSha }
+        : (existing || { answer: null, note: '', manifestSha256: manifestSha });
+      change(entry);
+      if (!entry.answer && !entry.note) delete draft.entries[item.id]; else draft.entries[item.id] = entry;
+      save(item.id); renderTopbar(); if (ui.filter.status !== 'all') buildRows(); else paintRows(); return;
+    }
     if (record) { ui.undo.push({ id: item.id, before: clone(draft.entries[item.id]) }); if (ui.undo.length > 100) ui.undo.shift(); }
     let entry = draft.entries[item.id];
     const previousCandidate = entry?.candidateId, previousDecision = entry?.decision;
@@ -456,8 +478,11 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   function undo() {
-    const step = ui.undo.pop();
+    const step = ui.undo.at(-1);
     if (!step) return;
+    const target = items.find(item => item.id === step.id);
+    if (target && !matches(target)) return;
+    ui.undo.pop();
     if (step.before) draft.entries[step.id] = step.before; else delete draft.entries[step.id];
     save(step.id);
     const item = items.find(i => i.id === step.id);
@@ -480,14 +505,15 @@ function startApp(model, t, manifestSha, boundLink) {
   }
   // Regions are stored in source pixels, so only views that draw the source unchanged accept them.
   const annotatable = media => media.kind !== 'layers' && (media.kind !== 'image' || ['single', 'lit'].includes(viewer.get().mode));
-  const checkKey = (item, candidate = candidateOf(item)) => JSON.stringify([item.id, candidate.id]);
-  const checkStatus = item => cachedResult(checkKey(item))?.status || null;
+  const checkKey = (item, candidate = candidateOf(item)) => JSON.stringify([item.id, candidate?.id]);
+  const checkStatus = item => item.question ? null : cachedResult(checkKey(item))?.status || null;
   // A shared dependency refresh can evict another candidate's result. Its old object cannot remain ready.
   const verificationFor = (item, candidate = candidateOf(item)) =>
-    candidate.checkResult && candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
+    candidate?.checkResult && candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
   function canEdit(item) {
+    if (item.question) return matches(item);
     const verification = verificationFor(item);
-    return Boolean(verification && verification.state !== 'failed');
+    return Boolean(verification && verification.state !== 'failed' && matches(item));
   }
 
   function buildRows() {
@@ -506,6 +532,10 @@ function startApp(model, t, manifestSha, boundLink) {
     spacerBox.style.height = `${top}px`;
     $('.queue-count', app).textContent = `${ui.rows.filter(r => r.type === 'item').length} / ${items.length}`;
     paintRows();
+    if (ui.current && inspector.isConnected) {
+      if (!matches(ui.current) && ui.annotating) setAnnotating(false);
+      renderInspector(); renderViewbar();
+    }
   }
 
   function thumbSource(url) {
@@ -531,6 +561,7 @@ function startApp(model, t, manifestSha, boundLink) {
     return ui.thumbs.get(url).src;
   }
   function thumb(item, candidate = candidateOf(item)) {
+    if (item.question) return `<div class="thumb">${icon('text')}</div>`;
     const m = candidate.media;
     const src = ['sprite', 'image'].includes(m.kind) ? thumbSource(m.url) : m.poster ? thumbSource(m.poster) : '';
     if (['sprite', 'image'].includes(m.kind) && !src) return ui.thumbs.get(m.url)?.failed
@@ -549,6 +580,8 @@ function startApp(model, t, manifestSha, boundLink) {
   function marks(item) {
     const { entry, stale } = entryState(item);
     const check = checkStatus(item);
+    const questionDecision = item.question && entry?.answer ? `<span class="dot ${entry.answer.kind === 'revise' ? 'revise' : 'accept'}"></span>` : '';
+    if (item.question) return stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : questionDecision;
     const decision = stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : entry?.decision ? `<span class="dot ${entry.decision}" title="${esc(t[entry.decision])}"></span>` : '';
     const checkDot = check && check !== 'pass' && check !== 'info' ? `<span class="dot ${check}" title="${esc(t.checks)}: ${esc(t[check] || check)}"></span>` : '';
     return checkDot + decision;
@@ -563,14 +596,20 @@ function startApp(model, t, manifestSha, boundLink) {
       const queueFocused = list.contains(document.activeElement);
       const top = list.scrollTop - 200, bottom = list.scrollTop + list.clientHeight + 200;
       if (!ui.rows.length) { updateSurface(spacerBox, `<div class="empty">${esc(t.noItems)}</div>`); return; }
-      updateSurface(spacerBox, ui.rows.filter(r => r.top + ROW >= top && r.top <= bottom).map(r => r.type === 'group'
+      const rendered = ui.rows.filter(r => r.top + ROW >= top && r.top <= bottom);
+      const viewport = rendered.filter(r => r.type === 'item' && r.top >= list.scrollTop && r.top < list.scrollTop + list.clientHeight);
+      const focusedIndex = queueFocused ? document.activeElement.closest('[data-index]')?.dataset.index : null;
+      const focusedRow = viewport.find(r => String(r.item.index) === focusedIndex);
+      const focusItem = (focusedRow || viewport.find(r => r.item === ui.current) || viewport[0] ||
+        rendered.find(r => r.type === 'item'))?.item;
+      updateSurface(spacerBox, rendered.map(r => r.type === 'group'
         ? `<div class="group-head" style="top:${r.top}px">${esc(r.label)}</div>`
-        : `<div class="row${ui.current === r.item ? ' active' : ''}" style="top:${r.top}px" data-index="${r.item.index}" tabindex="${ui.current === r.item ? '0' : '-1'}" role="button" aria-current="${ui.current === r.item}">
+        : `<div class="row${ui.current === r.item ? ' active' : ''}" style="top:${r.top}px" data-index="${r.item.index}" tabindex="${focusItem === r.item ? '0' : '-1'}" role="button" aria-current="${ui.current === r.item}">
             ${thumb(r.item)}
             <div style="min-width:0"><div class="name">${esc(r.item.title || r.item.id)}</div><div class="sub">${esc(r.item.subtitle || r.item.id)}</div></div>
             <div class="marks">${marks(r.item)}</div>
           </div>`).join(''));
-      if (queueFocused && !list.contains(document.activeElement)) $('.row.active', list)?.focus({ preventScroll: true });
+      if (queueFocused && !list.contains(document.activeElement)) $('.row[tabindex="0"]', list)?.focus({ preventScroll: true });
     });
   }
 
@@ -603,7 +642,8 @@ function startApp(model, t, manifestSha, boundLink) {
     else { link.removeAttribute('href'); link.textContent = ''; }
     const label = item.candidates.length > 1 ? ' · ' + (candidate.label || candidate.id) : '';
     queueToggle.querySelector('.queue-current').textContent = (item.title || item.id) + label;
-    const hash = new URLSearchParams({ item: item.id, candidate: candidate.id });
+    const hash = new URLSearchParams({ item: item.id });
+    if (candidate) hash.set('candidate', candidate.id);
     history.replaceState(null, '', `#${hash}`);
   }
 
@@ -615,7 +655,7 @@ function startApp(model, t, manifestSha, boundLink) {
     paintRows();
     renderStage();
     renderInspector();
-    runChecks(item);
+    if (!item.question) runChecks(item);
   }
 
   function specFor(item) {
@@ -659,11 +699,26 @@ function startApp(model, t, manifestSha, boundLink) {
   const visual = kind => ['sprite', 'image', 'layers', 'tilemap'].includes(kind);
   function currentAnnotations() {
     const item = ui.current, { entry, stale } = entryState(item);
-    return entry && !stale && entry.candidateId === candidateOf(item).id ? entry.annotations : [];
+    return entry && !item.question && !stale && entry.candidateId === candidateOf(item)?.id ? entry.annotations : [];
   }
 
   function renderStage() {
-    const item = ui.current, candidate = candidateOf(item), media = candidate.media;
+    const item = ui.current, candidate = candidateOf(item);
+    if (item.question) {
+      ++ui.stageGeneration; audioView.stop(); videoView.stop(); viewer.clear();
+      readout.hidden = badge.hidden = message.hidden = true; $('.comparison-labels', stage).hidden = true;
+      const links = item.refs.filter(ref => ref.url).map(ref =>
+        `<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(ref.label || ref.url)}</a>`).join(' · ');
+      host.hidden = false;
+      host.innerHTML = `<div class="data-view question-view">
+        <h2>${esc(item.title || item.id)}</h2><div class="mono">${esc(item.id)}</div>
+        ${links ? `<div class="tags">${links}</div>` : ''}
+        ${item.question.position.trim() ? `<p>${esc(item.question.position)}</p>` : ''}
+        ${item.question.impact.trim() ? `<div><strong>${esc(t.questionImpact)}</strong><p>${esc(item.question.impact)}</p></div>` : ''}
+      </div>`;
+      viewbar.hidden = timeline.hidden = versions.hidden = true; return;
+    }
+    const media = candidate.media;
     // Every stage render starts a generation; asynchronous previews only commit if it is still current.
     const generation = ++ui.stageGeneration, current = () => generation === ui.stageGeneration;
     audioView.stop();
@@ -747,7 +802,9 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   function renderViewbar() {
-    const item = ui.current, candidate = candidateOf(item), media = candidate.media, s = viewer.get();
+    const item = ui.current, candidate = candidateOf(item);
+    if (item.question) { viewbar.hidden = true; viewbar.replaceChildren(); return; }
+    const media = candidate.media, s = viewer.get();
     viewbar.hidden = !visual(media.kind) && !['text', 'model'].includes(media.kind);
     if (viewbar.hidden) { viewbar.replaceChildren(); return; }
     const seg = (attr, options, current, title = '') => `<div class="seg"${title ? ` title="${esc(title)}"` : ''}>${options.map(([id, label]) => `<button type="button" data-${attr}="${esc(id)}" ${pressed(current === id)}>${esc(label)}</button>`).join('')}</div>`;
@@ -832,6 +889,7 @@ function startApp(model, t, manifestSha, boundLink) {
   function renderTimeline() {
     const item = ui.current;
     if (!item) return;
+    if (item.question) { timeline.hidden = true; return; }
     const candidate = candidateOf(item), media = candidate.media;
     const frames = media.kind === 'sprite' ? media.frameCount : 0;
     timeline.hidden = frames < 2;
@@ -849,9 +907,17 @@ function startApp(model, t, manifestSha, boundLink) {
       ui.transport = { candidate, play: $('[data-time="play"]', timeline), label: $('.frame-label', timeline),
         frames: Array.from(timeline.querySelectorAll('[data-frame]')), speeds: Array.from(timeline.querySelectorAll('[data-speed]')) };
     }
+    const loaded = Boolean(viewer.get().a && !viewer.get().a.error);
+    timeline.querySelectorAll('[data-time], [data-frame]').forEach(button => { button.disabled = !loaded; });
+    timeline.setAttribute('aria-busy', String(!loaded));
     ui.transport.frames.forEach((button, i) => button.classList.toggle('noted', noted.has(i)));
     for (const button of ui.transport.speeds) button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === viewer.get().speed));
     updateTransport();
+    if (!loaded) {
+      ui.transport.label.textContent = t.bindingPending;
+      ui.transport.frames.forEach(button => { button.classList.remove('on'); button.removeAttribute('aria-current'); });
+      ui.transport.frame = undefined;
+    }
   }
 
   function updateTransport() {
@@ -935,11 +1001,38 @@ function startApp(model, t, manifestSha, boundLink) {
     return t.defaultAspects[kind] || [];
   }
 
+  function renderQuestionInspector(item) {
+    const { entry, stale } = entryState(item);
+    const answer = stale ? null : entry?.answer;
+    const disabled = matches(item) ? '' : 'disabled';
+    const options = item.question.options.map((option, index) =>
+      `<option value="${index}" ${answer?.kind === 'choose' && answer.option === option ? 'selected' : ''}>${esc(option)}</option>`).join('');
+    updateSurface(inspector, `
+      <section class="section">
+        ${stale ? `<div class="notice">${esc(t.stale)}</div>` : ''}
+        <h3>${esc(t.review)}</h3>
+        <div class="decisions question-decisions">
+          ${item.question.position.trim() ? `<button type="button" class="decision accept" data-answer="keep" ${disabled} ${pressed(answer?.kind === 'keep')}>${esc(t.questionKeep)}</button>` : ''}
+          <button type="button" class="decision revise" data-answer="revise" ${disabled} ${pressed(answer?.kind === 'revise')}>${esc(t.questionRevise)}</button>
+          <button type="button" class="decision" data-answer="clear" ${disabled}>${esc(t.clear)}</button>
+        </div>
+        ${options ? `<label>${esc(t.questionChoose)}<select class="field" data-act="question-option" ${disabled}>
+          <option value="">${esc(t.questionChoosePlaceholder)}</option>${options}</select></label>` : ''}
+        <label>${esc(t.questionNote)}<textarea data-act="note" ${disabled}>${esc(entry?.note || '')}</textarea></label>
+      </section>
+      <section class="section"><h3>${esc(t.generalNote)}</h3>
+        <textarea data-act="general" placeholder="${esc(t.generalPlaceholder)}">${esc(draft.general)}</textarea>
+      </section>`, item);
+  }
+
   function renderInspector() {
-    const item = ui.current, candidate = candidateOf(item), media = candidate.media;
+    const item = ui.current, candidate = candidateOf(item);
+    if (item.question) return renderQuestionInspector(item);
+    const media = candidate.media;
     const { entry, stale } = entryState(item);
     const verification = verificationFor(item, candidate);
-    const ready = verification && verification.state !== 'failed';
+    const visible = matches(item);
+    const ready = verification && verification.state !== 'failed' && visible;
     const live = entry && !stale && ready && entry.candidateId === candidate.id ? entry : null;
     const decision = live?.decision || null;
     const meta = [];
@@ -958,8 +1051,8 @@ function startApp(model, t, manifestSha, boundLink) {
         <div><h2 class="item-title">${esc(item.title || item.id)}</h2><div class="item-sub mono">${esc(item.id)}${candidate.label ? ` · ${esc(candidate.label)}` : ''}</div></div>
         ${item.tags?.length ? `<div class="tags">${item.tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
         ${item.description ? `<div class="muted">${esc(item.description)}</div>` : ''}
-        ${stale ? `<div class="notice">${esc(t.stale)}</div>` : ''}
-        ${!ready ? `<div class="notice" role="status">${esc(verification ? t.bindingFailed : t.bindingPending)}</div>` : verification.state === 'unbound' ? `<div class="notice">${esc(t.bindingUnbound)}</div>` : ''}
+        ${stale && verification?.state !== 'failed' && verification ? `<div class="notice">${esc(t.stale)}</div>` : ''}
+        ${!visible ? `<div class="notice" role="status">${esc(t.filteredItem)}</div>` : !ready ? `<div class="notice" role="status">${esc(verification ? t.bindingFailed : t.bindingPending)}</div>` : verification.state === 'unbound' ? `<div class="notice">${esc(t.bindingUnbound)}</div>` : ''}
       </section>
       <section class="section" data-section="decision">
         <h3>${esc(t.review)} · ${esc(candidate.label || candidate.id)}${decision ? `<button type="button" class="link-btn" data-act="clear">${esc(t.clear)}</button>` : ''}</h3>
@@ -1021,23 +1114,28 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   // ---------- export ----------
-  function feedback() {
+  function feedback(observations) {
     const entries = items.flatMap(item => {
-      const { entry, stale, pending } = entryState(item);
+      const entry = draft.entries[item.id];
       if (!entry) return [];
+      if (item.question) return [{ itemId: item.id, answer: entry.manifestSha256 === manifestSha ? entry.answer : null, note: entry.note || '' }];
       const candidate = item.candidates.find(c => c.id === entry.candidateId);
+      const observation = observations.get(candidate);
+      const { stale, pending } = draftState(entry, candidate && (observation || {}), sessionId);
       return [{ itemId: item.id, title: item.title || item.id, group: item.group || null, candidateId: entry.candidateId, digest: entry.reviewDigest || null,
         reviewDigest: entry.reviewDigest || null, decisionManifestSha256: entry.manifestSha256 || null,
-        verification: candidate && verificationFor(item, candidate) || { state: 'pending', files: [] }, source: candidate?.source || null,
+        verification: observation?.verification || { state: 'pending', files: [] }, source: candidate?.source || null,
         decision: stale || pending ? null : entry.decision, method: entry.decision === 'revise' ? entry.method : null, aspects: entry.aspects, note: entry.note,
         annotations: entry.annotations.map(n => ({ frame: n.frame ?? null, x: n.x, y: n.y, w: n.w, h: n.h, text: n.text })),
-        checks: candidate ? cachedResult(checkKey(item, candidate))?.status || null : null, stale: stale || pending, updatedAt: entry.updatedAt }];
+        checks: observation?.status || null, stale: stale || pending, updatedAt: entry.updatedAt }];
     });
     return { schema: FEEDBACK_SCHEMA, review: { id: review.id, title: review.title, round: review.round ?? null, baseline: review.baseline || null },
       manifestSha256: manifestSha, exportedAt: new Date().toISOString(), storage: 'browser-draft', writtenBack: false, general: draft.general, entries };
   }
 
   function markdown(data) {
+    const questionEntries = data.entries.filter(e => Object.hasOwn(e, 'answer'));
+    data = { ...data, entries: data.entries.filter(e => !Object.hasOwn(e, 'answer')) };
     const lines = [`# ${review.title || review.id} — ${t.exportFeedback}`, '', `- ${t.baseline}: ${review.baseline?.label || '–'}`, `- manifest sha256: \`${manifestSha}\``, `- ${data.exportedAt}`, `- ${t.exportNotice}`, ''];
     const section = (title, list) => {
       if (!list.length) return;
@@ -1055,21 +1153,110 @@ function startApp(model, t, manifestSha, boundLink) {
     section(t.revise, data.entries.filter(e => e.decision === 'revise'));
     section(t.reject, data.entries.filter(e => e.decision === 'reject'));
     section(t.accept, data.entries.filter(e => e.decision === 'accept'));
-    section(t.notes, data.entries.filter(e => !e.decision && !e.stale));
-    section(t.staleExport, data.entries.filter(e => e.stale));
+    section(t.notes, data.entries.filter(e => !e.decision && e.stale === false));
+    section(t.exportPending, data.entries.filter(e => e.verification.state === 'pending'));
+    section(t.exportFailed, data.entries.filter(e => e.verification.state === 'failed'));
+    section(t.staleExport, data.entries.filter(e => e.stale === true && !['pending', 'failed'].includes(e.verification.state)));
+    if (questionEntries.length) { lines.push(`## ${t.review}`, ''); questionEntries.forEach(e => lines.push(`- **${e.itemId}**: ${e.answer?.kind || '–'}${e.answer?.option ? ` · ${e.answer.option}` : ''}${e.note ? ` — ${e.note.replace(/\n/g, ' ')}` : ''}`)); lines.push(''); }
     if (data.general) lines.push(`## ${t.generalNote}`, '', data.general, '');
     return lines.join('\n');
   }
 
-  function openExport() {
+  let exportGeneration = 0;
+  async function openExport() {
+    const generation = ++exportGeneration;
     const dialog = $('[data-dialog="export"]', app);
-    const snapshot = feedback();
+    clearTimeout(ui.saveTimer);
+    persistDraft();
+    dialog.innerHTML = `<div class="dialog-head"><h2>${esc(t.exportTitle)}</h2><button type="button" class="icon-btn" data-close aria-label="${esc(t.close)}">${icon('reject')}</button></div><div class="dialog-body" role="status"></div>`;
+    dialog.onclick = event => { if (event.target.closest('[data-close]')) dialog.close(); };
+    if (!dialog.open) dialog.showModal();
+    const status = $('.dialog-body', dialog);
+    const current = () => dialog.open && generation === exportGeneration;
+    try {
+      const snapshot = await verifiedSnapshot(current, text => { status.textContent = text; });
+      if (current()) renderExport(snapshot);
+    } catch {
+      if (current()) status.textContent = t.exportRetry;
+    }
+  }
+
+  // Export and receiver submissions use the same version and file observations.
+  async function verifiedSnapshot(current, progress = () => {}) {
+    const reads = new Map();
+    const observations = new Map();
+
+    async function filesMatch(verification) {
+      for (const file of verification.files) {
+        if (!current()) return false;
+        if (!reads.has(file.url)) {
+          reads.set(file.url, fileDigests([file.url]).then(([digest]) => digest).catch(() => null));
+        }
+        if (await reads.get(file.url) !== file.actualSha256) return false;
+      }
+      return true;
+    }
+
+    while (current()) {
+      if (!edited.size) {
+        try {
+          const stored = readDraft();
+          if (JSON.stringify(stored) !== JSON.stringify(savedDraft)) adoptSavedDraft(stored, true);
+        } catch { storageOk = false; renderTopbar(); }
+      }
+      const queue = [];
+      for (const item of items) {
+        const entry = draft.entries[item.id];
+        if (!entry) continue;
+        const candidate = item.candidates.find(c => c.id === entry.candidateId);
+        if (candidate && !observations.has(candidate)) queue.push({item, candidate});
+      }
+      if (!queue.length) {
+        renderTopbar();
+        buildRows();
+        return feedback(observations);
+      }
+
+      let remaining = queue.length;
+      for (const {item, candidate} of queue) {
+        if (!current()) throw Error(t.exportRetry);
+        progress(`${t.exportChecking}: ${remaining--}`);
+        const key = checkKey(item, candidate), spec = specFor(item);
+        const previousGeneration = candidate.checkGeneration;
+        let result = await checkCandidate(key, candidate.media, spec, {refresh: cachedResult(key)?.status === 'error'});
+        if (!current()) throw Error(t.exportRetry);
+        if (!await filesMatch(result.verification)) {
+          if (!current()) throw Error(t.exportRetry);
+          result = await checkCandidate(key, candidate.media, spec, {refresh: true});
+          if (!current()) throw Error(t.exportRetry);
+          if (!await filesMatch(result.verification)) throw Error(t.exportRetry);
+        }
+        if (!current()) throw Error(t.exportRetry);
+        if (result.status !== 'error' && cachedResult(key) !== result) throw Error(t.exportRetry);
+        const verification = result.verification;
+        const digest = await reviewDigest(candidate, spec, identityContext(model, item, candidate), verification);
+        if (!current()) throw Error(t.exportRetry);
+        // Keep the evidence for this export even if checking another selection evicts its UI cache.
+        observations.set(candidate, {digest, verification, status: result.status});
+        if (candidate.checkGeneration === previousGeneration && cachedResult(key) === result) {
+          candidate.digest = digest;
+          candidate.verification = verification;
+          candidate.checkResult = result;
+        }
+      }
+      // Another tab may have saved a different selection while the files were being read.
+    }
+    throw Error(t.exportRetry);
+  }
+
+  function renderExport(snapshot) {
+    const dialog = $('[data-dialog="export"]', app);
     const text = ui.exportMode === 'json' ? JSON.stringify(snapshot, null, 2) : markdown(snapshot);
     updateSurface(dialog, `
       <div class="dialog-head"><h2>${esc(t.exportTitle)}</h2>
         <div class="seg">${[['json', t.exportJson], ['md', t.exportMarkdown]].map(([id, label]) => `<button type="button" data-export-mode="${id}" ${pressed(ui.exportMode === id)}>${esc(label)}</button>`).join('')}</div>
         <button type="button" class="icon-btn" data-close title="${esc(t.close)}">${icon('reject')}</button></div>
-      <div class="dialog-body"><div class="export-summary">${['accept', 'revise', 'reject'].map(status => `<span>${esc(t[status])} <strong>${snapshot.entries.filter(e => e.decision === status).length}</strong></span>`).join('')}<span>${esc(t.staleExport)} <strong>${snapshot.entries.filter(e => e.stale).length}</strong></span></div><div class="review-summary">${snapshot.entries.filter(e => e.decision === 'revise' || e.decision === 'reject').map(e => `<p><strong>${esc(e.title)}</strong> · ${esc(e.candidateId)}${e.note ? ` — ${esc(e.note)}` : ''}</p>`).join('')}</div><div class="muted">${esc(t.exportNotice)}</div><pre>${esc(text)}</pre></div>
+      <div class="dialog-body"><div class="export-summary">${['accept', 'revise', 'reject'].map(status => `<span>${esc(t[status])} <strong>${snapshot.entries.filter(e => e.decision === status).length}</strong></span>`).join('')}<span>${esc(t.staleExport)} <strong>${snapshot.entries.filter(e => e.stale && !['pending', 'failed'].includes(e.verification?.state)).length}</strong></span></div><div class="review-summary">${snapshot.entries.filter(e => e.decision === 'revise' || e.decision === 'reject').map(e => `<p><strong>${esc(e.title)}</strong> · ${esc(e.candidateId)}${e.note ? ` — ${esc(e.note)}` : ''}</p>`).join('')}</div><div class="muted">${esc(t.exportNotice)}</div><pre>${esc(text)}</pre></div>
       <div class="dialog-foot"><span class="faint copy-state"></span><span class="spacer"></span>
         <button type="button" class="btn" data-export="copy">${esc(t.copy)}</button>
         <button type="button" class="btn primary" data-export="download">${icon('download')}${esc(t.download)}</button></div>`);
@@ -1077,7 +1264,7 @@ function startApp(model, t, manifestSha, boundLink) {
       const target = event.target.closest('button');
       if (!target) return;
       if (target.dataset.close !== undefined) dialog.close();
-      else if (target.dataset.exportMode) { ui.exportMode = target.dataset.exportMode; openExport(); }
+      else if (target.dataset.exportMode) { ui.exportMode = target.dataset.exportMode; renderExport(snapshot); }
       else if (target.dataset.export === 'copy') {
         try { await navigator.clipboard.writeText(text); $('.copy-state', dialog).textContent = t.copied; }
         catch { $('.copy-state', dialog).textContent = t.copyFailed; }
@@ -1116,7 +1303,7 @@ function startApp(model, t, manifestSha, boundLink) {
     if (ui.running) return;
     ui.running = true;
     // Status filters depend on check results and must not hide unchecked work from this action.
-    const queue = items.filter(item => (ui.filter.group === 'all' || item.group === ui.filter.group) && (!ui.filter.q || item.search.includes(ui.filter.q)));
+    const queue = items.filter(item => !item.question && (ui.filter.group === 'all' || item.group === ui.filter.group) && (!ui.filter.q || item.search.includes(ui.filter.q)));
     const button = $('[data-act="run-all"]', app);
     let done = 0;
     const worker = async () => {
@@ -1138,6 +1325,7 @@ function startApp(model, t, manifestSha, boundLink) {
     const item = ui.current, d = target.dataset;
     if (d.index !== undefined) return select(items[Number(d.index)]);
     if (d.act === 'export') return openExport();
+    if (d.act === 'submit-round') return void submitRound();
     if (d.act === 'help') return openHelp();
     if (d.act === 'context') return openContext();
     if (d.act === 'run-all') return void runAll();
@@ -1147,6 +1335,7 @@ function startApp(model, t, manifestSha, boundLink) {
       return buildRows();
     }
     if (!item) return;
+    if (d.answer) { mutate(item, entry => { entry.answer = d.answer === 'clear' || entry.answer?.kind === d.answer ? null : {kind: d.answer}; }); return renderInspector(); }
     if (d.decision) {
       mutate(item, entry => { entry.decision = entry.decision === d.decision ? null : d.decision; if (entry.decision !== 'revise') entry.method = null; });
       return renderInspector();
@@ -1232,15 +1421,25 @@ function startApp(model, t, manifestSha, boundLink) {
   });
   app.addEventListener('change', event => {
     const d = event.target.dataset;
+    if (d.act === 'question-option' && ui.current?.question) { const option = ui.current.question.options[Number(event.target.value)]; mutate(ui.current, entry => { entry.answer = event.target.value === '' ? null : { kind: 'choose', option }; }); return renderInspector(); }
     if (d.act === 'group') { ui.filter.group = event.target.value; list.scrollTop = 0; return buildRows(); }
     if (d.view === 'compare-with') { ui.compareWith = event.target.value; return ui.compare === 'off' ? renderViewbar() : renderStage(); }
     if (d.view === 'clip') return void modelView().then(view => view.play(event.target.value));
   });
-  // Text edits record one undo step when they start, not on every keystroke.
+  // Record a text editing session only when its value actually changes.
+  const textSessions = new WeakMap();
   app.addEventListener('focusin', event => {
     const d = event.target.dataset;
-    if (ui.current && canEdit(ui.current) && (d.act === 'note' || d.noteText !== undefined)) ui.undo.push({ id: ui.current.id, before: clone(draft.entries[ui.current.id]) });
+    if (ui.current && canEdit(ui.current) && (d.act === 'note' || d.noteText !== undefined))
+      textSessions.set(event.target, { id: ui.current.id, before: clone(draft.entries[ui.current.id]), value: event.target.value, recorded: false });
   });
+  app.addEventListener('input', event => {
+    const session = textSessions.get(event.target);
+    if (session && !session.recorded && session.value !== event.target.value) {
+      ui.undo.push({ id: session.id, before: session.before });
+      session.recorded = true;
+    }
+  }, true);
   list.addEventListener('scroll', paintRows, { passive: true });
   list.addEventListener('keydown', event => {
     const row = event.target.closest('[data-index]');
@@ -1262,7 +1461,7 @@ function startApp(model, t, manifestSha, boundLink) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); return undo(); }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const item = ui.current, key = event.key.toLowerCase();
-    const kind = item ? candidateOf(item).media.kind : null;
+    const kind = item ? candidateOf(item)?.media.kind : null;
     const act = {
       arrowdown: () => move(1), j: () => move(1), arrowup: () => move(-1), k: () => move(-1),
       a: () => item && $('[data-decision="accept"]', inspector)?.click(),
@@ -1281,7 +1480,126 @@ function startApp(model, t, manifestSha, boundLink) {
     if (act) { event.preventDefault(); act(); }
   });
 
+  function renderSubmittedFeedback(submissions) {
+    const history = $('[data-round-history]', app);
+    const list = $('ul', history);
+    list.replaceChildren();
+    function add(label, value, note, handling) {
+      const row = document.createElement('li');
+      const subject = document.createElement('strong');
+      subject.textContent = label;
+      row.append(subject);
+      const outcome = handling && [t.handled, handling.result, handling.work].filter(Boolean).join(' · ');
+      for (const text of [value, note, outcome]) {
+        if (!text) continue;
+        const paragraph = document.createElement('p');
+        paragraph.textContent = text;
+        row.append(paragraph);
+      }
+      list.append(row);
+    }
+    for (const submission of submissions) {
+      const { feedback, handling = {} } = submission;
+      if (!feedback) continue;
+      for (const entry of feedback.entries || []) {
+        const answer = entry.answer;
+        const answers = { keep: t.questionKeep, revise: t.questionRevise };
+        const value = answer?.option || answers[answer?.kind] || t[entry.decision];
+        const label = [entry.itemId, entry.candidateId].filter(Boolean).join(' · ');
+        add(label, value, entry.note, handling[entry.itemId]);
+      }
+      if (feedback.general) add(t.generalNote, '', feedback.general, handling['@general']);
+    }
+    history.hidden = !list.childElementCount;
+  }
+  async function refreshReceiver() {
+    try {
+      const response = await fetch('/api/round-feedback', { cache: 'no-store' });
+      if (!response.ok) { receiver = null; return false; }
+      const value = await response.json();
+      if (!value.enabled || value.manifestSha256 !== manifestSha || !value.token) { receiver = null; return false; }
+      receiver = value;
+      $('[data-act="submit-round"]', app).hidden = false;
+      $('[data-act="submit-round"]', app).classList.add('primary');
+      $('[data-act="export"]', app).classList.remove('primary');
+      const submissions = value.submissions || [];
+      renderSubmittedFeedback(submissions);
+      $('.round-status', app).textContent = submissions.length ? t.submitted : '';
+      return true;
+    } catch { receiver = null; return false; /* Static kits do not require a receiver. */ }
+  }
+  async function submitRound() {
+    const button = $('[data-act="submit-round"]', app);
+    const status = $('.round-status', app);
+    button.disabled = true;
+    try {
+      if (!await refreshReceiver()) throw Error(t.exportRetry);
+      clearTimeout(ui.saveTimer);
+      persistDraft();
+      if (!storageOk || storageConflict) throw Error(t.draftConflict);
+      const data = await verifiedSnapshot(() => true, text => { status.textContent = text; });
+      data.review = { id: review.id, round: review.round ?? null, baseline: review.baseline || null };
+
+      const withheld = [];
+      data.entries = data.entries.filter(entry => {
+        const item = items.find(row => row.id === entry.itemId);
+        if (item?.question && entryState(item).stale) {
+          withheld.push(`${entry.itemId}: ${t.stale}`);
+          return false;
+        }
+        return true;
+      });
+      const headers = { 'Content-Type': 'application/json', 'X-Gamecaden-Token': receiver.token };
+      const preflight = await fetch('/api/round-feedback-preflight', {
+        method: 'POST', headers, body: JSON.stringify(data)
+      });
+      if (!preflight.ok) throw Error(`${t.submitFailed}: HTTP ${preflight.status}`);
+      const check = await preflight.json();
+      const eligible = new Set([...check.eligible, ...check.observations].map(row => row.itemId));
+      withheld.push(...check.problems.map(row => `${row.itemId}: ${row.problems.join(', ')}`));
+      data.entries = data.entries.filter(entry => eligible.has(entry.itemId));
+
+      // A later supplemental opinion carries only fields changed since their latest submission.
+      const previous = new Map();
+      let previousGeneral = '';
+      for (const submission of receiver.submissions || []) {
+        for (const entry of submission.feedback?.entries || []) previous.set(entry.itemId, entry);
+        if (submission.feedback?.general) previousGeneral = submission.feedback.general;
+      }
+      const comparable = entry => {
+        const copy = { ...entry };
+        delete copy.updatedAt;
+        return JSON.stringify(copy);
+      };
+      data.entries = data.entries.filter(entry => comparable(entry) !== comparable(previous.get(entry.itemId) || {}));
+      if (data.general === previousGeneral) data.general = '';
+      const withheldText = withheld.length ? `${t.withheld}: ${withheld.join('; ')}` : '';
+      if (!data.entries.length && !data.general.trim()) {
+        status.textContent = [withheld.length ? t.noEligible : t.alreadySubmitted, withheldText].filter(Boolean).join(' · ');
+        return;
+      }
+      const content = JSON.stringify({ general: data.general, entries: data.entries });
+      if (!pendingSubmission || pendingSubmission.content !== content) {
+        pendingSubmission = {
+          content,
+          body: JSON.stringify({ ...data, submissionId: crypto.randomUUID() })
+        };
+      }
+      const response = await fetch('/api/round-feedback', { method: 'POST', headers, body: pendingSubmission.body });
+      if (!response.ok) throw Error(`HTTP ${response.status}`);
+      receiver = await response.json();
+      pendingSubmission = null;
+      await refreshReceiver();
+      if (withheldText) status.textContent = [status.textContent, withheldText].filter(Boolean).join(' · ');
+    } catch (error) {
+      status.textContent = `${t.submitFailed}: ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   // ---------- start ----------
+  void refreshReceiver();
   renderTopbar();
   buildRows();
   function hashSelection() {
@@ -1321,7 +1639,13 @@ function startApp(model, t, manifestSha, boundLink) {
   }
   const first = linked.item || declared || ui.rows.find(r => r.type === 'item')?.item;
   if (first) select(first);
-  else { inspector.innerHTML = `<div class="empty">${esc(t.noItems)}</div>`; viewbar.hidden = true; }
+  else {
+    inspector.innerHTML = `<div class="empty">${esc(t.noItems)}</div>
+      <section class="section"><h3>${esc(t.generalNote)}</h3>
+        <textarea data-act="general" placeholder="${esc(t.generalPlaceholder)}">${esc(draft.general)}</textarea>
+      </section>`;
+    viewbar.hidden = true;
+  }
 }
 
 main();

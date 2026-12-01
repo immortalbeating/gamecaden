@@ -2,6 +2,13 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.5.0 — 2026-12-02
+
+- Review an AR delivery in one queue. The report supplies stable, localized questions alongside existing candidate media. Submit selected replies and observations in one round. On continuation, read the receipt by report and record the work carrying each change.
+- Choose verification depth by the affected consumer, decision and delivery boundary. Reuse valid evidence and stop independent review when remaining concerns would not change the delivery judgment.
+- Preserve build-specific play drafts, browser history, filtered selections, audio and annotation controls. Export saved feedback after reload and keep observations distinct from candidate decisions.
+- Reduce repeated source reads in delivery preflight and Task lookup. Candidate registration checks only applicable asset dependencies. Extend the existing public panel examples and Chromium regressions for multi-round play and review.
+
 ## v0.4.3 — 2026-11-30
 
 - The review panel keeps playback buttons responsive across frame changes and retains the selected candidate, annotations and draft text during asynchronous checks. Conflicting feedback edits in separate tabs are surfaced before they can replace each other. Switching media releases the previous viewer.

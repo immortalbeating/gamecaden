@@ -25,6 +25,20 @@ When using your own static server, serve the kit's `.mjs` and `.js` files with `
 2. From the installed package, optionally run `python scripts/review_entry.py prepare --root <project> --manifest <generated-manifest>`. It copies the kit and manifest into the review entry and creates a launcher for the selected target platform. When copying a manifest, it rebases relative media URLs from the original manifest location to the entry; `source.path` remains project-relative.
 3. Open the generated launcher, or serve the project through an existing suitable local HTTP service. Digest checks require a secure context such as `127.0.0.1` or `localhost`; `file://` is unsupported. Opening reuses or starts the service and opens the entry; it does not build, regenerate, test or watch the project. The AI updates the adapter, manifest and affected entry before delivery.
 
+## Round review
+
+For consolidated review, prepare a round-specific entry from the report. Its [marked table](../../shared/delivery.md#consolidated-review) supplies the questions, options and evidence. Pass an existing media manifest for the same scope and round when candidates also need review.
+
+```sh
+python scripts/review_entry.py prepare --root <project> --report <report> --entry deliveries/entries/<scope>/r1 --baseline <version>
+```
+
+Add `--manifest <manifest>` for a mixed queue, or `--language <tag>` for a report-only entry. Register the prepared entry and its manifest hash against this report in the [overview](../overview/README.md#register-retained-reports). A round link opens the queue. Individual item and candidate links remain available.
+
+**Submit round feedback** sends selected answers, observations and the round note to the local project. A submission retains the reviewed version. Later submissions add new or changed opinions. The receipt for `review.md` is its sibling `feedback.json`; other report filenames use `<stem>.feedback.json`. The browser keeps its draft and export.
+
+On continuation use `feedback --root <project> --report <report> --pending`. After updating the owning work, use `resolve --root <project> --report <report> --submission <id> --item <id> --result <outcome> --revision <receipt-revision>`, with `--work <work-reference>` when applicable. Use `@general` for the round note. Both commands run through the same review helper.
+
 ## Viewer controls
 
 Raster viewers place zoom, backgrounds and basic viewing controls in the first row. A dedicated function row keeps the display-aid and comparison buttons in two stable columns, with each title/action above its full status summary. When the viewer is 480 pixels wide or narrower the buttons stack; long summaries wrap inside their own group. A single candidate uses one full-width display-aid button.
@@ -70,13 +84,13 @@ Reuse the prepared formal review entry for current work and preserve formal hist
 
 ## Decisions and feedback
 
-Item feedback becomes editable when the current candidate's content check finishes successfully or identifies an unbound preview. During a recheck the saved item note stays visible and the general round note remains editable. A failed check keeps the original draft available for recovery. Undo returns to the candidate whose decision it restores. If another browser tab has saved a conflicting edit to the same item, export the current tab's feedback before reloading.
+Item feedback becomes editable when the selected item is in the filtered queue and its candidate's content check finishes successfully or identifies an unbound preview. During a recheck the saved item note stays visible and the general round note remains editable. Frame and audio controls become available when the requested media is ready. A failed check keeps the original draft available for recovery. Undo returns to the candidate whose decision it restores. If another browser tab has saved a conflicting edit to the same item, export the current tab's feedback before reloading.
 
 The reviewer chooses accept, revise (optionally local edit or regenerate) or reject per item, selects aspects, writes a note, and draws region annotations bound to the frame shown when drawing starts and to source-pixel coordinates (available in sprite views, tile maps and the single and lighting image views; not on composited layers or repeated/resampled image views). Videos take timestamps in the note instead of regions. Undo covers decision changes. The draft lives in `localStorage` per review id and round.
 
-Export produces `gamecaden.review-feedback.v1` JSON and a Markdown summary. Each item includes `digest` equal to `reviewDigest`, the original `decisionManifestSha256`, source, verification files and decision details. It states `storage: "browser-draft"` and `writtenBack: false`.
+Export checks candidates with recorded feedback, including items the reviewer has yet to revisit after reload. It compares their file hashes with the current content. A changed candidate or failed file check keeps its diagnostic and notes and withholds the old decision. JSON and Markdown use the same checked snapshot. The `gamecaden.review-feedback.v1` JSON includes the saved `reviewDigest` (also reported as `digest`), original `decisionManifestSha256`, source, verification files and decision details. It states `storage: "browser-draft"` and `writtenBack: false`.
 
-Optional `python scripts/review_entry.py preflight --entry <entry> --feedback <export.json>` checks the current manifest SHA, candidate identities, review digest format and agreement, local dependency hashes and source hash. It does not independently recompute the JavaScript review digest, authenticate a reviewer or write decisions. Follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance) for original-source revision checks and readback.
+Optional `python scripts/review_entry.py preflight --entry <entry> --feedback <export.json>` checks the current manifest SHA, candidate identities, review digest format and agreement, local dependency hashes and source hash. Current bound accept, revise and reject decisions appear in `eligible`; entries with an explicit null decision and a meaningful note, selected aspect or region annotation appear separately in `observations`. Observations are not acceptance decisions and neither kind is written back by preflight. It does not independently recompute the JavaScript review digest or authenticate a reviewer. Follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance) for original-source revision checks and readback.
 
 ## Limits
 

@@ -3,7 +3,7 @@
 
 Workflow Skills read relevant sections when selecting, creating, restoring, or updating records. This page holds executable shared conventions; loading all content on every invocation is not required.
 
-When creating/modifying new native records, read the corresponding sections of the [format contract](formats-v1.md) and blueprints in the [template catalog](../templates/catalog.md) as needed; do not load or copy everything at once. Before the first local I/O, check and prepare the isolated tool environment according to [local read/write tools](local-io.md#1-environment-and-invocation), then save, read back, and handle conflicts. Manually writing records does not establish validated tool invocation. Formats and interfaces refine this page's responsibilities without changing legacy sources or adding another copy of facts; operation names are not automatically installed host MCP commands.
+When creating or modifying native records, use the relevant [format contract](formats-v1.md) and [template](../templates/catalog.md). Prepare the [local I/O environment](local-io.md#1-environment-and-invocation) before first use. Confirm persistence and any required downstream use under [normal writes](local-io.md#3-normal-writes). Report the tool actually used. Legacy sources retain their maintenance responsibilities. Host tool names depend on the installed interface.
 
 <a id="1-文档职责"></a>
 ## 1. Document responsibilities

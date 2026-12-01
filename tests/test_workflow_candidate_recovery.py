@@ -7,9 +7,11 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from workflow_formats import plain, revision, validate, yaml_dump, yaml_load
 from workflow_io import Workflow
+from workflow_project import Project
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,7 +60,7 @@ class CandidateRecovery(unittest.TestCase):
         return {"id": "C-002", "manifest": {"path": "../../assets/flash/c-002/manifest.json"},
                 "version": {"kind": "sha256", "value": revision(path.read_bytes())[7:]}}
 
-    def update(self, asset):
+    def update(self, asset, extra_preconditions=()):
         # Read metadata is relative to its ledger, so bind request references there.
         self.sequence += 1
         request = {"protocol_version": 1, "request_id": f"candidate-test-{self.sequence}",
@@ -66,7 +68,7 @@ class CandidateRecovery(unittest.TestCase):
                    "base_dir": str(self.ledger.parent)}, "payload": {"ledger": {"path": "ledger.yaml"},
                    "mode": "update", "asset": asset, "reason": "Register current version; retain historical bindings"},
                    "preconditions": [{"target": {"path": "ledger.yaml"},
-                                      "expected_revision": revision(self.ledger.read_bytes())}]}
+                                      "expected_revision": revision(self.ledger.read_bytes())}, *extra_preconditions]}
         result = self.api.execute(request)
         validate("Response", result)
         (self.root.parent / f"response-{self.sequence}.json").write_text(
@@ -183,6 +185,96 @@ class CandidateRecovery(unittest.TestCase):
                 self.assertEqual(result["status"], "rejected", result)
                 self.assertEqual(result["errors"][0]["code"], "not_found")
                 self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_unselected_history_late_edit_does_not_guard_registration(self):
+        asset = self.asset()
+        asset["candidates"].append(self.new_candidate())
+        self.assertEqual(self.update(asset)["status"], "ok")
+        asset = self.asset()
+        folder = self.root / "assets/flash/c-003"
+        shutil.copytree(self.root / "assets/flash/c-002", folder)
+        manifest = folder / "manifest.json"
+        contents = json.loads(manifest.read_text(encoding="utf-8"))
+        contents["candidate_id"] = "C-003"
+        manifest.write_text(json.dumps(contents), encoding="utf-8")
+        asset["candidates"].append({"id": "C-003", "manifest": {"path": "../../assets/flash/c-003/manifest.json"},
+                                    "version": {"kind": "sha256", "value": revision(manifest.read_bytes())[7:]}})
+        original = Project.check_candidate
+        def checked(project, candidate, *args):
+            result = original(project, candidate, *args)
+            if candidate["id"] == "C-002":
+                (self.root / "assets/flash/c-002/flash.json").write_text('{"late": true}', encoding="utf-8")
+            return result
+        with patch.object(Project, "check_candidate", checked):
+            result = self.update(asset)
+        self.assertEqual(result["status"], "ok", result)
+        self.assertEqual(result["data"]["validated_candidate_ids"], ["C-003"])
+
+    def test_shared_new_candidate_member_late_edit_remains_guarded(self):
+        asset = self.asset()
+        asset["candidates"].append(self.new_candidate())
+        self.assertEqual(self.update(asset)["status"], "ok")
+        asset = self.asset()
+        folder = self.root / "assets/flash/c-003"
+        folder.mkdir()
+        member = self.root / "assets/flash/c-002/flash.json"
+        manifest = folder / "manifest.json"
+        contents = {"schema_version": 1, "asset_id": "A-001", "candidate_id": "C-003",
+                    "files": [{"path": "../c-002/flash.json", "sha256": revision(member.read_bytes())[7:], "role": "runtime-input"}]}
+        manifest.write_text(json.dumps(contents), encoding="utf-8")
+        asset["candidates"].append({"id": "C-003", "manifest": {"path": "../../assets/flash/c-003/manifest.json"},
+                                    "version": {"kind": "sha256", "value": revision(manifest.read_bytes())[7:]}})
+        original = Project.check_candidate
+        def checked(project, candidate, *args):
+            result = original(project, candidate, *args)
+            if candidate["id"] == "C-003":
+                member.write_text('{"late": true}', encoding="utf-8")
+            return result
+        before = self.ledger.read_bytes()
+        with patch.object(Project, "check_candidate", checked):
+            result = self.update(asset)
+        self.assertEqual(result["status"], "conflict", result)
+        self.assertEqual(result["errors"][0]["code"], "revision_conflict")
+        self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_selected_history_late_edit_remains_guarded(self):
+        asset = self.asset()
+        self.assertEqual(asset["selected_uses"][0]["candidate_id"], "C-001")
+        asset["candidates"].append(self.new_candidate())
+        member = self.root / "assets/flash/flash.json"
+        original = Project.check_candidate
+        def checked(project, candidate, *args):
+            result = original(project, candidate, *args)
+            if candidate["id"] == "C-001":
+                member.write_text('{"late": true}', encoding="utf-8")
+            return result
+        before = self.ledger.read_bytes()
+        with patch.object(Project, "check_candidate", checked):
+            result = self.update(asset)
+        self.assertEqual(result["status"], "conflict", result)
+        self.assertEqual(result["errors"][0]["code"], "revision_conflict")
+        self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_unselected_history_explicit_precondition_remains_guarded(self):
+        asset = self.asset()
+        asset["candidates"].append(self.new_candidate())
+        self.assertEqual(self.update(asset)["status"], "ok")
+        asset = self.asset()
+        member = self.root / "assets/flash/c-002/flash.json"
+        condition = {"target": {"path": "../../assets/flash/c-002/flash.json"},
+                     "expected_revision": revision(member.read_bytes())}
+        original = Project.check_candidate
+        def checked(project, candidate, *args):
+            result = original(project, candidate, *args)
+            if candidate["id"] == "C-002":
+                member.write_text('{"late": true}', encoding="utf-8")
+            return result
+        before = self.ledger.read_bytes()
+        with patch.object(Project, "check_candidate", checked):
+            result = self.update(asset, [condition])
+        self.assertEqual(result["status"], "conflict", result)
+        self.assertEqual(result["errors"][0]["code"], "revision_conflict")
+        self.assertEqual(self.ledger.read_bytes(), before)
 
 
 if __name__ == "__main__":

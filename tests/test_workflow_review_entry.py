@@ -203,7 +203,7 @@ class ReviewEntryTest(unittest.TestCase):
             (root / 'ledger.json').write_bytes(b'ledger-v1')
             source = {'path': 'ledger.json', 'version': 'v1', 'sha256': hashlib.sha256(b'ledger-v1').hexdigest()}
             candidate = {'id': 'one', 'sha256': sha, 'source': source, 'media': {'kind': 'image', 'url': 'a.png?v=one#preview'}}
-            manifest = {'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'example'}, 'items': [{'id': 'hero', 'candidates': [candidate]}]}
+            manifest = {'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'example'}, 'items': [{'id': 'hero', 'candidates': [candidate]}, {'id': 'other', 'candidates': [candidate]}]}
             manifest_file = root / 'manifest.json'
             manifest_file.write_text(json.dumps(manifest))
             entry = root / 'deliveries/entries/review'
@@ -243,6 +243,40 @@ class ReviewEntryTest(unittest.TestCase):
             f = root / 'feedback.json'; f.write_text(json.dumps(feedback))
             result = json.loads(self.run_cli('preflight', '--entry', entry, '--feedback', f).stdout)
             self.assertEqual(len(result['eligible']), 1)
+            accepted = feedback['entries'][0]
+            observation = dict(accepted, itemId='other', decision=None, note='A useful observation')
+            feedback['entries'].append(observation)
+            f.write_text(json.dumps(feedback))
+            result = json.loads(self.run_cli('preflight', '--entry', entry, '--feedback', f).stdout)
+            target = {'itemId': 'hero', 'candidateId': 'one'}
+            observation_target = {'itemId': 'other', 'candidateId': 'one'}
+            self.assertEqual(result['eligible'], [target])
+            self.assertEqual(result['observations'], [observation_target])
+            feedback['entries'] = [observation]
+            for content in ({'note': '  ', 'aspects': ['timing']},
+                            {'note': '', 'annotations': [{'x': 48, 'y': 12, 'w': 20, 'h': 30}]}):
+                observation.pop('note', None); observation.pop('aspects', None); observation.pop('annotations', None)
+                observation.update(content); f.write_text(json.dumps(feedback))
+                result = json.loads(self.run_cli('preflight', '--entry', entry, '--feedback', f).stdout)
+                self.assertEqual(result['eligible'], [])
+                self.assertEqual(result['observations'], [observation_target])
+            for decision, content in ((None, {'note': '  ', 'aspects': [None, ''], 'annotations': [{}]}),
+                                      ('unknown', {'note': 'meaningful'}),
+                                      ('missing', {'note': 'meaningful'})):
+                observation.clear(); observation.update(accepted, itemId='other'); observation.update(content)
+                if decision == 'missing': observation.pop('decision')
+                else: observation['decision'] = decision
+                f.write_text(json.dumps(feedback))
+                result = json.loads(self.run_cli('preflight', '--entry', entry, '--feedback', f, ok=False).stdout)
+                self.assertEqual(result['observations'], [])
+                self.assertTrue(result['problems'])
+            observation.clear(); observation.update(accepted, itemId='other', decision=None, note='current observation', stale=True)
+            f.write_text(json.dumps(feedback))
+            result = json.loads(self.run_cli('preflight', '--entry', entry, '--feedback', f, ok=False).stdout)
+            self.assertEqual(result['observations'], [])
+            self.assertTrue(result['problems'])
+            observation['stale'] = False
+            f.write_text(json.dumps(feedback))
             (root / 'ledger.json').write_bytes(b'changed ledger')
             changed_source = self.run_cli('preflight', '--entry', entry, '--feedback', f, ok=False)
             self.assertIn('original source version hash changed', changed_source.stdout)
@@ -251,6 +285,14 @@ class ReviewEntryTest(unittest.TestCase):
             failed = self.run_cli('preflight', '--entry', entry, '--feedback', f, ok=False)
             self.assertEqual(failed.returncode, 1)
             self.assertTrue(json.loads(failed.stdout)['problems'])
+            # Formal decisions retain the same source and media hash checks.
+            feedback['entries'] = [accepted]
+            f.write_text(json.dumps(feedback))
+            self.assertTrue(json.loads(self.run_cli('preflight', '--entry', entry, '--feedback', f, ok=False).stdout)['problems'])
+            (root / 'a.png').write_bytes(b'first')
+            (root / 'ledger.json').write_bytes(b'changed ledger')
+            changed_source = self.run_cli('preflight', '--entry', entry, '--feedback', f, ok=False)
+            self.assertIn('original source version hash changed', changed_source.stdout)
             feedback['entries'][0]['verification']['state'] = 'pending'
             f.write_text(json.dumps(feedback))
             self.assertEqual(self.run_cli('preflight', '--entry', entry, '--feedback', f, ok=False).returncode, 1)
@@ -267,13 +309,20 @@ class ReviewEntryTest(unittest.TestCase):
             opened = json.loads(self.run_cli('open', '--entry', entry, '--no-browser').stdout)
             with urllib.request.urlopen(opened['url']) as response:
                 self.assertEqual(response.status, 200)
-            manifest = json.loads((entry / 'review-manifest.json').read_text(encoding='utf-8'))
-            media = manifest['items'][0]['candidates'][0]['media']['url']
-            with urllib.request.urlopen(urllib.parse.urljoin(opened['url'], media)) as response:
-                self.assertEqual(response.read(), (root / 'media/sample.png').read_bytes())
-            subprocess.run([sys.executable, str(root / 'adapter.py'), '--out', str(entry / 'review-manifest.json')], check=True)
-            refreshed = json.loads((entry / 'review-manifest.json').read_text(encoding='utf-8'))
-            self.assertEqual(refreshed['items'][0]['candidates'][0]['media']['url'], '../../../media/sample.png')
+            manifest_path = entry / 'review-manifest.json'
+            prepared = manifest_path.read_bytes()
+            manifest = json.loads(prepared)
+            self.assertEqual(manifest['review']['round'], 2)
+            expected_files = {'sample-hero': 'media/sample.png', 'sample-waypoint': 'media/waypoint.png'}
+            self.assertEqual({item['id'] for item in manifest['items']}, set(expected_files))
+            for item in manifest['items']:
+                candidate = item['candidates'][0]
+                relative = expected_files[item['id']]
+                self.assertEqual(candidate['media']['url'], '../../../' + relative)
+                with urllib.request.urlopen(urllib.parse.urljoin(opened['url'], candidate['media']['url'])) as response:
+                    self.assertEqual(response.read(), (root / relative).read_bytes())
+            subprocess.run([sys.executable, str(root / 'adapter.py'), '--out', str(manifest_path)], check=True)
+            self.assertEqual(manifest_path.read_bytes(), prepared)
 
     def test_windows_launcher_only(self):
         with tempfile.TemporaryDirectory() as temp:

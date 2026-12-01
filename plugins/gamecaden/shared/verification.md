@@ -10,11 +10,13 @@ See the [format contract](formats-v1.md) for the concrete form of new native Evi
 
 Read the outcomes, objects, conditions, and scope to assess from the user request, current effective Task/Epic commitments, and related Spec. A local check may answer only a local question; a claim that the whole delivery holds must cover all its necessary conditions. Implementer summaries, test lists, and derived progress are leads and cannot replace original requirements.
 
-Ordinary quick fixes may connect requirements and checks in a brief explanation; for multiple systems, consumers, or acceptance conditions, map them in a table in the original Task or an existing report. There is no need to create a document per requirement or artificially add global numbering.
+Connect each commitment to its evidence in the original Task or an existing report. A short statement or link usually suffices. Use a table when different consumers, versions or acceptance conditions leave coverage unclear.
 
 Choose checks around failure modes: some requirements need static data; others need actual execution, natural input, target scale, or user judgment. Choose methods sufficient for this work's impacts; do not expand into an unrelated full audit because a tool is available, or reduce necessary coverage because of a quick label.
 
-Use focused checks during iteration. Schedule necessary costly combinations for shared impacts or a stable delivery candidate, or earlier to resolve a concrete current uncertainty.
+During iteration, check the affected path and any uncertainty that determines whether to continue or expand production. To deliver one result, reuse applicable evidence and fill gaps in that result's commitments. When several results ship together, check the interactions and target conditions that only the combined candidate can demonstrate. One check may support several of these decisions.
+
+Schedule a costly check on the first suitable candidate whose result is needed for a decision. A shared rendering change may need a representative device measurement before rollout and a full device matrix when delivering against that budget. Internal progress checkpoints inherit the same evidence while it applies. When adopting a recurring check, state which change or delivery condition triggers it and honor the project's existing requirements.
 
 Before an expensive batch, calibrate a new or changed measurement method only where its validity is not established. Use a small real-consumer case with grounded expected results and a relevant failure case; inherit still-valid method checks.
 
@@ -74,7 +76,7 @@ Independent executors should first inspect original requirements, tested objects
 
 Follow host-permitted agent roles and permissions; select a role capable of image inspection for visual issues. Independent verifiers keep the tested implementation unchanged and return locations, observations, impacts, and necessary next steps when issues are found. An implementer checking their own work with a different prompt cannot be recorded as an independent result; when independence is unavailable, state truthfully that the condition is still missing.
 
-New issues must correspond to effective requirements or evidenced relevant risks. Unrelated refactoring preferred by a reviewer cannot become a temporary closure gate; explain the connection to the current goal for a real new risk, then address it within original scope or create follow-up work with clear ownership.
+Report known issues that could change the current delivery judgment together. Reopen review for a specific unresolved requirement, changed dependency or evidenced risk that could change that judgment. After a repair, check its affected scope. Conclude when the evidence supports the decision, return a confirmed failure for repair, or identify the missing evidence that leaves it undetermined. Keep optional hardening with its appropriate owner.
 
 <a id="5-接受范围变化与失败后的动作"></a>
 ## 5. Acceptance, Scope Changes, and Actions After Failure

@@ -259,7 +259,9 @@ class OverviewActions:
                 return {"status": "ready", "message": "The served Web build ID matches the registered baseline."}
             return {"status": "registered", "message": "Registered Web URL. Availability is checked when opened."}
         elif tool == "review":
-            self.review_path(row, manifests)
+            _, _, round_report = self.review_path(row, manifests)
+            if round_report:
+                return {"status": "ready", "roundReview": True}
         elif tool == "graph":
             checked(Path(row["program"]).is_file(), "The configured CBM executable is missing.", "cbm_missing")
             checked(project_path(self.root, row.get("root", ".")).is_dir(), "The registered CBM root is missing.")
@@ -347,12 +349,14 @@ class OverviewActions:
         key = row["entry"], row["manifest_sha256"]
         if key not in manifests:
             manifests[key] = self.load_review(row)
-        entry, config_sha, items = manifests[key]
+        entry, config_sha, items, round_report = manifests[key]
+        if round_report and "report" in row:
+            checked(round_report == row["report"], "The review belongs to another delivery report.", "review_changed")
         if "item" in row:
             item = items.get(row["item"])
-            checked(item and ("candidate" not in row or row["candidate"] in item),
+            checked(item is not None and ("candidate" not in row or row["candidate"] in item),
                     "The registered review item or candidate is unavailable.", "candidate_missing")
-        return entry, config_sha
+        return entry, config_sha, round_report
 
     def load_review(self, row):
         entry = project_path(self.root, row["entry"])
@@ -372,11 +376,17 @@ class OverviewActions:
         checked(hashlib.sha256(raw).hexdigest() == row["manifest_sha256"],
                 "The registered review manifest has changed. Prepare the entry for this round again.", "review_changed")
         data = review_entry.validate_manifest(json_load(raw.decode("utf-8")))
-        return entry, config_sha, {item["id"]: {candidate["id"] for candidate in item["candidates"]}
-                                  for item in data["items"]}
+        items = {item["id"]: {candidate["id"] for candidate in item.get("candidates", [])}
+                 for item in data["items"]}
+        binding = config.get("roundFeedback")
+        if binding:
+            report = project_path(root, binding["report"])
+            checked(hashlib.sha256(bounded_bytes(report)).hexdigest() == binding["reportSha256"],
+                    "The review report changed after preparation.", "review_changed")
+        return entry, config_sha, items, binding["report"] if binding else None
 
     def review(self, row):
-        entry, config_sha = self.review_path(row)
+        entry, config_sha, _ = self.review_path(row)
         result = review_entry.ensure_entry(entry, python=sys.executable, expected_config=config_sha)
         query = urlencode({"manifestSha256": row["manifest_sha256"]})
         fragment = urlencode({key: row[key] for key in ("item", "candidate") if key in row})

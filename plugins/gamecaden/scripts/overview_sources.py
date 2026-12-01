@@ -6,9 +6,11 @@ import hmac
 from pathlib import Path
 import re
 import secrets
+from contextlib import contextmanager
 from urllib.parse import unquote, urlsplit
 
-from workflow_formats import FRONT, WorkflowError, canonical, revision as content_revision, yaml_load
+from review_report import source_lines
+from workflow_formats import WorkflowError, canonical, revision as content_revision, yaml_load
 from workflow_navigation import headings
 from workflow_read_model import WorkflowReadError, WorkflowReadModel
 
@@ -22,41 +24,6 @@ CURRENT_GOAL = re.compile(
     r"(?:current|active) (?:delivery )?(?:objective|goal|work)|(?:当前|本轮|本阶段|在办)(?:交付)?(?:目标|工作)",
     re.I,
 )
-
-
-def source_lines(data):
-    """Visible document lines, including the report's inline presentation markers."""
-    body = data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
-    front = FRONT.match(body)
-    if front:
-        body = body[front.end():]
-    fence = None
-    hidden_until = None
-    for line in body.splitlines():
-        stripped = line.strip()
-        if hidden_until:
-            if hidden_until in stripped:
-                hidden_until = None
-            continue
-        if fence:
-            if re.fullmatch(rf" {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
-                fence = None
-            continue
-        opening = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
-        if opening:
-            fence = opening[1]
-            yield ""
-            continue
-        if stripped.startswith("<!-- workflow:record "):
-            hidden_until = "<!-- workflow:endrecord "
-        elif stripped == "<!-- workflow:governance -->":
-            hidden_until = "<!-- workflow:endgovernance -->"
-        elif stripped.startswith("<!--") and "-->" not in stripped:
-            hidden_until = "-->"
-        if hidden_until:
-            yield ""
-            continue
-        yield line
 
 
 def document_preview(data):
@@ -365,13 +332,18 @@ class OverviewSources:
             register(row["scope"], row["round"], guard.path(row["path"], self.root), row.get("sha256"))
         return paths
 
-    def _reviews(self, guard, selected=None):
+    def _review_files(self, guard, selected=None):
+        return {path: (*binding, path.is_file())
+                for path, binding in self._review_locations(guard).items()
+                if selected is None or path.relative_to(self.root).as_posix() == selected}
+
+    def _reviews(self, guard, files=None):
         result, diagnostics = [], []
-        for path, (scope, round_name, expected) in self._review_locations(guard).items():
+        if files is None:
+            files = self._review_files(guard)
+        for path, (scope, round_name, expected, present) in files.items():
             rel = path.relative_to(self.root).as_posix()
-            if selected is not None and rel != selected:
-                continue
-            if not path.is_file():
+            if not present:
                 diagnostics.append({"code": "report_missing", "path": rel, "message": f"Registered report is missing: {rel}"})
                 continue
             if path.stat().st_size > MAX_REVIEW_BYTES:
@@ -406,13 +378,22 @@ class OverviewSources:
             result.append((row, rev))
         return result, diagnostics
 
-    def delivery_inventory(self, selected=None):
+    @contextmanager
+    def checked_delivery_inventory(self, selected=None):
+        """Keep the report binding and its observed bytes valid across target checks."""
         guard = self.model._project()
-        inventory = self._reviews(guard, selected)
-        guard.check_snapshot()
-        if self._reviews(self.model._project(), selected) != inventory:
-            raise SourceError("revision_conflict", "Reviews changed during discovery", 409)
-        return inventory
+        files = self._review_files(guard, selected)
+        yield self._reviews(guard, files)
+        if self._review_files(guard, selected) != files:
+            raise SourceError("revision_conflict", "Delivery report registration or availability changed during preflight", 409)
+        try:
+            guard.check_snapshot()
+        except WorkflowError as exc:
+            raise SourceError(exc.code, str(exc), 409) from exc
+
+    def delivery_inventory(self, selected=None):
+        with self.checked_delivery_inventory(selected) as inventory:
+            return inventory
 
     def summary(self):
         try:
@@ -597,9 +578,12 @@ class OverviewSources:
         except (WorkflowError, WorkflowReadError, OSError, ValueError) as exc:
             raise SourceError(getattr(exc, "code", "read_failed"), str(exc), getattr(exc, "status", 409)) from exc
 
-    def check_revision(self, revision: str):
+    def _require_revision(self, revision):
         if self._revision is None or revision != self._revision:
             raise SourceError("revision_conflict", "Overview revision is stale", 409)
+
+    def check_revision(self, revision: str):
+        self._require_revision(revision)
         try:
             self.model.check_snapshot()
             guard = self.model._project()
@@ -635,11 +619,12 @@ class OverviewSources:
             raise SourceError("revision_conflict", "Image changed since overview", 409) from exc
 
     def read(self, id: str, revision: str):
-        guard = self.check_revision(revision)
+        self._require_revision(revision)
         if id not in self._rows:
             raise SourceError("not_found", "Unknown overview source", 404)
         row, expected = self._rows[id]
         try:
+            guard = self.model._project()
             path = guard.path(row["path"], self.root)
             limit = MAX_EXTERNAL_BYTES if row["kind"] == "external" else MAX_REVIEW_BYTES
             if path.stat().st_size > limit:
@@ -653,13 +638,13 @@ class OverviewSources:
             if len(data) > limit or content_revision(data) != expected:
                 raise SourceError("revision_conflict", "Source changed while reading", 409)
             text = data.decode("utf-8-sig")
-            self.model.check_snapshot()
+            self.check_revision(revision)
             guard.check_snapshot()
             return {**row, "text": text, "source_revision": expected}
         except SourceError:
             raise
         except FileNotFoundError as exc:
-            raise SourceError("not_found", "Overview source no longer exists", 404) from exc
+            raise SourceError("revision_conflict", "Overview source no longer exists in this snapshot. Refresh the overview.", 409) from exc
         except UnicodeError as exc:
             raise SourceError("invalid_encoding", "Source is not UTF-8 text", 415) from exc
         except (WorkflowError, WorkflowReadError, OSError) as exc:
