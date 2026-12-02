@@ -175,6 +175,60 @@ class DistributionTests(unittest.TestCase):
                     self.assertEqual(error["code"], "package_modified")
                     self.assertEqual({key: error[key] for key in expected}, expected)
 
+    def test_source_preflight_ignores_bytecode_but_keeps_manifest_checks(self):
+        import gamecaden as gc
+
+        package = self.case / "source"
+        shutil.copytree(self.release1["plugin_root"], package)
+        cache = package / "scripts/__pycache__"
+        cache.mkdir()
+        (cache / "example.pyc").write_bytes(b"cache")
+        (package / "scripts/legacy.pyo").write_bytes(b"cache")
+        self.assertEqual(gc.verify(package, source_tree=True)["digest"], self.release1["digest"])
+        strict = self.command("verify", "--package", package, ok=False)["errors"][0]
+        self.assertEqual(strict["extra"], ["scripts/__pycache__/example.pyc", "scripts/legacy.pyo"])
+
+        (cache / "unexpected.txt").touch()
+        (package / "templates/__pycache__").touch()
+        (package / "scripts/folder.pyc").mkdir()
+        (package / "scripts/folder.pyc/data.txt").touch()
+        (package / "scripts/test_unlisted.py").touch()
+        (package / "LICENSE").unlink()
+        (package / "INSTALL.md").write_text("changed", encoding="utf-8")
+        with self.assertRaises(gc.DistributionError) as rejected:
+            gc.verify(package, source_tree=True)
+        self.assertEqual(rejected.exception.code, "package_modified")
+        self.assertEqual(rejected.exception.details, {
+            "extra": ["scripts/__pycache__/unexpected.txt", "scripts/folder.pyc/data.txt",
+                      "scripts/test_unlisted.py", "templates/__pycache__"],
+            "missing": ["LICENSE"], "changed": ["INSTALL.md"],
+        })
+
+    def test_build_rejects_invalid_skill_entry_before_writing_output(self):
+        source = self.case / "source"
+        shutil.copytree(self.source, source)
+        entry = source / "skills/flow/SKILL.md"
+        original = entry.read_text(encoding="utf-8")
+        output = self.case / "output"
+        for text, diagnostic in (
+            (original.replace("description:", "omitted:", 1), "description"),
+            (original + "\n[Missing section](../../shared/workspace.md#example-missing)\n", "example-missing"),
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                entry.write_text(text, encoding="utf-8")
+                result = self.command("build", "--source", source, "--output", output, ok=False)
+                error = result["errors"][0]
+                self.assertEqual(error["code"], "invalid_skills")
+                self.assertIn("skills/flow/SKILL.md", error["message"])
+                self.assertIn(diagnostic, error["message"])
+                self.assertFalse(output.exists())
+        entry.write_text(original, encoding="utf-8")
+        (source / "SKILL.md").unlink()
+        result = self.command("build", "--source", source, "--output", output, ok=False)
+        self.assertEqual(result["errors"][0]["code"], "invalid_skills")
+        self.assertIn("SKILL.md", result["errors"][0]["message"])
+        self.assertFalse(output.exists())
+
     def test_upgrade_idempotence_and_rollback(self):
         first = self.stage()
         self.assertEqual(first["current"]["digest"], self.release1["digest"])

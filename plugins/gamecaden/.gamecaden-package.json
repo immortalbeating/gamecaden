@@ -1,5 +1,5 @@
 {
-  "digest": "31a7dfe79084145f0b3001c34383b110810a0edd9126a9ab31df60e9c552e6b3",
+  "digest": "efa6d9eb83569ae7fbd49030d52fa731465f9bc9a05db807002863df196b568c",
   "files": {
     ".claude-plugin/plugin.json": {
       "sha256": "5bae863268cbe315144d9236db6d7ddb8cc5e4092d660920a16a5015175dac19",
@@ -446,8 +446,8 @@
       "size": 22000
     },
     "scripts/gamecaden.py": {
-      "sha256": "6d7d3e7e7af727f8a0f72742bbd0f6feec590b5a54cc44627143c3a42065df80",
-      "size": 21371
+      "sha256": "2111e653bb0f69e96b102c840671eea7fc5967b7e7a884a776985009b45fea2b",
+      "size": 22333
     },
     "scripts/gamecaden_binding_diagnostics.py": {
       "sha256": "012895bf2d75c4eca350a359f581154b2893dddcdea20989fef355d99adb57ac",
@@ -480,6 +480,10 @@
     "scripts/review_report.py": {
       "sha256": "4896d0ae2b9a81f11c21a717e6f15a1fc0394122c3dcfe881de8aa967d6c6ec1",
       "size": 5707
+    },
+    "scripts/skill_entry_checks.py": {
+      "sha256": "aa0c5845fe1c4a73d2efe513e960d98003ed9f1536662536ab79ca2d6cf1ca2b",
+      "size": 4917
     },
     "scripts/workflow_formats.py": {
       "sha256": "ce2ad74c408dc0676de72e13a8d861b9c31b7562860f040e591a645e490e0be0",

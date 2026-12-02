@@ -37,7 +37,7 @@ def main():
     spec = importlib.util.spec_from_file_location('distribution', BUNDLE / 'scripts/gamecaden.py')
     dist = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dist)
-    dist.verify(BUNDLE)
+    dist.verify(BUNDLE, source_tree=True)
     if not run([sys.executable, '-B', '-X', 'utf8', str(BUNDLE / 'scripts/check_contracts.py')]):
         return 1
     if args.suite in {'all', 'core'} and not regression('test_workflow*.py'):

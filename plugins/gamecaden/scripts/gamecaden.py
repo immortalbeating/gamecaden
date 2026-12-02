@@ -101,7 +101,7 @@ def atomic(path, data, expected=UNSET):
             os.unlink(temp)
 
 
-def files(root, source=False):
+def files(root, source=False, *, ignore_bytecode=False):
     result = {}
     def scan(folder):
         for item in sorted(folder.iterdir()):
@@ -109,6 +109,9 @@ def files(root, source=False):
             rel = item.relative_to(root).as_posix()
             if source and (item.name == "__pycache__" or item.suffix in {".pyc", ".pyo"} or
                            (rel.startswith("scripts/") and item.name.startswith("test_"))):
+                continue
+            # Source verification still inventories non-bytecode files inside cache directories.
+            if ignore_bytecode and item.suffix in {".pyc", ".pyo"} and item.is_file():
                 continue
             require(item.name not in {"private", "connection.json", ".env", "node_modules", ".git"} and
                     not item.name.startswith(".env.") and item.suffix != ".log", "excluded_resource", f"Non-public resource: {rel}")
@@ -158,12 +161,24 @@ def package_checks(root):
     return portable["version"]
 
 
-def verify(package):
+def check_source_entries(root):
+    from skill_entry_checks import validate_skill_entries
+
+    entries = [root / "skills" / skill / "SKILL.md" for skill in sorted(SKILLS)]
+    if (root / "SKILL.md").exists() or (root / ".claude-plugin/plugin.json").exists():
+        entries.append(root / "SKILL.md")
+    try:
+        validate_skill_entries(root, entries)
+    except ValueError as error:
+        raise DistributionError("invalid_skills", str(error)) from error
+
+
+def verify(package, *, source_tree=False):
     root = safe_path(package)
     require(root.is_dir(), "not_found", f"Package is missing: {root}")
     metadata = decode((root / MANIFEST).read_bytes())
     require(metadata.get("format_version") == 1 and metadata.get("name") == NAME, "invalid_manifest", "Unsupported package manifest")
-    actual = files(root)
+    actual = files(root, ignore_bytecode=source_tree)
     expected = metadata.get("files")
     require(isinstance(expected, dict), "invalid_manifest", "Missing package file inventory")
     if actual != expected:
@@ -176,6 +191,8 @@ def verify(package):
     require(digest == metadata.get("digest"), "invalid_manifest", "Package digest differs")
     version = package_checks(root)
     require(version == metadata.get("version"), "invalid_manifest", "Package version differs")
+    if source_tree:
+        check_source_entries(root)
     return {"digest": digest, "version": version, "plugin_root": display(root), "file_count": len(actual)}
 
 
@@ -200,6 +217,7 @@ def build(source, output, version=None):
     require({p.name for p in source.iterdir()} <= DIRECTORIES | ROOT_FILES | {MANIFEST}, "excluded_resource", "Unknown top-level source resources")
     inventory = files(source, source=True)
     require(not version or re.fullmatch(SEMVER, version), "invalid_version", "Expected a semantic version")
+    check_source_entries(source)
     output.mkdir(parents=True)
     package = output / "plugins" / NAME
     package.mkdir(parents=True)
@@ -440,6 +458,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    if sys.flags.safe_path:
+        sys.path.append(str(Path(__file__).resolve().parent))
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     raise SystemExit(main())
