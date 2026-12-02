@@ -17,6 +17,8 @@ When adding or promoting rules/topics, judge whether the following are sufficien
 
 Judge general value within this workflow's game-development scope; every lesson need not have occurred in the user's personal projects. Actual use still follows current goals; platform examples in materials do not automatically become project commitments or package support scope. Inferences lacking sufficient basis/scope remain investigations/recommendations, without being labeled industry-wide rules or required gates.
 
+When adding an engine-specific technique to a profile, state which implementation choice or failure it helps distinguish and cite the version checked. Resolve version-sensitive commands and settings against the project when needed. The [game development skill catalog at the reviewed revision](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/tree/93d39af1870675611f2542b4aa417cd42b2314a0/skills) supplies further examples.
+
 <a id="选择本次需要的部分"></a>
 ## Select what this work needs
 
@@ -25,15 +27,15 @@ First determine current objects, actual runtime roots, engine/framework versions
 | Profile ID | When to read | Body |
 |---|---|---|
 | game-common | Gameplay, shared state, content integration, lifecycle or runtime acceptance is affected | Applicable entries in [common game engineering](common.md) |
-| project-structure | Creating project structure, adding modules/production pipelines, migrating paths or ambiguous directory responsibilities | [Directory and file responsibilities](project-structure.md) |
-| godot | The runtime root designed/modified here actually uses Godot | [Godot](engines/godot.md) |
-| unity | The runtime root designed/modified here actually uses Unity | [Unity](engines/unity.md) |
+| project-structure | Choosing roots, organizing module files, changing the locations of production inputs or outputs, migrating paths or resolving unclear file ownership | [Directory and file responsibilities](project-structure.md) |
+| godot | The runtime root designed/modified here actually uses Godot | [Godot](engines/godot.md). For spawn-time dependencies, read [dynamic initialization](references/godot-structure.md#dynamic-instance-initialization). For playback or blending, read [animation selection](references/godot-structure.md#animation-selection). |
+| unity | The runtime root designed/modified here actually uses Unity | [Unity](engines/unity.md). For menu input conflicts, agents stopping short, or a size budget, read the matching [implementation topic](engines/unity.md#input-maps-navigation-and-build-size). |
 | cocos-creator | Current runtime roots or selected designs use Cocos Creator | [Cocos Creator](engines/cocos-creator.md), with platform rules selected separately by actual build target |
 | web | Current objects run in browsers, including native pages, browser outputs of engines/frameworks and tool pages | [Web platform](platforms/web.md) |
-| phaser | Actual dependencies of current runtime roots or selected designs use Phaser | [Phaser](frameworks/phaser.md), adding Web for browser targets |
-| threejs | Actual dependencies of current runtime roots or selected designs use Three.js | [Three.js](frameworks/threejs.md), identifying target platforms and local integrations separately |
+| phaser | Actual dependencies of current runtime roots or selected designs use Phaser | [Phaser](frameworks/phaser.md), adding Web for browser targets. For Arcade bodies and contacts, read [Arcade physics](references/phaser-structure.md#arcade-physics-when-selected). |
+| threejs | Actual dependencies of current runtime roots or selected designs use Three.js | [Three.js](frameworks/threejs.md), identifying target platforms and local integrations separately. For animated model reuse or changed texture interpretation, read [skinned actors and materials](references/threejs-structure.md#skinned-actors-and-material-textures). |
 
-[Material responsibilities](../shared/material-requirements.md) and [game material references](../skills/design/references/game-deliverables.md) own game-domain diagrams/information; go directly to applicable parts for current uses. For changes to composition, state, lifetime or resource consumers, use [structure topics](#topic-entries-for-structural-changes) below; for browser paths, focus, background, audio or storage conditions, use [Web handoff](platforms/web.md#handoff-to-skill-stages). Untouched domains need not be loaded.
+[Material responsibilities](../shared/material-requirements.md) and [game material references](../skills/design/references/game-deliverables.md) own game-domain diagrams/information; go directly to applicable parts for current uses. For changes to runtime assembly, lifetimes or how state and resources reach their consumers, use the [structure topics](#topic-entries-for-structural-changes) below. For browser paths, focus, background, audio or storage conditions, use [Web handoff](platforms/web.md#handoff-to-skill-stages). Untouched domains need not be loaded.
 
 Selection is "applicable common entries + actual engine/library + target platform". Web is a browser platform, without restricting Phaser or 2D; handle scenes, runtime scopes and resource relationships using actual engine mechanisms. Other unlisted stacks may still use common entries and their actual official documentation; do not apply the nearest engine API merely because this table lacks a dedicated name.
 
@@ -64,7 +66,7 @@ Further distinguish the meaning of bases: **engine facts** are checked through v
 <a id="结构变化的专题入口"></a>
 ## Topic entries for structural changes
 
-When adding independent pages/levels, reusable entities, cross-lifecycle state, listeners or content-editing methods, first clarify current composition/responsibilities using the [shared structure contract](references/structure-contract.md), then take applicable engine topics:
+When runtime composition, dependencies or lifetimes change, clarify the affected relationships using the [shared structure contract](references/structure-contract.md), then read the applicable engine topic. This includes changes to how edited content reaches a running instance.
 
 | Current framework | Topic |
 |---|---|

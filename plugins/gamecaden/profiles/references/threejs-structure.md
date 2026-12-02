@@ -29,6 +29,12 @@ See [WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html) for loop/
 
 If React/R3F is selected, first read mounting, frame-loop, cache and automatic/manual disposal strategies for actual integration versions; this page's imperative defaults cannot directly become universal cleanup for all renderer frameworks. Actual browser targets use [Web](../platforms/web.md); for other explicit targets, check actual runtime environments, renderer/adaptation and corresponding official documentation, arranging work according to current conditions.
 
+### Skinned actors and material textures
+
+For independently animated actors from one glTF, clone a root containing the skinned meshes **and their bones**. In r187, `SkeletonUtils.clone()` reconnects each mesh to its copy of the bones while reusing geometry and materials. Share clips and resources intended to stay identical. Give each actor independent playback state, for example with an `AnimationMixer` rooted on each clone. Pause or change the action on one actor and observe the other continuing. [r187 skeleton cloning](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/utils/SkeletonUtils.js) · [AnimationMixer](https://threejs.org/docs/pages/AnimationMixer.html)
+
+When a model's shading changes after import, compare the texture's `colorSpace` to the [material slot and source encoding](../../skills/assets/references/production-and-review.md#models-and-materials), especially after a manual texture replacement. Normal and roughness maps generally use `NoColorSpace`. If a post-processing change affects the whole frame, trace the final output color conversion and compare the same camera, mesh and light through both paths. [r187 color management](https://github.com/mrdoob/three.js/blob/r187/manual/pages/color-management.html)
+
 <a id="候选例子"></a>
 ## Candidate examples
 
@@ -48,4 +54,4 @@ When Three.js is selected but no project exists, first form necessary initial de
 <a id="核对与验证边界"></a>
 ## Checking and validation boundaries
 
-The official sources above were checked on 2026-10-01; current websites are changing references, so check package/lock/local versions and corresponding source/documentation before implementation. Organization, valid runtime identities and cache strategies in the table are workflow defaults/candidates, not engine-mandated business architecture. This round checked only documentation and links, without running actual projects/examples or checking local dependencies/frameworks and target devices. Record actual scope under [verification](../../shared/verification.md); static checks do not equal runtime or human acceptance.
+The original structure sources were checked on 2026-10-01. The skinned-actor and texture guidance was checked against the linked r187 sources and glTF 2.0 specification on 2026-12-02. Use the project's locked version for implementation. Organization, valid runtime identities and cache strategies in the table are workflow defaults/candidates, not engine-mandated business architecture. This round checked only documentation and links, without running actual projects/examples or checking local dependencies/frameworks and target devices. Record actual scope under [verification](../../shared/verification.md); static checks do not equal runtime or human acceptance.

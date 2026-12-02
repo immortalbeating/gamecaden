@@ -4,14 +4,14 @@
 <a id="何时读取"></a>
 ## When to read
 
-When creating Phaser systems, adjusting Scene composition/round trips, state ownership, external listeners, UI/camera/DOM boundaries or resource-key consumers, read applicable sections. Quick changes load only affected entries and acceptance checks. Follow PHASER-SCENE-LIFE, PHASER-SUBSCRIBE, PHASER-STATE, PHASER-KEYS and PHASER-COORD in the [Phaser profile](../frameworks/phaser.md); this page adds no synonymous Gates.
+When creating Phaser systems, adjusting Scene composition/round trips, state ownership, external listeners, UI/camera/DOM boundaries, resource-key consumers or Arcade movement and contacts, read applicable sections. Quick changes load only affected entries and acceptance checks. Follow PHASER-SCENE-LIFE, PHASER-SUBSCRIBE, PHASER-STATE, PHASER-KEYS and PHASER-COORD in the [Phaser profile](../frameworks/phaser.md); this page adds no synonymous Gates.
 
 The [structure contract](structure-contract.md) owns common triggers, record ownership in existing design/Spec, adoption boundaries for new/existing projects and design/runtime acceptance. This page adds only relevant engine mechanisms and candidate approaches.
 
 <a id="引擎事实与工作流选择"></a>
 ## Engine facts and workflow choices
 
-Mechanisms reference checked Phaser 3.x (3.90.0 available through Context7). First read actual package, lockfile/installed version, plugins and entry; check 4.x or other major versions against locked/local versions before adopting specific APIs; declared scope does not replace installation facts. Official facts: Scene is an engine runtime scope with local systems and lifecycle; Game has global systems; ordinary JS/TS objects, classes and modules may hold game rules without automatically receiving Scene lifecycle. Defaults below belong to this workflow; Phaser does not mandate business layering for every game.
+First read the actual package, lockfile/installed version, plugins and entry; check affected APIs against the local version. The specific Scene and Arcade sources checked are listed below. Official facts: Scene is an engine runtime scope with local systems and lifecycle; Game has global systems; ordinary JS/TS objects, classes and modules may hold game rules without automatically receiving Scene lifecycle. Defaults below belong to this workflow; Phaser does not mandate business layering for every game.
 
 | Required outcome and trigger | Workflow default / permitted alternatives | Common counterexamples | Observable acceptance |
 |---|---|---|---|
@@ -25,7 +25,14 @@ Mechanisms reference checked Phaser 3.x (3.90.0 available through Context7). Fir
 <a id="scene-生命周期与系统范围"></a>
 ### Scene lifecycle and system scopes
 
-In 3.x, Scene start/stop, pause/resume, sleep/wake and remove/destroy have different semantics: Scenes can restart after shutdown, while destroy is final removal; pause/sleep are not uniform resets either. Check combinations against local versions first. Game Texture, Cache, Animation, Registry, etc. have different lifetimes from Scene display lists, cameras, input and clocks; removing objects from Scene does not establish release of global resources or external subscriptions. Explicitly handle objects needing rebinding on each entry and state initialized each session; ordinary Scene-instance fields especially cannot rely on constructors running again.
+In the checked versions, Scene start/stop, pause/resume, sleep/wake and remove/destroy have different semantics: Scenes can restart after shutdown, while destroy is final removal; pause/sleep are not uniform resets either. Check combinations against local versions first. Game Texture, Cache, Animation, Registry, etc. have different lifetimes from Scene display lists, cameras, input and clocks; removing objects from Scene does not establish release of global resources or external subscriptions. Explicitly handle objects needing rebinding on each entry and state initialized each session; ordinary Scene-instance fields especially cannot rely on constructors running again.
+
+<a id="arcade-physics-when-selected"></a>
+### Arcade physics when selected
+
+When the project uses Arcade, use a collider for physical separation (a wall) or an overlap for detection (a pickup). Register each persistent interaction once for its active Scene lifetime. For missed or repeated contacts, check that the bodies are enabled, their filters allow the pair and their debug outlines match the visible objects.
+
+When a visible projectile returns to its pool, mark it inactive, hide it and disable its body. On reuse, restore all three states and reset its spawn position and velocity. Fire, recycle and fire again to check that a spent shot causes no hits and its replacement can hit. For physics-driven movement, use body velocity or acceleration. If a static body's hitbox should match a moved or resized sprite, `updateFromGameObject()` resizes it to the display bounds. For a custom hitbox, preserve its intended size and offset and test contact at the new edges.
 
 <a id="ui-方案的约束"></a>
 ### Constraints on UI approaches
@@ -51,6 +58,7 @@ When Phaser is selected but no project exists, first form necessary initial desi
 <a id="官方事实来源与验证边界"></a>
 ## Official factual sources and validation boundaries
 
+- Source tags: Scene `Systems.js` ([3.90.0](https://github.com/phaserjs/phaser/blob/v3.90.0/src/scene/Systems.js), [4.2.1](https://github.com/phaserjs/phaser/blob/v4.2.1/src/scene/Systems.js)); Arcade `World.js`, `Body.js`, `StaticBody.js` and `components/Enable.js` in [3.90.0](https://github.com/phaserjs/phaser/tree/v3.90.0/src/physics/arcade) and [4.2.1](https://github.com/phaserjs/phaser/tree/v4.2.1/src/physics/arcade). These checks cover the lifecycle and Arcade mechanisms stated here, not every engine or migration behavior.
 - [Scenes](https://docs.phaser.io/phaser/concepts/scenes), [Scene events](https://docs.phaser.io/api-documentation/namespace/scenes-events): Scene/Game systems, parallel operation and lifecycle.
 - [Data Manager](https://docs.phaser.io/phaser/concepts/data-manager), [Events](https://docs.phaser.io/phaser/concepts/events): data scopes, subscriptions and precise removal.
 - [Container](https://docs.phaser.io/phaser/concepts/gameobjects/container), [Cameras](https://docs.phaser.io/phaser/concepts/cameras), [DOM Element](https://docs.phaser.io/phaser/concepts/gameobjects/dom-element): composition transforms, cameras and DOM conditions/limits.

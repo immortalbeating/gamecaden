@@ -1,7 +1,7 @@
 <a id="godot-场景节点与状态组织"></a>
 # Godot scene, node and state organization
 
-Read this when adding pages/levels, reusable scenes, cross-scene state, or modifying nodes, UI space or editing/save methods. First apply the [shared structure contract](structure-contract.md), checking only relevant topics; technical references use Godot 4.6 documentation, with the project's actual version, language and plugins determining applicable details.
+Read this when adding pages/levels, reusable scenes, cross-scene state, dynamic instance initialization or animation control, or modifying nodes, UI space or editing/save methods. First apply the [shared structure contract](structure-contract.md), checking only relevant topics; technical references primarily use Godot 4.6 documentation; the lifecycle and animation additions cite Godot 4.7 documentation and selected 4.7.2 source. The project's actual version, language and plugins determine applicable details.
 
 <a id="场景文件与运行树"></a>
 ## Scene files and runtime tree
@@ -11,6 +11,11 @@ Read this when adding pages/levels, reusable scenes, cross-scene state, or modif
 **Workflow default**: Choose scene boundaries by independent editing, lifecycle and reuse needs; script/data modules with clear responsibilities can serve nonvisual responsibilities. Many nodes in one runtime tree do not imply incorrect architecture; splitting files while still depending on undeclared parent details at runtime does not satisfy module boundaries either.
 
 Specify actual types and corresponding scripts for nodes to save. `Main`, `CurrentScreen`, `GameSession`, `WorldRoot`, `Level`, `Actors` and `Systems` are optional responsibility names; `Node`, `Node2D`, `Node3D`, `Control`, etc. are engine types. Reference custom types only when implementation and registration methods exist. `Autoload` is a loading mechanism and `.tscn` a scene format; neither is a node class name.
+
+<a id="dynamic-instance-initialization"></a>
+## Dynamic instance initialization
+
+If a newly spawned enemy reads its configuration in `_ready()`, instantiate it, assign the configuration, then call `add_child()` on the active parent. Adding the node can run its ready callback before the call returns. If the dependency arrives later, defer the behavior that consumes it to an explicit initialization step. Spawn through the normal path and observe which configuration the first action uses. [Godot 4.7 node lifecycle](https://docs.godotengine.org/en/4.7/classes/class_node.html) · [4.7.2 ready propagation](https://github.com/godotengine/godot/blob/4.7.2-stable/scene/main/node.cpp)
 
 <a id="触发与检查"></a>
 ## Triggers and checks
@@ -80,6 +85,11 @@ Explain SessionState's logical ownership separately from the node tree to avoid 
 
 The official introductory [HUD example](https://docs.godotengine.org/en/4.6/getting_started/first_2d_game/06.heads_up_display.html) shows a separate HUD scene as a composition approach to consider; its node names, UI specifications and tutorial scale are not project gates.
 
+<a id="animation-selection"></a>
+## Animation selection
+
+Use [AnimatedSprite2D](https://docs.godotengine.org/en/4.7/classes/class_animatedsprite2d.html) for a frame sequence, [AnimationPlayer](https://docs.godotengine.org/en/4.7/tutorials/animation/introduction.html) for authored tracks, and a [Tween](https://docs.godotengine.org/en/4.7/classes/class_tween.html) for a one-off interpolation such as a button expanding. For state transitions or blending, an active [AnimationTree](https://docs.godotengine.org/en/4.7/tutorials/animation/animation_tree.html) controls playback of the player's clips. Send transitions through the tree and let it own the properties it blends. If the running pose represents actual motion, drive it from the character's movement state and observe what happens when a wall stops the character. [4.7.2 AnimationTree source](https://github.com/godotengine/godot/blob/4.7.2-stable/scene/animation/animation_tree.cpp)
+
 <a id="与工作流交接"></a>
 ## Workflow handoff
 
@@ -89,4 +99,4 @@ When Godot is selected but no project exists, first form necessary initial desig
 
 design explains applicable composition, lifecycle and dependencies in original design and defines validation observation points; develop/assets implement actual scenes, scripts and resource consumers; verify compares saved composition with affected runtime behavior. Choose cross-instance, level-switching and page exit/re-entry checks according to current claims; original Evidence/Decision records still own results.
 
-Sources checked: 2026-10-01. Technical mechanisms and official best practices are linked above; triggers, default editing methods, examples and acceptance arrangements are this workflow's design. This file is not evidence of completed structural validation in an actual project.
+Godot 4.6 sources checked: 2026-10-01; the linked 4.7 lifecycle and animation documentation and selected 4.7.2 tagged source checked: 2026-12-02. Technical mechanisms and official best practices are linked above; triggers, default editing methods, examples and acceptance arrangements are this workflow's design. This file is not evidence of completed structural validation in an actual project.

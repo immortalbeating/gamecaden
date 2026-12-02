@@ -90,4 +90,4 @@ Check intended and excluded paths against the effective rules before the first b
 
 ## Existing layout adaptation
 
-For a project already using `assets/production/` for editable sources, `scripts/` for reusable tools, `e2e/` for browser tests, `tests/artifacts/` for test output, and a maintained `docs/architecture.md`, record those actual purposes and authority in that architecture or existing Spec/rules. Keep valid paths and references instead of moving them to match these examples. Add a category only when needed, and reassess affected categories when their responsibilities change.
+For a project already using `assets/production/` for editable sources, `scripts/` for reusable tools, `e2e/` for browser tests and `tests/artifacts/` for test output, follow those locations and their existing references. If a new conversion step introduces a reusable output location, add that choice and its source relationship to the maintained `docs/architecture.md` or equivalent Spec/rules.

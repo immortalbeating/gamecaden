@@ -6,13 +6,13 @@ Read when current design involves shared state, scene/page separation, lifecycle
 <a id="1-沿真实路径明确责任"></a>
 ## 1. Establish responsibility along actual paths
 
-From current player inputs/events, locate who owns, modifies and consumes state, and how it displays/saves. Explain entry, exit, re-entry and cancellation/failure behavior, avoiding duplicate registration, old-state writeback or multiple independent sources of truth.
+Start from the event that causes the change. Follow [GAME-OWNER](../../../profiles/common.md#engineering-and-gameplay) through the writer responsible at that point to the affected readers. Cover entry, exit, re-entry, cancellation or failure when one of them changes the result.
 
 Distinguish runtime data, presentation state and derived views. Determine actual consumer inputs among diagrams, configuration, scenes and models from engineering reading relationships; not every project needs the same layering.
 
-A single state source does not centralize all state in Main. Game data such as inventory or exploration progress each have sole write responsibility; local presentation state such as focus, selection and scroll position may belong to corresponding views. Existing page-route state also needs explicit modification/synchronization ownership, without two independent current-page copies in different components. Concrete boundaries still follow effective project agreements.
+For inventory, progress or a page route, identify where the authoritative value lives and when write responsibility changes hands. Views may own focus, selection and scroll position. Rebuilding a view should preserve the state owned by its session or route controller.
 
-For new independent pages/levels, reusable entities, state across lifecycles or editing approaches, write actual composition, types, authoritative state, survival/reset, external dependencies and editing/preview into original design under [Common structural conventions](../../../profiles/references/structure-contract.md). Use text for simple relationships, composition diagrams and lifecycle tables for complex ones. Cite sufficient existing materials directly; establish boundaries before related implementation rather than waiting for oversized files.
+For changed runtime composition, dependencies or lifetimes, including how edited content reaches runtime objects, identify the affected relationships in the original design under [common structural conventions](../../../profiles/references/structure-contract.md). Reuse sufficient existing design. Use text for simple relationships and composition diagrams or lifecycle tables when the relationships need them.
 
 <a id="2-映射到引擎和现有工程"></a>
 ## 2. Map to engines and existing engineering

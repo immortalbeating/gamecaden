@@ -21,6 +21,8 @@ python scripts/check.py --suite distribution
 
 The entry point and `--help` define actual suites. Contract checks verify interfaces/file relationships; core regression checks I/O, governance, source models and review entries; distribution checks builds, integrity, installation, and recovery. Before release, run the complete suite and retain the environment, commands, actual results, and uncovered scope. Material-language behavior requires inspecting actual generated documents, including headings/labels, not only response language or tool exit codes.
 
+Source preflight skips Python bytecode files when comparing the checkout with the recorded inventory. Packaged files are compared in full. Preflight and new builds also check Skill entry descriptions and local Markdown section links.
+
 For panel changes and releases that include them, also run the real-browser suite in a maintenance environment with Playwright and its Chromium installed:
 
 ```sh
@@ -30,6 +32,18 @@ python -B -X utf8 scripts/check.py --suite panels
 The suite opens prepared pages with isolated browser storage. It fails on skipped cases or an empty run. The Panel interactions CI workflow runs it for changes to either panel, their entry helpers or the browser tests. The package integrity and distribution checks run separately. Game projects need these browser dependencies only if they run the toolkit maintenance tests.
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
+
+## 0.5.1 release validation — 2026-12-02
+
+On Windows with Python 3.14.5 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contract checks, 252 of 254 core cases, 65 of 66 distribution cases and all 37 JavaScript cases. The three skipped cases exercise symbolic links. All three passed on a Linux filesystem under WSL with Python 3.12.3. The separate `--suite panels` run passed all 74 browser cases with Playwright 1.63.0 and Chromium 153.0.8010.12.
+
+An isolated installation upgraded the published 0.5.0 package to 0.5.1 and verified all 198 inventory entries at the selected installation path. Two clean rebuilds matched the release ZIP byte for byte. The checkout, Git package blobs and ZIP carried the same package manifest.
+
+### Engineering profile maintenance
+
+On Windows, `python -B -X utf8 scripts/check.py --suite core` completed 254 cases. Of these, 252 passed and two file-system cases skipped because the host could not create symbolic links. After the final wording changes, source inventory and contract checks passed. All 102 local links in the 12 edited package documents resolved, including links to sections. The existing 67 profile rule IDs and their order were preserved.
+
+A reader followed the source Skill entries for a newly spawned Godot actor, a Unity local multiplayer menu and a button text edit. The first two led to the matching implementation topics. The text edit stayed within its affected UI scope. The cited engine documentation and tagged source establish which mechanisms were reviewed. Project runtime, export and device results require separate observations.
 
 ## 0.5.0 release validation — 2026-12-02
 

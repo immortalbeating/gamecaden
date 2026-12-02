@@ -8,6 +8,8 @@ Read this when the actual runtime root uses Three.js, or current design explicit
 
 Locate renderer/canvas, camera, update/render entries, page assembly/unmount owners, business state, controls, loaders/URLs, shared-resource consumers and DOM/3D input boundaries. For new systems, page switching/re-entry or changes to these responsibilities, read the [Three.js structure topic](../references/threejs-structure.md) as needed; quick changes read only applicable entries.
 
+For independently animated copies of a glTF character, texture import changes, or colors that change after adding post-processing, use [skinned actors and material textures](../references/threejs-structure.md#skinned-actors-and-material-textures).
+
 <a id="条件规则"></a>
 ## Conditional rules
 

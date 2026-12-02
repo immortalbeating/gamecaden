@@ -40,7 +40,7 @@ For bugs, key unknowns, repeated failures, parallel/isolation needs or interrupt
 
 Connect inputs, state, content/data, consumers and results along actual triggers. Follow established responsibility boundaries and lifecycles; necessary structure changes serve correct implementation, avoiding more new behavior in wrong owners.
 
-For new pages/levels, reusable objects, cross-lifecycle state or editing changes, apply [structural ownership](../../profiles/references/structure-contract.md) and matching engine/platform topics. Establish real types, composition, dependencies, authoritative state and production/editing entrypoints; fill local gaps affecting implementation. Empty files or managers do not establish structure.
+For changes to runtime composition, dependencies or lifetimes, including new wiring from edited content, apply [structural ownership](../../profiles/references/structure-contract.md) and the matching engine or platform topic. Use the actual declarations and instances to check the affected relationships.
 
 For reusable UI components or shared UI style/interaction changes, apply [UI families](../../shared/ui-families.md#production-and-implementation) to actual resources, behavior and consumers, inspecting existing implementations first.
 

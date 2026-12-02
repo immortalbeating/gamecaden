@@ -2,6 +2,12 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.5.1 — 2026-12-02
+
+- Trace a state change from its actual trigger through the current writer to the affected readers. Distinguish file organization from runtime composition and record layout choices when later work needs them.
+- Add on-demand engineering examples for Godot, Unity, Phaser, Three.js and Cocos Creator. Identify the specific Godot 4.7 and Phaser 3.90.0/4.2.1 mechanisms reviewed. Extend verification guidance for dynamic terrain, exported dependencies, save recovery, rebinding and frame pacing.
+- Check Skill entry descriptions and local Markdown section links before building a package. Source preflight tolerates Python bytecode while distributed packages retain their full file inventory checks.
+
 ## v0.5.0 — 2026-12-02
 
 - Review an AR delivery in one queue. The report supplies stable, localized questions alongside existing candidate media. Submit selected replies and observations in one round. On continuation, read the receipt by report and record the work carrying each change.

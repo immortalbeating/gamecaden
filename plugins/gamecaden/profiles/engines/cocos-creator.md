@@ -32,6 +32,8 @@ Rule nature follows [shared/rules](../../shared/rules.md). Required outcomes app
 | COCOS-UI | Required: UI layout, camera, input or adaptation changes | Organize by actual responsibilities of Canvas/RenderRoot2D, UITransform, Widget/Layout, Camera/layer, etc.; layout, display and input each have clear sources. | Position and hit detection are correct at target sizes, safe areas, masks/dialogs, cameras and touch conditions; merely attaching Canvas does not prove visibility or operability. |
 | COCOS-TARGET | Required: this commitment includes target outputs or platform integration | Check builds, modules, resources and relevant capabilities against the local version and actual target; retain separate evidence for Editor/Web previews, target builds and delivery entry. | Observe this user path from the actual delivery entry, with evidence identifying version, environment and actual coverage. |
 
+For changed 3D contacts, decide whether the pair should report entry, block motion, or use separate shapes for both effects. Creator 3.8's `builtin` backend detects contacts. A solid barrier needs a simulation-capable backend or the project's own movement response. A pickup should report entry while letting the player pass. Check the intended pair in the project's active backend. [Creator 3.8 physics backends](https://docs.cocos.com/creator/3.8/manual/en/physics/physics.html) · [Physics events](https://docs.cocos.com/creator/3.8/manual/en/physics/physics-event.html)
+
 <a id="与现有职责交接"></a>
 ## Handoff to existing responsibilities
 
@@ -46,4 +48,4 @@ Reuse existing projects and editing methods when they can deliver this work; whe
 - [Lifecycle](https://docs.cocos.com/creator/3.8/manual/zh/scripting/life-cycle-callbacks.html), [Scene switching](https://docs.cocos.com/creator/3.8/manual/zh/scripting/scene-managing.html), [Resource release](https://docs.cocos.com/creator/3.8/manual/zh/asset/release-manager.html): callbacks, persistence scope and resource reference mechanisms.
 - [Canvas](https://docs.cocos.com/creator/3.8/manual/zh/ui-system/components/editor/canvas.html): UI/camera boundaries; check version-specific documentation for a particular build target once it becomes an actual commitment.
 
-Documentation checked: 2026-10-01. Factual sources are listed above; organizational defaults and acceptance choices belong to Gamecaden. This round did not run Creator/games, build target packages or validate platform SDKs, and does not establish market usage rankings.
+The original documentation was checked on 2026-10-01 and the 3.8 physics event reference on 2026-12-02. Factual sources are listed above; organizational defaults and acceptance choices belong to Gamecaden. This round did not run Creator/games, build target packages or validate platform SDKs, and does not establish market usage rankings.

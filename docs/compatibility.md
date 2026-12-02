@@ -2,9 +2,9 @@
 
 # General Installation Compatibility and Validation Scope
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.5.0; published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.5.1. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
 
-Version 0.5.0 reads existing project records and candidate manifests. New report questions and round submission require a 0.5.0 prepared review entry. Refresh current entries at their established browser origins and keep frozen rounds. Follow the binding procedure for project-pinned tools. The host-installation evidence below retains its tested versions.
+Version 0.5.1 uses the 0.5.0 records, panel resources and review format. Existing prepared 0.5.0 entries can serve the same browser origins and frozen rounds. For project-pinned tools, update the actual binding and check its entrypoint. The host-installation evidence below retains its tested versions.
 
 Gamecaden's general entry point is a complete package containing SKILL.md, eight responsibilities, and common documents/tools. Codex and Claude Code also have native plugin entry points; other hosts supporting standard Agent Skills can use complete-directory installation.
 

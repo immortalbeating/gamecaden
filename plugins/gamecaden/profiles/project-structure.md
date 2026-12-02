@@ -1,7 +1,7 @@
 <a id="项目目录与文件职责"></a>
 # Project directories and file responsibilities
 
-Read this when creating project structure, adding modules/production pipelines, migrating paths, or when directory responsibilities are unclear. Follow [workspace](../shared/workspace.md) for project/runtime roots and record ownership; do not rearrange unrelated existing projects for tidy directories.
+Read this when choosing a runtime root, organizing module files, changing production input or output locations, moving paths or resolving unclear file ownership. Follow [workspace](../shared/workspace.md) for project/runtime roots and record ownership.
 
 <a id="应统一的边界"></a>
 ## Boundaries to keep consistent
@@ -12,7 +12,7 @@ Read this when creating project structure, adding modules/production pipelines, 
 | LAYOUT-AUTHORITY | **Required**: Work records, design sources, runtime content, production inputs and generated outputs have distinguishable responsibilities; each fact has one maintained source. | Which content changes runtime/design when edited; names and sources distinguish snapshots, derived copies and independent candidates. |
 | LAYOUT-IDENTITY | **Required**: Resource moves/renames preserve actual engine identity, case and references, and recheck affected imports, resource keys, scenes and build paths. | Check Godot resource references, Unity `.meta`/GUID, Creator `.meta`/UUID/sub-assets, and Web URL/build paths according to the respective profile. |
 | LAYOUT-GENERATED | **Required**: Treat rebuildable caches separately from metadata that carries identity; generated outputs have sources and generation methods, and actual unsaved inputs are not deleted as caches. | Existing tool, engine and version-control conventions; inclusion in Git/packages depends on purpose and project policy, not just folder names. |
-| LAYOUT-BOUNDARY | **Required**: Reusable units or independent lifecycles have understandable entry points/interfaces; **default**: group by feature, or retain clear existing type-based directories. | Related objects can be located for modification, instantiation, exit and reuse; file/scene counts do not establish modularity. |
+| LAYOUT-BOUNDARY | **Required**: For a new or reorganized module, keep its editable source, the entry that assembles it and the references that use it locatable. **Default**: group files by feature, or retain a clear existing type-based layout. | Follow a reference from an affected scene, build input or caller to the source that must be edited. Check that the assembly entry still resolves the intended files after a move. |
 
 <a id="新项目的默认安排"></a>
 ## Default arrangement for new projects
@@ -39,23 +39,23 @@ Follow existing naming conventions; otherwise choose portable, case-consistent, 
 <a id="project-layout-agreement"></a>
 ## Establish and use the project layout
 
-Before first engineering setup or a production pipeline, establish one project-layout section in the existing architecture document, Spec or engineering rules. If no suitable body exists, use a section of the current Spec overview, normally `game-workflow/spec/index.md`. At relevant adoption of an existing project, locate its current arrangement and fill only gaps needed now. Existing sufficient explanations may be referenced together from this entry.
+At formal engineering or production adoption, confirm the actual roots, maintained sources and output destinations. Reuse the existing architecture, Spec, rules or producer configuration when they already establish the arrangement.
 
-For applicable categories above, identify actual project-relative locations, their purpose, the maintained source or generated relationship, and essential exceptions. Reference actual producer configuration and existing import/versioning/retention rules rather than copy commands or per-file inventories. Planned locations may be stated as planned; unneeded categories and empty directories are omitted. Use the [project-rules template](../templates/project-rules.md.tpl) only when a writing aid is needed.
+Create or update one layout section when later work needs a new or changed convention, or when an ambiguity must be resolved for future maintainers. Examples include adding a second runtime root, establishing a reusable source-to-output pipeline or transferring responsibility for a shared source. Record the affected project-relative paths, the source to edit, who uses the result and any essential exceptions. Reference the actual configuration for generation and import details. Use the existing architecture document, Spec or engineering rules, falling back to the current Spec overview (normally `game-workflow/spec/index.md`). Mark planned paths as planned. The [project-rules template](../templates/project-rules.md.tpl) is an optional writing aid.
 
-The AI selects ordinary paths within authorized engineering work using engine constraints, established choices and these defaults. Save the selection once; subsequent work follows it. Update the same section when a new category or changed responsibility requires a different location, explaining the relevant reason. This adds no recurring user approval or separate directory ledger.
+Choose ordinary paths within authorized engineering work using engine constraints and existing conventions. A one-screen experiment with a clear entry and source can proceed directly. Adding an enemy under an established module layout or another batch through an existing pipeline reuses those arrangements.
 
-Before adding a directory, specialized configuration, generator or batch, use the agreed destination and configure its real output paths. Check path resolution from the actual working/configuration directory. Afterward, check this work's resulting locations and references alongside its normal checks. Reuse adequate arrangements for local changes; a repository-wide scan or a new planning phase is unnecessary.
+For a new or changed directory, specialized configuration, generator or batch, check that its paths resolve from the actual working directory or configuration location. Check the resulting files and their affected references as part of the work.
 
 <a id="新建与旧项目的处理"></a>
 ## Handling new and existing projects
 
-init locates the [project layout](#project-layout-agreement) during relevant adoption; design completes needed engineering/production choices, and develop/assets use the agreed destinations as outputs appear. The existing Spec/index links the layout section; [delivery](../shared/delivery.md), [asset storage](../shared/asset-storage.md) and [records](../shared/records.md) retain their specialized rules. They do not establish competing project-wide trees.
+init confirms the [project layout](#project-layout-agreement) during relevant adoption. design resolves lasting layout choices, and develop/assets use the agreed destinations. When layout guidance lives outside the current Spec/index, link to it from that index as needed for discovery. [Delivery](../shared/delivery.md), [asset storage](../shared/asset-storage.md) and [records](../shared/records.md) retain their specialized rules.
 
 Default storage/promotion of Task-specific evidence, standalone reports and shared materials follows [shared records](../shared/records.md#retention-indexing-and-versions); [actual problems](../shared/records.md#8-organize-according-to-actual-problems), such as hard-to-find goals/next steps, duplicate maintenance and broken references, trigger organization. The directory illustration does not imply cleaning up formal evidence as rebuildable caches; older flat attachments need not be moved for layout consistency.
 
 Use an existing layout directly when responsibilities and consumers can be located. Include migration only for references, confusion or tool limits affecting this delivery; check actual readers and resource identity beforehand, then affected entries, imports and delivery paths afterward. Preserve existing uncommitted work, candidates and user inputs.
 
-When new independent pages/levels, cross-lifecycle state, reusable units or editing needs change, first explain boundaries using the [engineering structure contract](references/structure-contract.md). An agreement to temporarily retain an existing layout applies only within its original scope; when this defect comes from incorrect ownership, relevant structural adjustment is needed for delivery and cannot be postponed on the grounds of "reusing the old structure". Composition explains responsibility better than directory/scene counts.
+If the change also alters runtime assembly, dependencies, state ownership or lifetimes, use the [engineering structure contract](references/structure-contract.md) for those relationships. A path-only move uses the existing runtime design and checks the affected references. A defect in runtime ownership can require a structural change even when every file stays in place.
 
 Independently released tools may have their own stack, build and rule scope; for example, an HTML panel in a Godot repository follows Web entries, without registering the game engine as Web.

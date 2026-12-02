@@ -25,7 +25,7 @@ Engineering layouts and mechanism configuration retain their [data-maintenance o
 When model/material production or import requirements change, inspect the actual DCC sources, engine importer, material/shader interpretation and target consumers. Select only the specifications affected by that delivery:
 
 - Shape and assembly: units, axes, origins/pivots, scale, topology and required variants or connections.
-- Surfaces: UV use, texture channels/color interpretation, resolution/compression and material assignments needed by the adopted pipeline.
+- For surfaces, check UVs, resolution/compression and the meaning of each texture channel in its assigned material slot. In glTF, base-color RGB is sRGB, while normals and roughness encode numerical values. Preserve those values through conversion and import. [glTF 2.0 materials](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials)
 - Motion and runtime use: applicable rig/deformation and clips, level-of-detail behavior, collision/navigation proxies, dependencies and target budgets.
 
 Use original project configuration or supported tool/engine contracts for concrete values and formats. Existing models and settings may fulfill them directly. For a new design, save chosen assumptions and checks in the original work; for a changed pipeline, identify which inherited specifications remain valid. Inspect representative combinations affected by the change and validate the actual delivered members and import path.

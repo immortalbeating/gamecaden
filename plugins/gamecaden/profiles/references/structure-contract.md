@@ -1,7 +1,7 @@
 <a id="工程结构组成状态生命周期与验收"></a>
 # Engineering structure: composition, state, lifecycle and acceptance
 
-Read this when adding independent pages/levels, cross-interface state, reusable entities, cross-lifecycle listeners, or changing how content is edited. It implements [GAME-OWNER, GAME-LIFETIME](../common.md) and [LAYOUT-BOUNDARY](../project-structure.md); choose engine/framework mechanisms from [profiles topic entries](../README.md). Routine typos, local value adjustments and fixes within already clear boundaries review only actual effects.
+Use this for runtime composition, state ownership and lifetimes under [GAME-STRUCTURE, GAME-OWNER and GAME-LIFETIME](../common.md#engineering-and-gameplay). Choose engine mechanisms from the [profile topics](../README.md#topic-entries-for-structural-changes). If module files and their references also move, [LAYOUT-BOUNDARY](../project-structure.md#boundaries-to-keep-consistent) covers that part. Routine text or value edits use the existing wiring.
 
 <a id="何时先确定结构"></a>
 ## When to establish structure first
@@ -12,7 +12,7 @@ The following changes need composition and responsibilities explained before the
 - Instantiating the same unit/interface in different locations, or reusing configuration while keeping state independent.
 - Retaining character, inventory, current-session progress or other state across pages/levels, or adding restart/settlement/load-save entries.
 - External subscriptions, asynchronous returns or background jobs may outlast the objects that created them.
-- Adjusting stable content through an editor/panel has been promised, or original editing/preview methods cannot support this change.
+- An editing or preview change introduces a new way to assemble, bind or inspect a runtime instance.
 
 New projects establish boundaries in their first playable slice involving these relationships. A bounded experiment with one page and local state can stay simple; when it expands to the scope above, complete the corresponding design before continuing. File line counts, scene counts and quick/standard labels alone do not determine structural compliance.
 
@@ -25,8 +25,8 @@ Simple relationships can go directly in Task/existing design sections. For multi
 
 | Question that needs an answer | What to express | Easily missed counterexample |
 |---|---|---|
-| Which parts compose the current feature? | Editing/declaration sources, instantiation/assembly entries, actual types and external interfaces; distinguish source modules, saved resources and runtime instances | Mistaking custom names for engine types; listing only directories without showing actual consumers |
-| Which state is authoritative? | Who updates/reads configuration, instance state, session state, saves and presentation state respectively | UI reconstruction resets inventory; instances modify shared definitions; global objects duplicate a local view's source of truth |
+| Which parts compose the current feature? | Which declarations or factories assemble the runtime objects, their actual types, and how their interfaces connect | A directory listing leaves the instantiated types and their dependencies unclear |
+| Which state is authoritative? | Which event changes the value, who commits it at that point, and which readers use the result | Rebuilding a view resets session inventory, or two instances unintentionally write to one shared definition |
 | Who creates, who ends, and when is reset performed? | Lifetimes for entry, exit, replacement, retry, pooling or asynchronous completion; actually relevant branches | Destroying a cross-level player with a level; registering external callbacks again on every entry |
 | How do external dependencies reach consumers? | Explicit references, input data, events and assemblers; identify required dependencies and behavior when unmet | Submodules implicitly search an ancestor path and fail under a different host or second instance |
 | How is content edited and observed? | Maintenance entries and available previews for editor resources, code components/factories or data generators | Delivering shell scenes for visual editing while hiding every stable page in one branching script without independent preview |

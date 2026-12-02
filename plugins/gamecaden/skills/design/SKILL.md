@@ -58,7 +58,7 @@ When designing a review entry, follow [review entry maintenance](../../shared/de
 <a id="4-形成方案实施安排和验证路径"></a>
 ## 4. Form solutions, implementation arrangements and verification paths
 
-Explain current changes and boundaries, relevant state, each part's responsibility, how data/state/resources reach consumers, failure/recovery and important tradeoffs. For first engineering setup, new modules/production pipelines or changed directory responsibilities, apply the [project layout](../../profiles/project-structure.md#project-layout-agreement); save actual path choices in its existing project section and use the matching engine example when useful.
+Explain current changes and boundaries, relevant state, each part's responsibility, how data/state/resources reach consumers, failure/recovery and important tradeoffs. Reuse the existing layout for additions that fit it. When the design establishes or changes a lasting root, directory responsibility or source-to-output relationship, record that choice under the [project layout](../../profiles/project-structure.md#project-layout-agreement).
 
 Organize implementation around observable results and actual dependencies, prioritizing unknowns that block delivery. Investigate technical facts first; when experiments are necessary, explain the question, allowed change scope and observation grounds. For document-only requests, deliver experiment arrangements without running unauthorized prototypes.
 

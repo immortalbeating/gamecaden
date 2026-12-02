@@ -3,7 +3,7 @@
 
 Trigger: The actual runtime root for this work uses Godot, or a new project design explicitly selects Godot. A selected but not yet established project can use this to form a plan; runtime capabilities remain to be confirmed. First locate existing `project.godot`, entry scene, actual editor version, rendering mode, script language, plugins and target platform; reuse existing mappings. If Godot files merely coexist in the repository while this change affects only a standalone tool, select rules for that tool.
 
-The official documentation baseline checked in this round is Godot 4.6; this does not require projects to upgrade to it. Verify specific 4.x patches, 3.x, C#/.NET and export-platform capabilities against this project's configuration and corresponding official documentation; do not claim compatibility for unchecked areas.
+The general documentation baseline is Godot 4.6. The instance, animation, tile update and export-filter topics below also cite 4.7 documentation and selected 4.7.2 source. Use the actual project's engine version, script language, plugins and target platform. For 3.x projects and C#/.NET exports, check the matching version's APIs and platform support.
 
 <a id="场景与状态"></a>
 ## Scenes and state
@@ -17,7 +17,7 @@ The official documentation baseline checked in this round is Godot 4.6; this doe
 
 Scene separation follows responsibilities and dependencies; a simple bounded experiment can start in one scene. When adding independent pages, reusable units or complex persistent state, design appropriate boundaries before expanding further. A text-only quick change does not trigger comprehensive refactoring. [Scene organization basis](https://docs.godotengine.org/en/4.6/tutorials/best_practices/scene_organization.html)
 
-For these changes, and changes to how nodes/UI are edited and saved, read the [scenes, nodes and state topic](../references/godot-structure.md). It turns GODOT-SCENE, GODOT-LIFETIME, GODOT-SAVE-SCENE and GODOT-SPACE/INPUT requirements into composition, actual types, ownership, interfaces and observable acceptance, distinguishing custom responsibility names, engine types, Autoload and scene formats.
+For these changes, dynamic instance initialization, animation control, and changes to how nodes/UI are edited and saved, read the [scenes, nodes and state topic](../references/godot-structure.md). It turns GODOT-SCENE, GODOT-LIFETIME, GODOT-SAVE-SCENE and GODOT-SPACE/INPUT requirements into composition, actual types, ownership, interfaces and observable acceptance, distinguishing custom responsibility names, engine types, Autoload and scene formats.
 
 Resource `resource_local_to_scene` applies during scene instantiation; changing the flag at runtime does not retroactively isolate existing instances. Check specific duplication semantics against the actual resource type and version. [Resource basis](https://docs.godotengine.org/en/4.6/classes/class_resource.html); see [PackedScene](https://docs.godotengine.org/en/4.6/classes/class_packedscene.html) for persistent scene save scope.
 
@@ -30,6 +30,10 @@ Resource `resource_local_to_scene` applies during scene instantiation; changing 
 | GODOT-INPUT | Changes to input routing, UI focus, pause or input devices | **Required**: Retain/adjust the actual InputMap and event consumers; explain GUI/gameplay input relationships and which objects continue processing during pause. | Follow start, return, pause/resume and key operations covered by this commitment; UI does not unexpectedly swallow or duplicate gameplay actions. |
 | GODOT-IMPORT | Changes to new resources, import settings, plugins, script types or project structure | **Required**: Check the current project, engine/plugin versions and first root error; confirm resources, paths/UIDs, case and loading relationships through the actual import flow. | Record import/parsing/startup results separately; trace cascading errors to their root cause; an old process, port response or existing screenshot does not prove this project has run. |
 | GODOT-EXPORT | Target-platform delivery, export settings or version compatibility is part of this commitment | **Required**: Check actual export configuration, required templates and toolchain; validate outputs using matching-version capabilities. | State coverage separately for import, editor/headless checks, export and external launch; local editor success does not automatically establish target-platform delivery. |
+
+When changing cells on an active `TileMapLayer`, allow for its end-of-frame batch update. If an earlier layer update is necessary, call `update_internals()` at a safe point after any physics query callbacks have finished. Check collision at the relevant physics step and paths after navigation has synchronized. [Godot 4.7 TileMapLayer](https://docs.godotengine.org/en/4.7/classes/class_tilemaplayer.html) · [4.7.2 tile update source](https://github.com/godotengine/godot/blob/4.7.2-stable/scene/2d/tile_map_layer.cpp)
+
+When loading data dynamically in an exported build, check how the target preset includes it. For example, a dialogue file with a custom extension and no importer may need a non-resource include filter. Trigger that dialogue from the exported game and check which content appears. [Godot 4.7 export resource options](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html#resource-options)
 
 [SceneTree](https://docs.godotengine.org/en/4.6/tutorials/scripting/scene_tree.html) provides the technical basis for nodes entering/leaving the tree and processing scope; this project owns specific restart, save and pause rules. Runtime checks use applicable [common](../common.md) entries and [verification](../../shared/verification.md), without another Godot task-state ledger.
 
@@ -45,4 +49,4 @@ design forms responsibility/input arrangements; develop/assets implement scenes,
 <a id="来源与范围"></a>
 ## Sources and scope
 
-Technical constraints refer to the Godot 4.6 official pages above and [export documentation](https://docs.godotengine.org/en/4.6/tutorials/export/exporting_projects.html), checked on 2026-09-27. Directory arrangements, responsibility boundaries and validation intensity are selection rules of this workflow; official documentation does not require one structure for every project. This round did not run Godot or validate actual project exports.
+The Godot 4.6 sources, including the [export documentation](https://docs.godotengine.org/en/4.6/tutorials/export/exporting_projects.html), were checked on 2026-09-27. The 2026-12-02 review covered the linked 4.7 documentation and tagged 4.7.2 code for the named mechanisms. Runtime and export results require observations in the target project. The workflow supplies the structural defaults and choice of checks.
