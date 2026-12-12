@@ -22,12 +22,12 @@ Apply any user-selected [execution policy](../../shared/execution-policy.md) to 
 
 Before formal production/integration, check the original production requirements and [triggered domain inputs](../../shared/material-requirements.md#domain-triggers). When forms, coverage or consumer specifications need selecting or revising, use [material selection](../../shared/material-requirements.md#selecting-materials-and-specifications) and the applicable production reference; reuse established inputs for unchanged work. Use [derived views](../../shared/source-reading.md) when candidate/use discovery or an overview needs them, then read back ledgers and original decisions.
 
-Retain complete scope of formal delivery requests; verification may start with samples before expansion, but samples do not replace complete delivery themselves. Exploration-only requests provide candidates and understanding against exploration goals without automatic formal integration.
+For requests to complete a set or fill gaps, [match the agreed uses to existing assets](../design/references/content-planning.md) before producing missing members. Check the full requested scope at delivery. For exploration alone, deliver candidates and findings.
 
 <a id="2-选择实际可用的生产方式"></a>
 ## 2. Select actually available production methods
 
-Check existing materials, sources and variants first, then choose reuse, purchase/introduction, manual editing, procedural generation, AI generation or mixed processing. Read matching specialized Skills according to user-specified channels, project conventions and actual host capabilities; a tool listed in documentation is not assumed callable.
+Check whether existing materials, sources, variants and production methods meet the presentation requirements for the intended use. Choose reuse, purchase/introduction, manual editing, procedural generation, AI generation or mixed processing on that basis. Read matching specialized Skills for the user-specified channels and project conventions, and confirm the required tools are available in the current host. Explore alternatives with small samples suited to the question. Before scaling up formal production, [check representative samples](references/production-and-review.md#3-batch-production) under intended conditions against the adopted requirements. Expand only within the scope those checks support.
 
 For the first production area or pipeline, or when its destinations or rules change, follow the [project layout](../../profiles/project-structure.md#project-layout-agreement) to configure and check actual source, candidate and temporary-output destinations and ignore rules before generation. For a new batch in an established pipeline, reuse its actual destinations, ignore rules and storage arrangement. When establishing storage, adding output categories or reviewing retained payloads, apply [Asset storage](../../shared/asset-storage.md) for inclusion, versioning and retention.
 

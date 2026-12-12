@@ -2,6 +2,13 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.5.2 — 2026-12-13
+
+- Check that the playable build named in a report matches the registered target at preflight and launch. Keep comparison builds separate and flag unconfirmed links to older reports.
+- Offer a hint-free playtest link alongside the guided review. Check what players can discover before showing directions or review results.
+- Follow authorized trials and planned stages from existing work. Choose design materials by the question, distinguish exploratory samples from production batches and check only the game topics affected by a change.
+- Extend design and verification examples for content sets, legal progression, recovery after spending, interrupted audiovisual effects and readable feedback. A one-way level can continue forward when the design allows it.
+
 ## v0.5.1 — 2026-12-02
 
 - Trace a state change from its actual trigger through the current writer to the affected readers. Distinguish file organization from runtime composition and record layout choices when later work needs them.

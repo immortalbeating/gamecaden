@@ -45,6 +45,8 @@ For cross-scene, shared-state, lifecycle or multi-system interface design, read 
 
 Read sufficient original inputs directly for gameplay, character, map, UI, feedback, save or production-input changes. When choosing material forms or production specifications, follow [material selection](../../shared/material-requirements.md#selecting-materials-and-specifications), then read the matching domain and detailed branch. Reuse sufficient, unchanged inputs directly. Use [derived views](../../shared/source-reading.md) when source discovery or an overview needs them, then read back originals.
 
+For a version or batch whose coverage needs establishing, [compare the intended set with actual uses](references/content-planning.md). For interacting rules, random outcomes or progression across several steps, consult the relevant [system and progression cases](references/systems-and-progression.md).
+
 For UI unification, reusable UI design or evidenced cross-interface drift, apply [UI families](../../shared/ui-families.md) within current scope, proactively organizing the arrangement when the requested outcome includes it.
 
 Define responsibilities, inputs/outputs and key relationships, then choose text, diagrams or data. Cite explicit versions of existing materials that fulfill responsibilities; diagrams and text explain what is effective, illustrative or awaiting verification.

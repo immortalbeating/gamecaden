@@ -82,6 +82,22 @@ Open the R2 report and launch R1 from the sidebar. Its feedback action belongs i
 
 Set `current: true` for the explicit default play target and for a current review target when applicable. A `report` is a normalized project-relative path to the actual retained report. An early prototype or independent review can be opened using an entry without a report. Report-only rounds remain available as records.
 
+### Bind the play build
+
+For a new playable round, put the exact primary play target’s `baseline` on the report’s baseline line before the first subsection. Keep the trailing marker when translating the label. For example, the R2 report above uses this line.
+
+```md
+Baseline: demo-r2 <!-- gamecaden:playtest:build -->
+```
+
+Use one ID and keep descriptive text on other lines. Existing headers with a plain ID such as `Baseline: demo-r2` or `基线：demo-r2` also work. An explicit marker takes precedence over unmarked fields. Use it for localized labels or IDs containing spaces. Pure design reviews need no play build. Reports without a recognized ID stay readable. A linked play target can still open if its own checks pass, but the report association remains unverified.
+
+All ordinary play targets for this report must match its build. For a deliberately different build, set `"comparison": true` on its play target, name it clearly and keep its own identity checks. A comparison requires a report, cannot be the current target and does not inherit the primary build's results.
+
+### Unaided playtests
+
+Open the round’s delivery details and copy **Hint-free playtest link** for the intended target. For prototypes without reports, use the link next to the play button. Give the participant that local link while the overview is running on the same machine. It opens a neutral start button. The regular launch checks run on click. Keep the overview, report and saved feedback for the facilitator. This presentation avoids advance hints without restricting access to other local pages. Check the game’s own entry and provide only the [permitted instructions](../../shared/delivery.md#unaided-playtests).
+
 ### Register retained reports
 
 For an [AR round](../review-kit/README.md#round-review), register its prepared entry with the same report path and manifest hash. A target without an item opens the complete queue from the delivery card and detail.
@@ -109,7 +125,7 @@ After preparing the overview, check the selected report and its bound targets be
 python scripts/gamecaden_runtime.py run --no-install overview -- preflight --entry /path/to/project/deliveries/entries/overview --report deliveries/reviews/demo/r1/review.md
 ```
 
-The command reads the prepared declaration and the selected report. It checks round conflicts, report availability and any registered report digest, native executable and dependency digests, and the review manifest and candidate identifiers. It parses the selected report once, then rechecks its registration and observed bytes after checking the targets. Task and evidence collections remain outside this check.
+The command reads the prepared declaration and the selected report. It checks round conflicts, report availability and any registered report digest, the primary play build, native executable and dependency digests, and the review manifest and candidate identifiers. A conflicting report build blocks preflight and the affected launch. A missing build association on a linked primary target yields `unverified` even if the target passes its own checks. It parses the selected report once, then rechecks its registration and observed bytes after checking the targets. Task and evidence collections remain outside this check.
 
 A Web target can declare `build_id_path`, such as `/demo-r1/build-id.json`, on the same origin as its URL. The endpoint must return a JSON object whose `buildId` matches the registered `baseline`. Preflight and launch use this check without following redirects. With a URL alone, preflight reports `unverified` and the existing URL can still open. The command returns 0 for `ready` and 2 for `blocked` or `unverified`. Invalid entry or conflicting round errors return 1. These results establish only the registered identity checks. Check actual gameplay, review media, and user acceptance separately.
 

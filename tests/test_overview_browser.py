@@ -465,6 +465,7 @@ class OverviewHomeBrowser(unittest.TestCase):
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
                 card.get_by_role("link", name="Delivery details").click()
                 expect(page.locator("main")).to_contain_text(REPORT)
+                expect(page.locator("main").get_by_role("button", name="View report")).to_have_count(1)
                 delivery_url = page.url
                 report.write_text(report.read_text(encoding="utf-8").replace("Follow the lantern.", "Follow the updated lantern."), encoding="utf-8")
                 with page.expect_response(lambda res: res.url.endswith("/api/refresh")):
@@ -495,7 +496,8 @@ class OverviewHomeBrowser(unittest.TestCase):
             "narrative": {},
             "tools": {
                 "play": [
-                    {"id": "a", "title": "Build A", "fingerprint": "fingerprint-a", "current": True},
+                    {"id": "a", "title": "Build A", "fingerprint": "fingerprint-a", "current": True,
+                     "playtestKey": "a" * 64},
                     {"id": "b", "title": "Build B", "fingerprint": "fingerprint-b", "current": False},
                 ],
                 "graph": [{"id": "graph-one", "title": "Sample graph", "fingerprint": "graph-fingerprint", "status": "ready"}],
@@ -531,6 +533,8 @@ class OverviewHomeBrowser(unittest.TestCase):
 
                 page.route("**/*", respond)
                 page.goto("http://gamecaden.test/")
+                expect(page.get_by_role("link", name="Hint-free playtest link")).to_have_attribute(
+                    "href", "/playtest#" + "a" * 64)
                 page.get_by_role("navigation").get_by_role("button", name="Design", exact=True).click()
                 page.get_by_role("button", name="Play · Build A").click()
                 notice = page.locator("#notice")

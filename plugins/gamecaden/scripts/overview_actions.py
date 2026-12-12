@@ -42,7 +42,7 @@ def file_sha(path):
 
 
 def fingerprint(tool, row):
-    binding = {key: value for key, value in row.items() if key not in {"title", "current"}}
+    binding = {key: value for key, value in row.items() if key not in {"title", "current", "comparison"}}
     return "sha256:" + hashlib.sha256(canonical({"tool": tool, "target": binding}).encode()).hexdigest()
 
 
@@ -87,7 +87,7 @@ def loopback_port_available(port):
 
 
 TOOL_KEYS = {
-    "play": {"kind", "url", "build_id_path", "program", "args", "cwd", "platform", "sha256", "files"},
+    "play": {"kind", "url", "build_id_path", "program", "args", "cwd", "platform", "sha256", "files", "comparison"},
     "review": {"entry", "manifest_sha256", "item", "candidate", "asset"},
     "graph": {"program", "version", "port", "index", "root", "freshness_paths"},
 }
@@ -168,6 +168,10 @@ def validate_targets(tool, rows, root):
 def validate_play(row, root):
     checked(row.get("baseline") and row.get("kind") in {"web", "native"},
             "A play target needs a baseline and a supported kind.")
+    if "comparison" in row:
+        checked(type(row["comparison"]) is bool, "comparison must be a boolean.")
+        checked(not row["comparison"] or ("report" in row and not row.get("current")),
+                "A comparison needs a report and cannot be the current play target.")
     if row["kind"] == "web":
         checked(http_url(row.get("url", "")), "The web target requires an HTTP(S) URL.")
         checked(not (row.keys() & {"program", "args", "cwd", "sha256", "platform", "files"}),
@@ -225,12 +229,18 @@ class OverviewActions:
             for row in rows:
                 if report is not None and row.get("report") != report:
                     continue
-                public = {key: row[key] for key in COMMON | {"item", "candidate", "asset"} if key in row}
+                public = {key: row[key] for key in COMMON | {"item", "candidate", "asset", "comparison"} if key in row}
                 public["opens_url"] = tool != "play" or row["kind"] == "web"
                 public["fingerprint"] = fingerprint(tool, row)
+                if tool == "play" and row.get("report") in reports:
+                    public["reportBuild"] = reports[row["report"]].get("playBuild")
                 try:
-                    self.check_report(row, reports)
+                    self.check_report(tool, row, reports)
                     status = self.inspect(tool, row, manifests, verify)
+                    if (verify and status["status"] == "ready" and "reportBuild" in public
+                            and public["reportBuild"] is None and not row.get("comparison")):
+                        status = {"status": "unverified", "code": "report_build_missing",
+                                  "message": "The target passed its checks. The report does not identify its play build."}
                 except (ActionError, WorkflowError, OSError, ValueError, KeyError, TypeError) as exc:
                     status = {"status": "unavailable", "code": getattr(exc, "code", "target_unavailable"),
                               "message": str(exc)}
@@ -238,10 +248,20 @@ class OverviewActions:
         return result
 
     @staticmethod
-    def check_report(row, reports):
-        checked("report" not in row or row["report"] in reports,
+    def check_report(tool, row, reports):
+        if "report" not in row:
+            return
+        checked(row["report"] in reports,
                 "The referenced delivery report is unavailable. Restore that round before opening the target.",
                 "report_missing")
+        if tool == "play" and not row.get("comparison"):
+            source = reports[row["report"]]
+            checked(not source.get("playBuildError"), "Specify one valid play build in the report header.",
+                    "report_build_invalid")
+            build = source.get("playBuild")
+            checked(build is None or build == row["baseline"],
+                    f"Report build {build!r} differs from registered play build {row['baseline']!r}.",
+                    "report_build_mismatch")
 
     def inspect(self, tool, row, manifests, verify=False):
         if tool == "play" and row["kind"] == "native":
@@ -274,7 +294,7 @@ class OverviewActions:
             tool = "graph"
         row = next((entry for entry in self.targets.get(tool, []) if entry["id"] == identity), None)
         checked(row is not None, "The requested target is not registered.", "target_missing", 404)
-        self.check_report(row, reports)
+        self.check_report(tool, row, reports)
         if tool == "play":
             result = self.play(row)
         elif tool == "review":

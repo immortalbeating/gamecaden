@@ -23,18 +23,19 @@ These starting forms help choose material expressions when no sufficient existin
 
 | Material purposes | Starting expression when new material is needed |
 |---|---|
-| Direction/gameplay | Brief text for Vision, pillars and reference differences; a flow for loops; mappings for controls/camera; relevant rule/state/event expressions for combat and transitions; a sequence/timing table for cross-object ordering; a decision table for enemy choices, expanding to a state/tree model when needed |
-| Economy/progression | Source/sink relationships, original configuration or a derived value view, reward conditions, a progression curve and unlock dependencies for the corresponding questions |
+| Direction/gameplay | Vision, pillars and reference differences, a loop diagram, control and camera mappings, state transitions, a sequence or timing table for ordered events, and decision tables or trees for complex choices |
+| Economy/progression | Resource flows, configuration, rewards, growth curves and unlock dependencies. Trace a [player path](systems-and-progression.md#progression-simulation) when costs accumulate across steps. |
+| Content planning and production coverage | A version's content inventory, a mapping of required uses to production needs, or placement specifications for requested promotional assets |
 | Visual direction | A concise style explanation with labeled adopted examples; a reference board for comparison, concepts for proposed solutions, and a target-context benchmark for the aspects under evaluation |
 | Characters/props | One readable identity/structure overview with shared/individual scope; [route-specific view defaults](character-and-prop-inputs.md#starting-forms-by-production-route), relevant scale comparisons, parts/connections and needed expression/pose examples |
 | Maps/space | Topology for connections; a scaled layout and original metrics for construction; encounter/pacing placements; a module/tileset overview with assembly rules; blockout for spatial experiments; a scene/color/light overview for visual purpose |
 | Narrative/content | Maintained setting/script content with relevant relationship and timeline/branch expressions; dialogue as the actual structured source; storyboards for shots and animatic only when timing needs demonstration |
-| UI/player journeys | Flow and affected state paths, wireframe for unresolved layout, component/family/state samples linked to actual resources, an interactive prototype for uncertain behavior, and relevant accessibility/localization/font constraints |
+| UI/player journeys | Flow and affected states, layout or behavior where unclear (e.g. a wireframe or prototype), component and family samples linked to actual resources, and relevant accessibility, localization and font constraints |
 | Motion/effects/audio | Action/state list, necessary key poses and route-specific direction/timing/events; layer/rig sources when used; effect references and original Cue/mix definitions; sound/voice production agreement and music section/loop explanation, with dynamic transitions only when adopted |
 | Architecture/data | Composition/responsibility relationships, relevant state/lifecycle explanation and original data/interface definitions; diagrams for relationships text cannot clearly express |
 | Saves/cross-level state | State-to-save/rebuild/reset relationships and restore order; compatibility/conversion arrangements when meaning or formats actually change |
 | Performance/networking/platforms | Measurable target/budget and check conditions; actual protocol/authority and session recovery definitions when networked; original platform/input/build settings and applicable constraints |
-| Experiments/delivery records | A bounded question/check arrangement before execution; observations, manifests, selected-use/acceptance entries and build/change records in their original formats after corresponding events |
+| Experiments/delivery records | Define a bounded experiment, playtest or acceptance question before execution. Keep observations, inventories, decisions and build records at their original sources. |
 
 Deliver each logical material through one readable primary overview or document entry. Keep necessary purpose, applicable scope and source references together; a small material may fit one image or document. Add named detail/view exports, editable sources or consumer-specific files when resolution, use or maintenance needs them. Bind derivatives to the sources and versions actually used; current selection stays at its original owner. Split documents for independent responsibility or practical size, retaining a clear main entry. These forms do not require a separate file per material row or one physical file containing every delivery format.
 
@@ -43,17 +44,18 @@ Deliver each logical material through one readable primary overview or document 
 
 | Current question | Read as needed |
 |---|---|
-| Direction, loops, controls, combat or enemy behavior | [Gameplay and mechanics](#gameplay-and-mechanics) |
+| Direction, loops, controls, combat, enemy behavior, interacting rules or random outcomes | [Gameplay and mechanics](#gameplay-and-mechanics) |
+| Version scope, missing content, asset needs or promotional materials | [Content planning and production coverage](#content-planning-and-production-coverage) |
 | Resource flows, rewards, growth or unlocking | [Economy and progression](#economy-and-progression) |
 | Style comparison, character identity and production structure | [Visual direction](#visual-direction), [Characters and reusable units](#characters-and-reusable-units) |
 | Model/material production or engine import requirements | [Model and material specifications](../../assets/references/production-and-review.md#models-and-materials), using the actual project and tool contracts |
-| Routes, spatial construction, pacing or terrain modules | [Maps and spatial levels](#maps-and-spatial-levels) |
-| Background, characters, quests, dialogue or shots | [Narrative and content](#narrative-and-content) |
-| Pages, focus, layout or content adaptation | [UI and player journeys](#ui-and-player-journeys) |
+| Routes, ability gates, spatial construction, pacing or terrain modules | [Maps and spatial levels](#maps-and-spatial-levels) |
+| Background, characters, quests, dialogue, localized lines, voice or shots | [Narrative and content](#narrative-and-content) |
+| Pages, focus, layout, tutorials or content adaptation | [UI and player journeys](#ui-and-player-journeys) |
 | Poses/frames, attachment points, effects, sound or music | [Animation, effects and audio](#animation-effects-and-audio) |
 | Composition, state, dependencies or persistence | [Architecture and data](#architecture-and-data), [Saves and cross-level state](#saves-and-cross-level-state) |
 | Budgets, networking or delivery environments | [Performance, networking and platforms](#performance-networking-and-platforms) |
-| Prototypes, inventories, evidence or acceptance records | [Experiment and delivery records](#experiment-and-delivery-records) |
+| Prototypes, playtests, production inventories, evidence or acceptance records | [Experiment and delivery records](#experiment-and-delivery-records) |
 
 <a id="玩法与机制"></a>
 ## Gameplay and mechanics
@@ -71,15 +73,19 @@ Choose a loop expression that traces the current action, outcome, feedback and r
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
-| Project vision/design brief (Vision/Design Brief) | Target experience, audience/objects and scope | Project initiation or directional changes affect tradeoffs | Original Vision, requirements or Task sections |
+| Project vision/design brief (Vision/Design Brief) | Target players, intended experience, scope and boundaries | Project initiation or directional changes affect tradeoffs | Original Vision, requirements or Task sections |
 | Design pillars (Design Pillars) | Explicit grounds for comparing alternatives | Direction or system goals conflict | Adopted principles and brief rationale |
 | Reference comparison/difference explanation | Borrowed aspects and own outcomes | Reference projects influence choices | Original comparison sections and specific references |
-| Core/meta loop diagram (Core/Meta Loop) | Action, results, feedback and repeated action | Verifying loops; expand long-term loops when actually adopted | Original rules, relationship diagrams or bounded prototypes |
-| Control/camera specifications | Action mappings, observation and feedback | Changed input devices, controls or viewpoints | Input configuration, original design and camera sources |
-| Combat specifications | Attack, defense, hit, cancellation and recovery | Changed combat outcomes/rules | Original state/event definitions and gameplay design |
+| Core/meta loop diagram (Core/Meta Loop) | Actions, outcomes, feedback, failure and return to play | Verifying the current loop or its link to long-term progression | Original rules, relationship diagrams or bounded prototypes |
+| Control/camera specifications | Action mappings, viewpoint, input ownership and feedback | Changes to devices, controls, input buffering or viewpoints | Input configuration, controller rules, original design and camera sources |
+| Combat specifications | Action phases, spatial checks, outcomes, cancellation and recovery | Changes to combat outcomes, timing or interruption | Existing rule, space and event definitions |
 | State diagram (State Diagram) | States and transition conditions | Ambiguous transition relationships | Existing state models or clear relationship explanations |
 | Sequence diagram/event timing table | Participants, ordering and timing | Cross-object events/timing affect outcomes | Original event definitions or timing expression; state diagrams alone do not fulfill timing contracts |
-| Enemy behavior/behavior tree/decision table | Perception, selection, action and exit | New behavior or changed multi-unit responses | Original behavior implementation/rules; behavior trees are not mandatory |
+| Enemy behavior/behavior tree/decision table | Perception, choices, actions, exits and coordination | New behavior or changed multi-unit responses | Original behavior rules, code or encounter scenarios |
+| [Mechanic interaction matrix](systems-and-progression.md#mechanic-interactions) | Stacking, exclusion, priority, settlement and chain termination | Multiple rules can change the same outcome | Decision tables, rule definitions or tests for representative combinations |
+| [Random rules and generation constraints](systems-and-progression.md#random-rules-and-generation-constraints) | Allowed variation, guarantees, failure handling and reproduction inputs | Random draws, generated routes or events affect play | Pool and generator definitions, captured cases and existing invariant checks |
+
+When timing changes affect controls, specify which inputs take effect, wait or expire during the relevant pause, slowdown or transition. Check ordering against the [action's event owner](motion-production-inputs.md#consumer-driven-motion) when changing playback or sampling.
 
 <a id="经济与成长"></a>
 ## Economy and progression
@@ -90,9 +96,20 @@ Judge resource relationships, gained abilities and saved state separately. Origi
 |---|---|---|---|
 | Economy flow diagram/resource income and expenditure explanation | Resource sources, consumption and conversion | Adding/changing economy relationships | Configuration plus necessary flow diagrams/text |
 | Numerical/balance table | Costs, benefits and calibration assumptions | Values affect current gameplay results | Actual configuration or derived tables; do not duplicate manual sources of truth |
-| Reward/drop rules | Acquisition conditions, counts and consumers | Changed rewards, drops or exchanges | Original definitions and player-outcome explanations |
+| Reward/drop rules | Eligibility, quantities, recipients and applicable [random guarantees](systems-and-progression.md#random-rules-and-generation-constraints) | Changed rewards, drops or exchanges | Original definitions and player-outcome explanations |
 | Progression curve/pacing explanation | Abilities, challenges and acquisition pace | Changed progression/difficulty advancement | Original configuration, rules and necessary curves |
 | Skill tree/unlock relationship diagram | Ability dependencies and unlock consequences | Changed unlock conditions/ability relationships | Original definitions or local dependency diagrams; existing fields do not prove integrated abilities |
+| [Progression simulation](systems-and-progression.md#progression-simulation) | Starting state, choices, earnings, spending, failure costs and effort to reach a goal | Balancing linked purchases, rewards or unlocks across play | Configuration-derived projections, simulator output or a recorded playthrough with its starting conditions |
+
+## Content planning and production coverage
+
+Use [content planning](content-planning.md) when the requested scope spans several objects or uses. Define the required set from the agreed version and player paths. Cite existing definitions, inventories and evidence for what is actually available.
+
+| Common name/alias | Function | When to use | Reusable or equivalent sources |
+|---|---|---|---|
+| [Content inventory](content-planning.md#content-inventory) | Version scope, intended variety, shared content and missing members | Planning a release or assessing completeness across a roster, area or campaign | Design lists, roster queries, level configurations and agreed scope |
+| [Asset requirements matrix](content-planning.md#asset-requirements-matrix) | Required states, variants and presentations for each actual use | A batch spans consumers or an existing asset covers only some uses | Action lists, component states, consumer mappings and annotated production lists |
+| [Promotional and release asset specifications](content-planning.md#promotional-and-release-assets) | Destination, format, source, permitted use and features shown | Preparing store artwork, screenshots, press kits or trailers | Existing briefs, destination requirements and a build-specific capture list |
 
 <a id="视觉方向"></a>
 ## Visual direction
@@ -108,7 +125,7 @@ For a style guide, select form, light and shadow, color, materials and detail de
 | Art bible/style guide (Art Bible/Style Guide) | Form, color, material and presentation rules | Style/cross-asset consistency affects production | Original visual sections, adopted samples and rules |
 | Mood/reference board (Mood Board) | Compare atmosphere and visual language | Exploring actual directions | Reference sets with comparison explanations; do not prove individual structures settled |
 | Concept art (Concept Art) | Form, environment or composition solutions | Comparing visual solutions | Existing concepts, local sketches or previs; explain adopted aspects |
-| Key image/quality benchmark | Current presentation and quality aspects | Ambiguous quality goals | Adopted samples, target renders or previews; do not automatically accept new outputs |
+| Key image/quality benchmark, target gameplay mockup | Show the visual qualities being judged. For a whole scene, show how characters, scenery, effects and UI read together in the target camera. | A visual goal needs a comparable reference | Adopted samples, annotated composites or target renders at the intended size. Check actual results separately. |
 
 <a id="角色与可复用单位"></a>
 ## Characters and reusable units
@@ -131,6 +148,7 @@ Identity/structural consistency in formal production of one character may be ful
 | Character-specific design/model sheet (Character Model Sheet) | Individual structure, proportions and identity details | New identities or materials insufficient for production guidance | Original design, used models/assets and local explanations |
 | Turnaround/model rotation (Turnaround/Model Rotation) | Form/equipment relationships at target angles | New viewpoints, asymmetry or unknown back/side structure | Necessary views or existing model screenshots; count follows purpose |
 | Scale/proportion comparison (Scale Chart) | Relative scales between entities | Scale relationships affect production/readability | Original dimension configuration and inspectable comparisons |
+| Character or enemy lineup | Compare silhouettes, proportions, distinguishing features and shared traits | Related units must be distinguishable together or across views | Existing roster art, model comparisons or in-game views at a common scale |
 | Equipment parts/structural breakdown diagram | Occlusion, connections and production parts | Ambiguous layers, assembly/disassembly or equipment structure | Original models/layers and local structural diagrams |
 | Expression/pose sheet (Expression/Pose Sheet) | Performance range and identity features | Expressions, dialogue performance or pose production | Adopted samples, models or previews; not a universally mandatory package |
 | Prop/weapon design and attachment explanation | Function, scale and connections | Independent objects or changed character-held relationships | Original models/configuration with necessary explanations |
@@ -155,15 +173,17 @@ Blueprints may be images, coordinate/topology data or readable layout explanatio
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
-| World/region connection diagram, level topology diagram | Connections, entrances/exits, paths and unlock conditions | Changed routes, region relationships or reachability | Original topology/quest data or local connection expression |
+| World/region connection diagram, level topology or [ability gating map](systems-and-progression.md#ability-gates-and-return-paths) | Entrances, unlock order, required abilities, one-way and return paths | Changed connections, progression prerequisites or risk of stranding a player | Topology, quest conditions, acquisition rules or annotated routes |
 | Level layout/construction blueprint (Level Layout) | Spatial scale, positions and construction relationships | Construction, collision or interaction positions need clarity | Original layout data/scenes or diagrams; topology alone does not define geometry |
 | Level scale/metrics explanation (Level Metrics) | Scales of movement, support and traversable space | Changed ability/spatial-scale relationships | Actual configuration and inspectable layouts; do not duplicate numerical tables |
-| Pacing/encounter layout | Distribution of challenge, pauses, interaction and feedback | Changed experience pacing/encounter arrangements | Original design/layout and necessary pacing expression |
+| Pacing/encounter layout | Sequence of challenges, discovery, rests, teaching opportunities and feedback | Changed experience pacing or encounter arrangements | Original encounter data, a marked layout or a route timeline |
 | Modular kit/terrain assembly specifications (Modular Kit/Tileset) | Combination boundaries, seams, scale and collision | Modular/terrain production reuse | Existing production sources and local assembly agreements |
 | Greybox/blockout (Greybox/Blockout) | Operable spatial/rule proxies | Testing layout, scale or gameplay assumptions | Existing bounded prototypes; label substitution scope, observations belong to Evidence |
 | Scene concept/light and color reference | Atmosphere, composition and spatial readability | Environment visual selection/production | Original scenes/diagrams; do not automatically define collision/exits |
 
 Choose a layout expression that supports construction and checking: dimensionality, units, scale, collision/support, interaction positions and conditions follow the actual space and consumer. For modular production, select tile or mesh representation, dimensions, connectors, seams, layers and collision/navigation ownership using [representation and assembly](modular-production-inputs.md#representation-and-assembly). Reuse original scene, layout and production sources; a topology diagram or atmosphere image alone does not specify construction geometry.
+
+Follow [generated layout constraints](systems-and-progression.md#random-rules-and-generation-constraints) when the connections vary between runs. When camera motion or resampling changes how pieces meet, inspect seams and alignment in motion at the target display size.
 
 Verify reachability through actual entrypoints, ability state and player inputs. Initialization can set starting points; teleporting/direct scene switching during path checks proves injected results only, not natural arrival. Concrete methods follow project capabilities.
 
@@ -180,21 +200,26 @@ For timelines and branches, select event order, conditions, branch and convergen
 | Character settings/relationship diagrams | Motivations, relationships and narrative roles | Character relationships affect stories/dialogue | Original character/content sections; not replacements for visual structural design |
 | Story/quest timelines, branch diagrams | Event ordering, conditions and consequences | Changed quests, chapters or branches | Original quest data and design differences |
 | Dialogue scripts/conditional dialogue tables | Speakers, content, conditions and order | Actual dialogue/voice consumers exist | Original scripts/content tables; no duplicated dialogue source of truth |
+| [Localization and voice sheet](#localization-and-voice) | Match source lines, localized text, speakers, subtitles and recordings to the same content | Several languages or recordings depend on a changing script | Existing string tables, line IDs, recording lists and voice bindings |
 | Storyboards (Storyboard)/shot explanations | Shot, action and narrative-presentation relationships | Ambiguous cutscene/shot arrangements | Necessary diagrams, existing shot sources or previs |
 | Animatic/previs (Animatic/Previs) | Observable pacing/presentation solutions | Static expression insufficient for timing | Bounded previs; judge solution expression/runtime acceptance separately |
+
+### Localization and voice
+
+Follow a stable line identity through the applicable languages and consumers. Preserve speaker, context, variable meanings and any grammar or timing constraints. When a source changes, identify which translations, subtitles or takes still fit and which need revision. Check affected substitutions, missing entries, text fit and playback against the current line in context. Reuse the project's [text and font settings](#ui-and-player-journeys) and [voice cues](#animation-effects-and-audio).
 
 <a id="ui-与玩家旅程"></a>
 ## UI and player journeys
 
-When layouts, hierarchy, page relationships or multiple states affect understanding, use wireframes or state/flow diagrams. Explain entry, return, pause/resume, focus, input devices, occlusion/clipping, key feedback and relevant abnormal states.
+When layouts, hierarchy, page relationships or multiple states affect understanding, reuse any prototype, text or configuration that makes the behavior clear. A state or flow diagram can help clarify transitions. Explain entry, return, pause/resume, focus, input devices, occlusion/clipping, key feedback and relevant abnormal states.
 
 Map experience structure to actual scenes/components and state sources. Control lists are not interaction design; static screenshots do not prove dynamics. Pure copy changes or small changes without spatial ambiguity need no additional full-screen diagrams.
 
 For coherent UI systems, reusable components or drift between related interfaces, use [UI families](../../../shared/ui-families.md) for proactive scope judgment, adaptable general/game component catalogues, family/variant selection and implementation ownership. Keep actual project definitions in their existing authoritative sources.
 
-Choose a wireframe for unresolved hierarchy, density, layout or occlusion; use an interactive prototype when operation and dynamic feedback are the question. High-fidelity designs specify the visual identity, component states and relevant target size, language, input and contextual variants needed for production. Reuse original styles, components and drafts; the selected fidelity is sufficient when it resolves the current question.
+Consider wireframes for unresolved layout or occlusion and interactive prototypes for operation and dynamic feedback. When a change affects how key states are distinguished, set feedback criteria for the affected paths and supported conditions. High-fidelity designs specify the visual identity, component states and relevant target size, language, input and contextual variants needed for production. Reuse original styles, components and drafts; the selected fidelity is sufficient when it resolves the current question.
 
-For tutorial or onboarding within a User Flow, identify what is taught, the trigger and point in the player journey, required player actions, feedback and completion or exit conditions. Cite the original flow, content and state sources; cover the affected learning path without requiring a separate document.
+For a tutorial, trace the introduction, required action, feedback, retry and exit. If the goal includes learning, identify the later situation in which the player should apply the skill independently. Use [player observation](../../verify/references/game-checks.md#player-observation-and-playtests) to check that claim.
 
 An array or placeholder field listed in materials does not prove users need only a corresponding simplified interface. For example, when maps lack position/connection information, investigate/design sources and offer suitable spatial/topological expression. If suggesting location lists instead, explicitly state changed feature meaning without treating them as already-adopted map outcomes yourself.
 
@@ -202,13 +227,14 @@ An array or placeholder field listed in materials does not prove users need only
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
 | Player journey/interaction flow (User Flow) | Entry, return and task paths | Changed page relationships/operation paths | Original flows, quest conditions or operable prototypes |
+| Tutorial and learning path | Introduction, guided practice, independent use and combinations of mechanics | Teaching a rule, revising hints or changing when a skill becomes necessary | Annotated user flow, quest steps, encounter sequence or tutorial configuration |
 | Page/focus states and exceptional paths | Pause, resume, lost focus and failure relationships | Changed input, focus or recovery | Original state/input sources; screenshots do not prove behavior |
 | Wireframe (Wireframe) | Content hierarchy, density and spatial layout | Ambiguous layouts/occlusion | Original UI sources, local sketches or prototypes |
 | High-fidelity designs/component states | Visual rules and actual state presentation | UI visual/component production | Shared styles, actual components and necessary drafts |
 | UI family/component arrangement | Shared grounds, contextual differences, supported variants and usage-to-implementation relationships | UI unification, reusable UI or evidenced inconsistency | Original UI design, component manifests, shared resources and representative samples |
 | Interactive prototype | Operation feedback and dynamic relationships | Expressing/testing interaction solutions | Existing prototypes; actual observations alone are runtime evidence |
 | Accessibility adaptation explanation | Inputs, readable feedback and relevant user paths | Effective commitments/current changes involve accessibility | Original rules and affected control/input sources |
-| Localization/font and text adaptation | Language content, fonts, space and fallback | Changed language support/text presentation conditions | Actual content/font configuration; do not duplicate translation tables |
+| Localization/font and text adaptation | Language, text expansion, layout space, fonts and fallback | Language support, text layout or display conditions change | Original text and font configuration, [linked lines and recordings](#localization-and-voice) when affected |
 
 <a id="动画特效与音频"></a>
 ## Animation, effects and audio
@@ -228,7 +254,7 @@ For VFX, identify the effect's purpose, trigger/end, cancellation or re-entry, s
 | Key poses/action sketches | Center of gravity, silhouette and action intent | Unclear pose meaning/production inputs | Existing actions, models or necessary pose diagrams |
 | Frame/direction/timing/event specifications | Organization, timing and consumer contracts | Formal action production or changed formats | Original animation definitions/configuration; inherit valid frame counts/anchors without universal fixed values |
 | Layer/skeleton/rigging/skinning explanation | Deformation, parts and connections | Production chains actually use the technology | Original model/layer/rigging sources; non-skeletal routes need no mandatory skeleton package |
-| VFX references/effect trigger tables | Trigger, cancellation, attachment and readable feedback | Changed effect-event/spatial relationships | Original effect Cue/event definitions; do not duplicate hit timing |
+| VFX references/effect trigger tables | Key phases, layers, trigger, cancellation, attachment and readability on the target background | Changes to feedback, events or spatial relationships | Effect sketches or clips, production sources and original Cue/event definitions |
 | SFX/voice Cue tables | Playback conditions, repetition and consumers | Changed sound/dialogue playback rules | Original audio definitions/content sources |
 | Mixing/spatial and priority relationships | Preemption, hierarchy, attachment and audible feedback | Concurrency, space or priorities affect presentation | Original mixing/audio configuration and necessary explanations |
 | Music structure/loop explanation | Loops, sections and current use | Music production or changed loop conditions | Original music definitions and audible references |
@@ -255,7 +281,7 @@ Established character settings/chapter outlines do not prove implemented state t
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
-| Save/restore/reset explanation | State/save timing, cross-level retention and failure recovery | Actual persistence or changed state lifetime | Original data/runtime sources and design relationships |
+| Save/restore/reset explanation | Fields retained or rebuilt, order, failure recovery and any device-local scope | Persistence changes or a save crosses devices | Save schema, runtime sources and applicable synchronization or conflict rules |
 | Compatibility/migration/rollback arrangements | Old data meanings, conversion and failure consequences | Changed formats/save semantics | Original version agreements and local change arrangements |
 
 <a id="性能联网与平台"></a>
@@ -271,20 +297,21 @@ Derive constraints from actual project requirements/evidence, without copying un
 | Performance targets/resource budgets | Current scale, loading and resource constraints | Performance commitments or evidence-backed risks | Actual project requirements; measurements belong separately to evidence |
 | Network authority/synchronization relationships | State decision owners, synchronization scope and consumers | Actual network behavior/support commitments | Original protocols, relationship explanations and necessary diagrams |
 | Session/connection failure recovery | Entry, exit, failure and recovery | Connections/sessions affect current results | Original session models and failure paths |
-| Platform/input/build conditions | Target environments, deployment and delivery limits | Actual targets affect design/integration | Project settings and matching profiles; no advance maintenance of all-platform certification tables |
+| Platform/input/build conditions | Target environments, deployment, device transitions and delivery limits | A target affects design, integration, suspension or device changes | Project settings, platform profiles and applicable recovery requirements |
 
 <a id="试验与交付记录"></a>
 ## Experiment and delivery records
 
 Maintain design inputs and subsequent facts separately; this directory only connects uses, while original contracts retain format/event semantics.
 
-| Material/record | Function and ownership |
-|---|---|
-| Prototype/experiment arrangements and observations | Prototypes express design or support bounded experiments; allowed scope/questions belong to original work, actual observations to [Evidence](../../../shared/verification.md) |
-| Test/acceptance arrangements | Match goals, objects, observable paths and necessary acceptance; plans are not executed evidence |
-| Manifest/production inventories | Tools/files own actual files, versions, dimensions, frame counts, encoding and similar facts; cite inventories without manual mirrors |
-| Asset master ledger and acceptance records | Track identity, uses, candidates, selection and integration grounds under [Asset handoff](../../../shared/asset-handoff.md); for third-party content, services or new pipelines, locate sources and usage conditions under [GAME-SUPPLY](../../../profiles/common.md); judge technical passes, acceptance and runtime separately |
-| Build/release and change records | Original delivery sources own actual versions, delivery environments/results; still explain design-relevant limits in advance |
+| Common name/alias | Function | When to use | Reusable or equivalent sources |
+|---|---|---|---|
+| Prototype/experiment arrangements and observations | Define a question, authorized scope and observations that would change the decision | [Testing a route or assumption](material-preparation-and-use.md#case-33) with a bounded trial | Original work, prototype and [observed results](../../../shared/verification.md) |
+| Test/acceptance arrangements | Match goals, objects, observable paths and required decisions | Defining how to judge a delivery | Task criteria, agreed tests and applicable review arrangements |
+| [Playtest plan and observations](../../verify/references/game-checks.md#player-observation-and-playtests) | Define a player question, starting conditions and prompts, then retain observations and limits | First-use comprehension, pacing or another claim about players | Existing test brief, session notes, recordings or feedback linked to the tested version |
+| Manifest/production inventories | Identify actual files, versions, dimensions, frame counts, encoding and similar facts | Checking a produced set or tracing a change | Existing tool inventories and actual files |
+| Asset master ledger and acceptance records | Track identity, uses, candidates, selection and adoption under [asset handoff](../../../shared/asset-handoff.md) | Selecting, replacing or integrating tracked assets | Original ledger, decisions, runtime evidence and applicable [source terms](../../../profiles/common.md#content-experience-and-persistence) |
+| Build/release and change records | Identify actual versions, delivery environments and results | Packaging, releasing or explaining changes | Original build outputs, release records and checks. Establish design constraints before delivery. |
 
 Concepts and design drafts may directly supply design inputs; independent identities/candidates needing sustained comparison, reuse or review may also be tracked under original ledger contracts. Temporary sketches need no individual entries, and references do not turn all design sections into assets.
 

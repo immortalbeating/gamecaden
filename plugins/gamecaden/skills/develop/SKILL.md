@@ -68,7 +68,7 @@ When a runnable result would help the user assess gameplay, follow [project tool
 <a id="5-以实际影响完成验证"></a>
 ## 5. Complete verification by actual impact
 
-Judge verification from user requirements and effective rules, using real project commands, tools and player/user entrypoints. Select checks covering impact, adding discriminating tests when needed; quick/standard labels do not mechanically dictate test counts or full regression.
+Judge verification from user requirements and effective rules, using real project commands, tools and player/user entrypoints. Choose tests that distinguish correct behavior from likely failures. Consult the relevant [game checks](../verify/references/game-checks.md) directly for affected mechanics, player paths or other game outcomes. Neither Task mode sets a test count or requires full regression.
 
 State coverage of file existence, compilation, static checks, resource import and runtime paths separately. For movement, page switching, input focus, save restoration or resource switching, verify actual corresponding paths; injections/screenshots skipping key links cannot replace them.
 

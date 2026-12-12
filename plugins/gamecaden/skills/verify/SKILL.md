@@ -27,7 +27,7 @@ Read original requirements and actual objects first, then development checks, co
 
 Judge reusable, invalid or missing conclusions under common verification conventions. Check versions, consumers, environments, inputs and coverage; report titles, completion percentages, material counts or subtask status alone do not prove goals.
 
-Choose sufficient checks for uncovered/doubtful parts. For game inputs, scenes, assets, saves, performance or target platforms, read [Game check scope](references/game-checks.md) as needed. Do not expand unrelated domains.
+Choose checks that resolve uncovered or doubtful claims. Use [game checks](references/game-checks.md) for affected systems, content, player paths, saves, performance or target platforms. Use [playtest guidance](references/game-checks.md#player-observation-and-playtests) when the claim depends on what players discover, understand or experience.
 
 Associate material gaps with actual actions under [material responsibilities](../../shared/material-requirements.md#domain-triggers). Read known original requirements/evidence directly; use [derived views](../../shared/source-reading.md) for cross-record discovery or overviews, then read back sources. Derived status is not verification evidence.
 

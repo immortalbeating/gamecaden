@@ -154,6 +154,28 @@ class OverviewSourcesTests(unittest.TestCase):
                     finally:
                         new_source.unlink(missing_ok=True)
 
+    def test_play_build_is_a_visible_header_field(self):
+        original = self.root / "deliveries/reviews/T-002-feedback/r1/review.md"
+        marker = "<!-- gamecaden:playtest:build -->"
+        for header, expected in [
+            ("Baseline: A", {"playBuild": "A"}),
+            ("基线：demo-r2", {"playBuild": "demo-r2"}),
+            (f"Versión: Demo 2 / x64 {marker}", {"playBuild": "Demo 2 / x64"}),
+            ("Baseline: an earlier design review", {}),
+            ("~~~md\nBaseline: sample\n~~~\nBaseline: real", {"playBuild": "real"}),
+            ("<!-- internal\nBaseline: hidden\n-->", {}),
+            ("## Review items\nBaseline: old-build", {}),
+            (f"Baseline: {marker}", {"playBuildError": True}),
+            ("Baseline: TBD", {}),
+            (f"Baseline: v1\nBuild: B {marker}", {"playBuild": "B"}),
+            (f"Baseline: A {marker}\nBuild: B {marker}", {"playBuildError": True}),
+        ]:
+            with self.subTest(header=header):
+                original.write_text("---\nBaseline: ignored\n---\n# Demo\n" + header, encoding="utf-8")
+                rows, _ = self.adapter.delivery_inventory()
+                row = rows[0][0]
+                self.assertEqual({k: v for k, v in row.items() if k.startswith("playBuild")}, expected)
+
     def test_playtest_guidance_comes_from_each_rounds_report(self):
         folder = self.root / "deliveries/reviews/T-002-feedback"
         original = folder / "r1/review.md"

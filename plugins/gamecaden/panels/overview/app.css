@@ -20,6 +20,12 @@ body {
   overflow-wrap:anywhere;
 }
 
+.playtest-entry { min-height:100vh; min-height:100dvh; display:grid; place-items:center; }
+.playtest-entry main { width:min(100%, 28rem); text-align:center; }
+.playtest-entry .primary { margin-block:14px; padding:12px 26px; font-weight:600; }
+.playtest-entry .primary:hover { background:#285ac3; }
+.playtest-entry [role=status] { margin-top:8px; }
+
 .icon-library { display:none; }
 .icon { width:1.1em; height:1.1em; fill:currentColor; flex:none; }
 

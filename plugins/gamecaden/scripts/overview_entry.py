@@ -34,7 +34,8 @@ PANEL = Path(__file__).resolve().parents[1] / "panels" / "overview"
 ENTRY_SCHEMA = "gamecaden.overview-entry.v1"
 CONFIG = "overview-entry.json"
 STATIC = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"),
-          "/app.mjs": ("app.mjs", "text/javascript")}
+          "/app.mjs": ("app.mjs", "text/javascript"), "/playtest": ("playtest.html", "text/html"),
+          "/playtest.mjs": ("playtest.mjs", "text/javascript")}
 ENTRY_ERRORS = (ActionError, SourceError, WorkflowError, OSError, ValueError, KeyError, TypeError)
 
 
@@ -178,7 +179,7 @@ class OverviewSession:
         report_path(self.entry.root, report)
         self.entry.check_revision()
         with self.sources.checked_delivery_inventory(report) as (reviews, diagnostics):
-            reports = {row["path"]: row["id"] for row, _ in reviews}
+            reports = {row["path"]: row for row, _ in reviews}
             if not reports and not diagnostics:
                 diagnostics = [{"code": "report_unregistered", "path": report,
                                 "message": "No report is discoverable or explicitly registered at this path."}]
@@ -199,10 +200,13 @@ class OverviewSession:
         sources = OverviewSources(self.entry.mapping, self.entry.delivery_root, self.sources.registered_reports, self.media_secret)
         checked(sources.root == self.entry.root, "The workspace belongs to another project.")
         model = sources.summary()
-        reports = {row["path"]: row["id"] for row in model["sections"]["deliveries"]}
+        reports = {row["path"]: row for row in model["sections"]["deliveries"]}
         tools = self.actions.describe(reports)
         binding = [os.path.normcase(str(self.entry.root)), model["project"]["id"]]
         project = {**model["project"], "key": hashlib.sha256(encode(binding)).hexdigest()}
+        for target in tools["play"]:
+            if target["status"] != "unavailable":
+                target["playtestKey"] = hashlib.sha256(encode([project["key"], target["fingerprint"]])).hexdigest()
         snapshot = {**model, "project": project, "language": self.entry.language,
                     "token": self.token, "tools": tools,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -225,12 +229,20 @@ class OverviewSession:
         self.check_snapshot(revision_id)
         return self.sources.media(identity, revision_id)
 
+    def playtest(self, key):
+        """Give a participant just enough to request the normal, revision-checked launch."""
+        snapshot = self.overview()
+        target = next((row for row in snapshot["tools"]["play"] if row.get("playtestKey") == key), None)
+        checked(target is not None, "This playtest link is unavailable.", "target_missing", 404)
+        return {"language": snapshot["language"], "id": target["id"],
+                "revision": snapshot["revision"], "token": self.token}
+
     def launch(self, tool, identity, revision_id):
         self.check_snapshot(revision_id)
         group = "graph" if tool == "graph-refresh" else tool
         row = next((row for row in self.actions.targets.get(group, []) if row["id"] == identity), None)
         if row and row.get("report") in self.reports:
-            self.sources.read(self.reports[row["report"]], revision_id)
+            self.sources.read(self.reports[row["report"]]["id"], revision_id)
         elif row:
             self.sources.check_revision(revision_id)
         return self.actions.launch(tool, identity, self.reports)
@@ -246,9 +258,13 @@ class OverviewHandler(BaseHTTPRequestHandler):
 
     def headers_valid(self):
         authority = f"127.0.0.1:{self.server.server_port}"
+        # A shared link can navigate to the static start screen. All data and actions stay same-origin.
+        participant_page = (self.command == "GET" and self.path == "/playtest" and
+                            self.headers.get("Sec-Fetch-Mode") == "navigate" and
+                            self.headers.get("Sec-Fetch-Dest") == "document")
         return (self.headers.get_all("Host") == [authority] and
                 self.headers.get("Origin", "http://" + authority) == "http://" + authority and
-                self.headers.get("Sec-Fetch-Site") != "cross-site")
+                (participant_page or self.headers.get("Sec-Fetch-Site") != "cross-site"))
 
     def reply(self, status, data, content_type="application/json"):
         self.send_response(status)
@@ -297,6 +313,10 @@ class OverviewHandler(BaseHTTPRequestHandler):
             with session.lock:
                 if parsed.path == "/api/overview" and not parsed.query:
                     return self.json(session.overview())
+                if parsed.path == "/api/playtest":
+                    values = parse_qs(parsed.query, max_num_fields=1, strict_parsing=True)
+                    checked(set(values) == {"key"}, "Provide a playtest key.", "invalid_request", 400)
+                    return self.json(session.playtest(values["key"][0]))
                 if parsed.path == "/api/media":
                     values = parse_qs(parsed.query, max_num_fields=2, strict_parsing=True)
                     checked(set(values) == {"id", "revision"} and all(len(item) == 1 for item in values.values()),

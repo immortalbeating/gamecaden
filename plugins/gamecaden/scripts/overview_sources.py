@@ -33,6 +33,33 @@ def document_preview(data):
     return (clean_text(title) if title else None, lines[0][1] if lines else "")
 
 
+def report_play_build(lines):
+    """Read only the report header. A marked baseline may use a localized label."""
+    marker = "<!-- gamecaden:playtest:build -->"
+    marked, legacy = set(), set()
+    for line in lines:
+        if re.match(r"^ {0,3}#{2,6}[ \t]", line):
+            break
+        if marker in line:
+            prefix, _, suffix = line.partition(marker)
+            field = re.fullmatch(r" {0,3}[^:：<>]+[:：](.*)", prefix)
+            value = field[1].strip() if field else ""
+            if (suffix.strip() or not 0 < len(value) <= 2048 or "<!--" in value
+                    or any(ord(c) < 32 for c in value)):
+                return {"playBuildError": True}
+            marked.add(value)
+        else:
+            # Older templates also use the baseline field for narrative content versions.
+            field = re.fullmatch(r" {0,3}(?:Baseline|基线)[ \t]*[:：][ \t]*"
+                                 r"([A-Za-z0-9][A-Za-z0-9_.+-]{0,2047})[ \t]*", line, re.I)
+            if field and field[1].lower() not in {"tbd", "unknown", "pending", "none"}:
+                legacy.add(field[1])
+    builds = marked or legacy
+    if len(builds) > 1:
+        return {"playBuildError": True}
+    return {"playBuild": builds.pop()} if builds else {}
+
+
 def playtest_summary(data):
     if b"<!-- gamecaden:playtest:" not in data:
         return {}
@@ -366,8 +393,10 @@ class OverviewSources:
                    "status": "", "path": rel, "kind": "review",
                    "group": scope, "meta": {"round": round_name}}
             row["headline"], row["summary"] = document_preview(data)
+            lines = list(source_lines(data))
+            row.update(report_play_build(lines))
             scope_line = re.search(r"(?im)^[ \t]*(?:scope|范围)[ \t]*[:：][ \t]*([^\n。；;]+)",
-                                   "\n".join(source_lines(data)))
+                                   "\n".join(lines))
             if scope_line:
                 description = re.split(r"[,，]\s*(?:original|source|原始|任务|详见|见\s*\[)",
                                        scope_line[1], maxsplit=1, flags=re.I)[0]

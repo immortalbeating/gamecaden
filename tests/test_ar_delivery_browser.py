@@ -69,7 +69,7 @@ class RoundDeliveryBrowser(unittest.TestCase):
             time.sleep(.05)
 
         targets = {"schema": "gamecaden.overview-targets.v1", "review": [{
-            "id": "round-one", "title": "Round one", "current": True, "report": REPORT,
+            "id": "round-one", "title": "Round one", "current": True, "report": REPORT, "baseline": "fixture-r1",
             "entry": entry.relative_to(root).as_posix(), "manifest_sha256": prepared_sha}]}
         (root / "targets.json").write_text(json.dumps(targets), encoding="utf-8")
         result = prepare(Namespace(root=root, entry="deliveries/entries/overview", delivery_root="deliveries",
@@ -89,6 +89,7 @@ class RoundDeliveryBrowser(unittest.TestCase):
             try:
                 overview_page = browser.new_page()
                 overview_page.goto(f"http://127.0.0.1:{overview.server_port}/")
+                expect(overview_page.locator(".check-heading small")).to_have_text("fixture-r1")
                 with overview_page.expect_popup() as opened:
                     overview_page.get_by_role("button", name="审阅本轮", exact=True).click()
                 review = opened.value

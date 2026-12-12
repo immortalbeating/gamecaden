@@ -56,6 +56,60 @@ class OverviewRecoveryBrowser(unittest.TestCase):
             self.thread.join(3)
             self.server = None
 
+    def test_participant_link_omits_hints_and_rechecks_the_original_report(self):
+        from playwright.sync_api import Error, expect, sync_playwright
+        report = self.root / REPORT
+        shutil.copyfile(PACKAGE / 'examples/v1/review-entry/media/sample.png', report.parent / 'hint.png')
+        report.write_text(
+            '# Hidden chamber\nBaseline: a1\n'
+            '![Secret door](hint.png) <!-- gamecaden:overview-image -->\n'
+            '## Try this <!-- gamecaden:playtest:experience -->\n- Follow the lantern.\n'
+            '## Results\nLook for the secret passage.\n', encoding='utf-8')
+        origin = f'http://127.0.0.1:{self.port}'
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Error as exc:
+                self.skipTest('Optional Chromium unavailable: ' + str(exc))
+            try:
+                facilitator = browser.new_page()
+                facilitator.goto(origin + '/')
+                expect(facilitator.locator('.delivery-card')).to_contain_text('Follow the lantern.')
+                facilitator.get_by_role('link', name='Delivery details').click()
+                link = facilitator.get_by_role('link', name='Hint-free playtest link').get_attribute('href')
+                self.assertRegex(link, r'^/playtest#[a-f0-9]{64}$')
+
+                player = browser.new_page(viewport={'width': 320, 'height': 700})
+                player.route('http://127.0.0.1:4173/**', lambda route: route.fulfill(body='test destination'))
+                requests = []
+                player.on('request', lambda req: requests.append(req.url))
+                player.goto(origin + link)
+                start = player.get_by_role('button', name='Start playtest')
+                expect(start).to_be_visible()
+                expect(player.locator('body')).to_have_text('Gamecaden Start playtest')
+                self.assertFalse(any(part in url for url in requests for part in
+                                     ('/api/overview', '/api/launch', '/api/media', '/api/source', '4173/')))
+                self.assertFalse(player.evaluate('document.body.scrollWidth > innerWidth'))
+                start.click()
+                expect(player).to_have_url('http://127.0.0.1:4173/a')
+
+                player.goto(origin + link)
+                expect(start).to_be_visible()
+                report.write_text('# Changed\nBaseline: a2\n', encoding='utf-8')
+                with player.expect_response('**/api/launch') as response:
+                    start.click()
+                self.assertEqual(response.value.status, 409)
+                expect(player.get_by_role('status')).to_contain_text('Unable to start')
+                facilitator.get_by_role('button', name='Refresh snapshot').click()
+                expect(facilitator.locator('main')).to_contain_text('Report build a2 ≠ Registered build a1')
+                expect(facilitator.get_by_role('link', name='Hint-free playtest link')).to_have_count(0)
+                expect(facilitator.get_by_role('button', name='Launch Build A')).to_be_disabled()
+                player.reload()
+                expect(player.get_by_role('status')).to_contain_text('Unable to start')
+                expect(start).to_be_hidden()
+            finally:
+                browser.close()
+
     def test_navigation_unsaved_focus_and_source_coalescing(self):
         from playwright.sync_api import Error, expect, sync_playwright
         with sync_playwright() as playwright:

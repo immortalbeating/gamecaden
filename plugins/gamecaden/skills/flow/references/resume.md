@@ -25,6 +25,8 @@ When enumerating candidates with paginated tools, finish the relevant query befo
 
 With multiple candidates, compare goals, scope, runtime roots and original management sources, rather than selecting by last-modified date. Offer concise choices only when substantive ambiguity remains, listing actual work identifiers and differences.
 
+When authorized to continue a version with no matching executable Task, check the adopted Roadmap or [PDP](../../../shared/phased-development.md) for the next step whose prerequisites are met. Reuse the planned Task if it exists, or create only the first Task needed for that step. Preserve Epic ownership, deferrals and approval conditions.
+
 Also read the original Task's current advancement constraints: explicitly deferred or cancelled work cannot execute automatically merely because it remains in a list. Select directly when existing priorities, dependencies and current intent suffice; multiple candidates alone do not necessarily require a question. Explicit resumption of a Task can lift that user deferral; other necessary conditions continue to apply.
 
 <a id="2-核对当前现场"></a>

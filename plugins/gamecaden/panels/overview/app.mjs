@@ -8,6 +8,9 @@ const deliveryWords = {
 };
 const homeWords = {
   en: {
+    participantLink:'Hint-free playtest link', comparison:'Comparison build',
+    unbound:'Report build unconfirmed', invalidBinding:'Check the play build in the report header.',
+    reportBuild:'Report build', registeredBuild:'Registered build',
     projectOverview: 'Project overview', objective: 'Current goal', conditions: 'Goal conditions',
     next: 'Next', focus: 'This round’s focus', reportFocus: 'Checks & limits',
     playRound: 'Play this build', reviewRound: 'Review this round', reviewItems: 'Review this round', roundDetails: 'Delivery details',
@@ -26,6 +29,9 @@ const homeWords = {
     met: 'Met', outstanding: 'Pending', toTry: 'To experience'
   },
   'zh-CN': {
+    participantLink:'无提示试玩链接', comparison:'对照版本',
+    unbound:'报告对应版本未确认', invalidBinding:'请核对报告开头的试玩版本标识。',
+    reportBuild:'报告版本', registeredBuild:'登记版本',
     projectOverview: '项目总览', objective: '当前目标', conditions: '目标条件',
     next: '下一步', focus: '本轮体验要点', reportFocus: '验证与限制',
     playRound: '启动本轮试玩', reviewRound: '审阅本轮素材', reviewItems: '审阅本轮', roundDetails: '交付详情',
@@ -217,6 +223,7 @@ function toolKey(kind, id) {
 }
 function toolButton(label, kind, target, cls = '') {
   const control = button(label, () => launch(kind, target, control), cls);
+  if (kind === 'play' && ['report_build_invalid', 'report_build_mismatch'].includes(target.code)) control.disabled = true;
   control.dataset.toolKey = toolKey(kind, target.id);
   control.dataset.toolAction = kind;
   control.dataset.toolFingerprint = target.fingerprint || '';
@@ -393,6 +400,10 @@ function renderTools() {
   }
 }
 function targetStatus(target) {
+  if (target.code === 'report_build_mismatch') {
+    return `${t('reportBuild')} ${target.reportBuild} ≠ ${t('registeredBuild')} ${target.baseline}`;
+  }
+  if (target.code === 'report_build_invalid') return t('invalidBinding');
   if (lang !== 'zh-CN') return display(target.message || target.status);
   const labels = {ready:'已准备', registered:'已登记网址', standby:'待命 · 按需启动',
     stale:'索引需更新', unindexed:'尚未建立索引', unknown:'索引可用 · 时效未知'};
@@ -587,12 +598,23 @@ function playtestSummary(parent, report) {
   }
   parent.append(summary);
 }
-function targetDetails(parent, target) {
-  if (target.baseline) parent.append(el('p','muted',`${t('baseline')}: ${display(target.baseline)}`));
+function participantLink(target) {
+  const link = el('a', 'link', t('participantLink'));
+  link.href = '/playtest#' + target.playtestKey;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+function targetDetails(parent, target, report) {
+  const label = target.comparison ? t('comparison') : t('baseline');
+  if (target.baseline) parent.append(el('p','muted',`${label}: ${display(target.baseline)}`));
+  if (target.reportBuild === null && !target.comparison && target.status !== 'unavailable') {
+    parent.append(el('p','muted',t('unbound')));
+  }
   if (target.message || target.status) parent.append(el('p','muted',targetStatus(target)));
   const actions = el('div','actions');
   actions.append(toolButton(`${t('launch')} ${target.title || t('play')}`, 'play', target, 'primary'), feedbackSlot(target));
-  const report = reportFor(target);
+  if (target.playtestKey) actions.append(participantLink(target));
   if (report) actions.append(button(t('report'), () => showSource(report),'link'));
   parent.append(actions);
 }
@@ -625,6 +647,7 @@ function delivery(parent) {
     play.prepend(icon('launch'));
     play.title = target.title;
     actions.append(play, feedbackSlot(target));
+    if (!report && target.playtestKey) actions.append(participantLink(target));
     if (target.status === 'unavailable') focus.append(el('p', 'diagnostic', targetStatus(target)));
   }
   if (review) {
@@ -639,7 +662,7 @@ function delivery(parent) {
     more.append(el('summary', '', t('other')));
     for (const item of others) {
       const entry = el('div', 'version'); entry.append(el('strong', '', item.title || item.id));
-      targetDetails(entry, item); more.append(entry);
+      targetDetails(entry, item, reportFor(item)); more.append(entry);
     }
     actions.append(more);
   }
@@ -649,7 +672,7 @@ function delivery(parent) {
   if (report) {
     const checks = el('section', 'round-checks');
     const head = el('div', 'check-heading');
-    const baseline = target?.baseline || review?.baseline;
+    const baseline = target ? report.playBuild || (report.playBuildError ? null : t('unbound')) : review?.baseline;
     head.append(el('h3', '', t('reportFocus')), el('small', '', baseline || report.title), deliveryLink(report),
       button(t('report'), () => showSource(report), 'link'));
     checks.append(head);
@@ -848,7 +871,11 @@ function deliveryView(main,row) {
   if (row.summary) main.append(el('p','intro',row.summary));
   main.append(button(t('report'),()=>showSource(row),'link'));
   if (row.image) main.append(reportFigure(row));
-  for (const target of tool('play').filter(x => x.report === row.path)) targetDetails(main,target);
+  for (const target of tool('play').filter(x => x.report === row.path)) {
+    const entry = el('div', 'version');
+    targetDetails(entry, target);
+    main.append(entry);
+  }
   const reviews = tool('review').filter(target => target.report === row.path);
   const roundTarget = reviews.find(target => target.roundReview && !target.item);
   if (roundTarget) main.append(toolButton(t('reviewItems'), 'review', roundTarget));

@@ -3,6 +3,7 @@ import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import random
 import shutil
 import socket
 import subprocess
@@ -29,9 +30,15 @@ REPORT = "deliveries/reviews/T-002-feedback/r1/review.md"
 
 
 def free_port():
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        return listener.getsockname()[1]
+    # Mirror the overview's default range. Some hosts allocate browser-blocked ports such as 2049.
+    for port in random.sample(range(35000, 55000), 32):
+        with socket.socket() as listener:
+            try:
+                listener.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    raise OSError("No free overview test port found")
 
 
 def request_json(port, method, path, value=None, headers=None):
@@ -57,9 +64,9 @@ class OverviewEntryTest(unittest.TestCase):
         self.retained = {"id": "retained", "title": "Retained", "kind": "web",
                          "url": "http://127.0.0.1:4173/r0/", "baseline": "fixture-r0"}
 
-    def session(self):
+    def prepared_session(self, targets):
         self.declaration.write_text(json.dumps({
-            "schema": "gamecaden.overview-targets.v1", "play": [self.current, self.retained]
+            "schema": "gamecaden.overview-targets.v1", "play": targets
         }), encoding="utf-8")
         result = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
                                    delivery_root="deliveries", workspace="game-workflow/workspace.yaml",
@@ -67,15 +74,17 @@ class OverviewEntryTest(unittest.TestCase):
         launcher = Path(result["launcher"])
         self.assertEqual(launcher.suffix, {"windows": ".cmd", "macos": ".command", "linux": ".sh"}[CURRENT_PLATFORM])
         self.assertIn("open --entry", launcher.read_text(encoding="utf-8"))
-        entry = PreparedEntry(result["entry"])
-        session = OverviewSession(entry)
+        return OverviewSession(PreparedEntry(result["entry"]))
+
+    def session(self):
+        session = self.prepared_session([self.current, self.retained])
         server = OverviewServer(session)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(server.server_close)
         self.addCleanup(thread.join, 2)
         self.addCleanup(server.shutdown)
-        return entry.port
+        return session.entry.port
 
     def test_cached_overview_rechecks_the_prepared_target_declaration(self):
         port = self.session()
@@ -86,6 +95,19 @@ class OverviewEntryTest(unittest.TestCase):
         self.assertEqual((status, problem["error"]), (409, "entry_changed"))
         self.declaration.write_bytes(original)
         self.assertEqual(request_json(port, "GET", "/api/overview")[0], 200)
+
+    def test_shared_link_allows_only_the_static_participant_page(self):
+        port = self.session()
+        navigation = {"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Sec-Fetch-Site": "cross-site"}
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        self.addCleanup(conn.close)
+        conn.request("GET", "/playtest", headers=navigation)
+        page = conn.getresponse()
+        self.assertEqual(page.status, 200)
+        self.assertNotIn(b"report", page.read())
+        for path in ("/", "/api/playtest?key=example", "/api/overview", "/playtest?unexpected"):
+            self.assertEqual(request_json(port, "GET", path, headers=navigation)[0], 403)
+        self.assertEqual(request_json(port, "GET", "/playtest", headers={**navigation, "Host": "foreign.invalid"})[0], 403)
 
     def test_bound_sources_and_launch_requests(self):
         with patch.object(OverviewSources, "summary", side_effect=AssertionError("Host startup read the source snapshot")):
@@ -99,6 +121,15 @@ class OverviewEntryTest(unittest.TestCase):
         self.assertEqual(state["project"]["id"], "example-game")
         record = state["sections"]["deliveries"][0]
         self.assertEqual(record["path"], REPORT)
+        target = state["tools"]["play"][0]
+        key = target["playtestKey"]
+        self.assertRegex(key, r"^[0-9a-f]{64}$")
+        self.assertIsNone(target["reportBuild"])
+        self.assertEqual(request_json(port, "GET", "/api/playtest?key=unknown")[0], 404)
+        status, participant = request_json(port, "GET", "/api/playtest?key=" + key)
+        self.assertEqual(status, 200)
+        self.assertEqual(participant, {"id": "current", "token": state["token"],
+                                       "revision": state["revision"], "language": "zh-CN"})
         url = "/api/source?" + urlencode({"id": record["id"], "revision": state["revision"]})
         status, detail = request_json(port, "GET", url)
         self.assertEqual(status, 200)
@@ -116,6 +147,7 @@ class OverviewEntryTest(unittest.TestCase):
         self.assertEqual(opened["fingerprint"], state["tools"]["play"][0]["fingerprint"])
         (self.root / REPORT).write_text("# Changed retained report", encoding="utf-8")
         self.assertEqual(request_json(port, "GET", url)[0], 409)
+        self.assertEqual(request_json(port, "POST", "/api/launch", action, headers)[0], 409)
         self.assertEqual(request_json(port, "POST", "/api/launch", {**action, "id": "retained"}, headers)[0], 409)
         self.assertEqual(request_json(port, "POST", "/api/refresh", {}, headers)[0], 200)
         self.declaration.write_text("{}", encoding="utf-8")
@@ -134,6 +166,15 @@ class OverviewEntryTest(unittest.TestCase):
         targets = read_targets(json.dumps({"schema": "gamecaden.overview-targets.v1", "play": [row]}).encode(), self.root)
         actions = OverviewActions(self.root, targets)
         self.assertEqual(actions.describe({}, verify=True)["play"][0]["status"], "ready")
+        bound = OverviewActions(self.root, {"play": [{**row, "report": REPORT}]})
+        with patch.object(bound, "play", side_effect=AssertionError("Wrong native version launched")):
+            reports = {REPORT: {"playBuild": "old-native"}}
+            self.assertEqual(bound.describe(reports, verify=True)["play"][0]["code"], "report_build_mismatch")
+            with self.assertRaises(ActionError) as mismatch:
+                bound.launch("play", "native", reports)
+            self.assertEqual(mismatch.exception.code, "report_build_mismatch")
+        self.assertEqual(bound.describe({REPORT: {"playBuild": row["baseline"]}}, verify=True)["play"][0]["status"],
+                         "ready")
         process = Mock()
         process.poll.return_value = None
         with patch("overview_actions.subprocess.Popen", return_value=process) as spawn, \
@@ -181,31 +222,34 @@ class OverviewEntryTest(unittest.TestCase):
                 session.refresh()
         self.assertIs(session.overview(), refreshed)
 
-    def test_preflight_binds_an_original_report_and_checks_the_served_web_build(self):
-        served_build = self.current["baseline"]
-        requests = []
-
+    def build_service(self):
         class BuildIdentity(BaseHTTPRequestHandler):
             def log_message(self, *_):
                 pass
 
             def do_GET(self):
-                requests.append(self.path)
+                self.server.requests.append(self.path)
                 self.send_response(200 if self.path == "/build-id.json" else 404)
                 self.end_headers()
-                self.wfile.write(json.dumps({"buildId": served_build}).encode())
+                self.wfile.write(json.dumps({"buildId": self.server.build}).encode())
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), BuildIdentity)
+        server.build = self.current["baseline"]
+        server.requests = []
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(server.server_close)
         self.addCleanup(thread.join, 2)
         self.addCleanup(server.shutdown)
+        self.current.update(url=f"http://127.0.0.1:{server.server_port}/play", build_id_path="/build-id.json")
+        return server
+
+    def test_preflight_binds_an_original_report_and_checks_the_served_web_build(self):
+        server = self.build_service()
         original = "game-workflow/tasks/retained-review.md"
-        retained_bytes = b"# Retained report\n\nOriginal evidence stays here.\n"
+        retained_bytes = b"# Retained report\n\nBaseline: fixture-r1\n\nOriginal evidence stays here.\n"
         (self.root / original).write_bytes(retained_bytes)
-        self.current.update(url=f"http://127.0.0.1:{server.server_port}/play", report=original,
-                            build_id_path="/build-id.json")
+        self.current.update(report=original)
         self.declaration.write_text(json.dumps({
             "schema": "gamecaden.overview-targets.v1",
             "reports": [{"scope": "legacy", "round": "r7", "path": original,
@@ -224,9 +268,9 @@ class OverviewEntryTest(unittest.TestCase):
             self.assertEqual(locations.call_count, 2)
             self.assertEqual(preview.call_count, 1)
             self.assertEqual([row["id"] for row in checked["tools"]["play"]], ["current"])
-            self.assertEqual(requests, ["/build-id.json"])
+            self.assertEqual(server.requests, ["/build-id.json"])
             self.assertEqual(session.preflight(REPORT)["status"], "unverified")
-            served_build = "unexpected-build"
+            server.build = "unexpected-build"
             checked = session.preflight(original)
             self.assertEqual(checked["status"], "blocked")
             self.assertEqual(checked["tools"]["play"][0]["code"], "build_changed")
@@ -238,6 +282,77 @@ class OverviewEntryTest(unittest.TestCase):
         (self.root / original).write_bytes(b"# Different report\n")
         checked = session.preflight(original)
         self.assertEqual(checked["diagnostics"][0]["code"], "report_changed")
+
+    def test_play_build_agreement_before_preflight_and_launch(self):
+        server = self.build_service()
+        self.current["baseline"] = server.build = "B"
+        session = self.prepared_session([self.current])
+        report = self.root / REPORT
+        original = report.read_bytes()
+        # This historical report carries a prose baseline. Keep it readable and launchable.
+        legacy = session.preflight(REPORT)
+        self.assertEqual(legacy["status"], "unverified")
+        self.assertEqual(legacy["tools"]["play"][0]["code"], "report_build_missing")
+        snapshot = session.overview()
+        self.assertEqual(session.launch("play", "current", snapshot["revision"])["status"], "opened")
+        self.assertEqual(report.read_bytes(), original)
+        old_key = snapshot["tools"]["play"][0]["playtestKey"]
+
+        report.write_text("# Demo\n\nBaseline: A\n\n## Results\nVerified on A.\n", encoding="utf-8")
+        checked = session.preflight(REPORT)
+        self.assertEqual(checked["status"], "blocked")
+        conflict = checked["tools"]["play"][0]
+        self.assertEqual((conflict["code"], conflict["reportBuild"], conflict["baseline"]),
+                         ("report_build_mismatch", "A", "B"))
+        refreshed = session.refresh()
+        self.assertEqual(refreshed["sections"]["deliveries"][0]["playBuild"], "A")
+        self.assertNotIn("playtestKey", refreshed["tools"]["play"][0])
+        with self.assertRaises(ActionError):
+            session.playtest(old_key)
+        with self.assertRaises(ActionError) as error:
+            session.launch("play", "current", refreshed["revision"])
+        self.assertEqual(error.exception.code, "report_build_mismatch")
+
+        report.write_text("# Demo\n\n版本：B <!-- gamecaden:playtest:build -->\n", encoding="utf-8")
+        self.assertEqual(session.preflight(REPORT)["status"], "ready")
+        refreshed = session.refresh()
+        self.assertEqual(session.launch("play", "current", refreshed["revision"])["status"], "opened")
+        server.build = "A"
+        self.assertEqual(session.preflight(REPORT)["status"], "blocked")
+        with self.assertRaises(ActionError) as error:
+            session.launch("play", "current", refreshed["revision"])
+        self.assertEqual(error.exception.code, "build_changed")
+
+    def test_explicit_comparison_keeps_its_own_checks(self):
+        server = self.build_service()
+        (self.root / REPORT).write_text("# R1\nBaseline: A\n", encoding="utf-8")
+        comparison = {**self.current, "id": "compare", "current": False, "comparison": True}
+        session = self.prepared_session([self.current, comparison])
+        primary, other = session.preflight(REPORT)["tools"]["play"]
+        self.assertEqual((primary["status"], other["status"]), ("unavailable", "ready"))
+        self.assertTrue(other["comparison"])
+        prior = OverviewActions(self.root, {"play": [{k: v for k, v in comparison.items() if k != "comparison"}]})
+        self.assertEqual(prior.describe({REPORT: {}})["play"][0]["fingerprint"], other["fingerprint"])
+        snapshot = session.overview()
+        self.assertEqual(session.launch("play", "compare", snapshot["revision"])["status"], "opened")
+        server.build = "A"
+        self.assertEqual(session.preflight(REPORT)["tools"]["play"][1]["code"], "build_changed")
+        for invalid in ({**comparison, "current": True}, {**comparison, "comparison": "false"},
+                        {**self.retained, "comparison": True}):
+            with self.subTest(invalid=invalid), self.assertRaises(ActionError):
+                read_targets(json.dumps({"schema": "gamecaden.overview-targets.v1", "play": [invalid]}).encode(),
+                             self.root)
+
+    def test_conflicting_report_builds_do_not_block_reading_or_unrelated_design_work(self):
+        report = self.root / REPORT
+        report.write_text("# Round\nBaseline: A\n基线：B\n", encoding="utf-8")
+        session = self.prepared_session([self.current])
+        self.assertEqual(session.preflight(REPORT)["tools"]["play"][0]["code"], "report_build_invalid")
+        snapshot = session.overview()
+        row = snapshot["sections"]["deliveries"][0]
+        self.assertIn("Baseline: A", session.source(row["id"], snapshot["revision"])["text"])
+        report.write_text("# Design review\n\nStory direction only.\n", encoding="utf-8")
+        self.assertEqual(self.prepared_session([]).preflight(REPORT)["status"], "ready")
 
     def test_graph_version_root_freshness_and_missing_index(self):
         stub = {"version": "0.12.1", "root": str(self.root), "freshness": "metadata_match", "indexed": True}

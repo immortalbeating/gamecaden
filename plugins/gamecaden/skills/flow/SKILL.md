@@ -58,6 +58,7 @@ Use changed objects, actual consumers and delivery stage to select effective gro
 |---|---|
 | Only asking about or reviewing current state | Read relevant facts and answer/review |
 | The user needs to explore or choose a direction | Read [brainstorm](../brainstorm/SKILL.md), resolve relevant differences and save to the corresponding location |
+| A decision needs hands-on evidence and the user has authorized a trial | Use [develop](../develop/SKILL.md) or [assets](../assets/SKILL.md) within the agreed question and scope. Use [design](../design/references/architecture-and-readiness.md#4-organize-implementation-and-experiments) only for missing arrangements. Record observations and limits in the original work. Keep the adoption decision separate. |
 | Requirements exist but a necessary solution is missing; or explicit design/solution review request | Read [design](../design/SKILL.md), form or review this arrangement |
 | Several deliveries need shared orchestration, or the user explicitly requests an upper-level phased development plan | Read design and [PDP](../../shared/phased-development.md), reusing the original solution and work |
 | Executable design exists or an explicit engineering quick change | Read [develop](../develop/SKILL.md), implement and perform necessary verification directly; do not load brainstorm/design merely to complete a sequence |

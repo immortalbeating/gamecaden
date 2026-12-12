@@ -21,7 +21,7 @@ For existing projects, first check actual owners, readers and effective rules. R
 <a id="表达在原设计里"></a>
 ## Express it in the original design
 
-Simple relationships can go directly in Task/existing design sections. For multi-object relationships, use a composition diagram and necessary lifecycle table, or existing materials serving the same responsibilities. Lasting agreements belong in original Spec/rules, current arrangements in original Task/design; do not create synonymous architecture ledgers or additional Tasks for every submodule.
+Describe simple relationships in the Task or existing design. Reuse clear text, prototypes, code or configuration. Add a composition diagram or lifecycle table when ownership, dependencies or timing would otherwise be hard to follow. Keep lasting agreements in the original Spec or rules and current arrangements in the Task or design. Avoid duplicate ledgers or a Task per submodule.
 
 | Question that needs an answer | What to express | Easily missed counterexample |
 |---|---|---|

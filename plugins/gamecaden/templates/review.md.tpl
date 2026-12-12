@@ -2,6 +2,7 @@
 
 Scope: {{task_or_stage_and_original_source_links}}
 Baseline: {{actual_content_or_build_version}}
+<!-- Playable rounds use the primary build ID and trailing marker from shared/delivery.md on the baseline line. -->
 Prepared: {{actual_time_and_timezone}}
 
 ## Results

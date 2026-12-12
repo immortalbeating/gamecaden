@@ -35,6 +35,18 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## 0.5.2 release validation — 2026-12-13
+
+On Windows with Python 3.14.5 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contract checks, 257 of 259 core cases, 68 of 69 distribution cases and all 37 JavaScript cases. All three skipped symlink cases passed on a Linux filesystem under WSL with Python 3.12.3. The separate `--suite panels` run passed all 75 cases with Playwright 1.65.2 and Chromium 159.0.8154.6.
+
+An isolated installation upgraded from 0.5.1 and verified all 202 files in the 0.5.2 inventory. Two independent rebuilds matched the release ZIP with SHA-256 `14f3342133617e050eae80a31944fad0fd937f0a489bf3ab75c627f4a1ebed65`. Package identity uses the manifest digest `518fe3951dc904b10f9dcfced25db51aa73b1c4d6295c43d2f580936b7b3608c`.
+
+### Workflow and delivery checks before the version change
+
+On Windows with Python 3.14.5, `python -B -X utf8 scripts/check.py --suite core` passed 257 of 259 cases. The two symlink cases skipped for Windows permissions passed separately under WSL with Python 3.12.3. After a browser rejected an OS-assigned test port, the overview fixtures switched to the overview's default port range. The complete `--suite panels` rerun passed all 75 cases. After the final link and layout changes, `python -B -X utf8 -m unittest discover -s tests -p "test_*overview*py"` passed all 50 related cases. The isolated deterministic build and verification test passed.
+
+The tests cover mismatched report and build IDs, historical reports, independent comparison targets and a participant starting without reviewer hints. A reader traced eight anonymous scenarios through the workflow, including experiment authorization, stage continuation, asset sampling, UI feedback, one-way progression, retry costs, discovery and interrupted effects. This exercise did not test automatic host routing, game runtime or player acceptance. No release or project migration was performed.
+
 ## 0.5.1 release validation — 2026-12-02
 
 On Windows with Python 3.14.5 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contract checks, 252 of 254 core cases, 65 of 66 distribution cases and all 37 JavaScript cases. The three skipped cases exercise symbolic links. All three passed on a Linux filesystem under WSL with Python 3.12.3. The separate `--suite panels` run passed all 74 browser cases with Playwright 1.63.0 and Chromium 153.0.8010.12.
