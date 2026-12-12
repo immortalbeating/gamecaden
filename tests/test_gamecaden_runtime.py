@@ -15,6 +15,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+if __package__:
+    from .suite_workspace import SuiteWorkspaceCase
+else:
+    from suite_workspace import SuiteWorkspaceCase
+
 REPO = Path(__file__).resolve().parents[1]
 BUNDLE = REPO / "plugins/gamecaden"
 CLI = BUNDLE / "scripts/gamecaden_runtime.py"
@@ -28,12 +33,10 @@ def snapshot(root):
             for p in root.rglob("*") if p.is_file()}
 
 
-class RuntimeTests(unittest.TestCase):
+class RuntimeTests(SuiteWorkspaceCase):
     @classmethod
     def setUpClass(cls):
-        work = REPO / "work/runtime-tests"
-        work.mkdir(parents=True, exist_ok=True)
-        cls.suite = Path(tempfile.mkdtemp(prefix="suite-", dir=work))
+        cls.suite = cls.new_suite(REPO / "work/runtime-tests")
         cls.empty = cls.suite / "empty-python"
         subprocess.run([sys.executable, "-I", "-B", "-m", "venv", "--without-pip", str(cls.empty)],
                        check=True, capture_output=True, env=runtime.child_env())

@@ -6,21 +6,23 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 
 import gamecaden as gc
+if __package__:
+    from .suite_workspace import SuiteWorkspaceCase
+else:
+    from suite_workspace import SuiteWorkspaceCase
 
 BUNDLE = (Path(__file__).resolve().parents[1] / "plugins" / "gamecaden")
 WORK = BUNDLE.parents[1] / "work/distribution-recovery"
 
 
-class Recovery(unittest.TestCase):
+class Recovery(SuiteWorkspaceCase):
     @classmethod
     def setUpClass(cls):
-        WORK.mkdir(parents=True, exist_ok=True)
-        cls.root = Path(tempfile.mkdtemp(prefix="suite-", dir=WORK))
+        cls.root = cls.new_suite(WORK)
         cls.package = gc.build(BUNDLE, cls.root / "release")["plugin_root"]
 
     def setUp(self):

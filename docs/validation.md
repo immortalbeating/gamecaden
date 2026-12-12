@@ -21,6 +21,8 @@ python scripts/check.py --suite distribution
 
 The entry point and `--help` define actual suites. Contract checks verify interfaces/file relationships; core regression checks I/O, governance, source models and review entries; distribution checks builds, integrity, installation, and recovery. Before release, run the complete suite and retain the environment, commands, actual results, and uncovered scope. Material-language behavior requires inspecting actual generated documents, including headings/labels, not only response language or tool exit codes.
 
+Distribution, recovery, and runtime tests each create a fresh `suite-*` directory under `work/distribution-tests`, `work/distribution-recovery`, or `work/runtime-tests`. Each test class removes only its own directory on success. A platform skip alone does not prevent cleanup. If setup or a test fails, the runner retains that directory and prints its path to stderr. Later runs leave earlier directories and logs intact.
+
 Source preflight skips Python bytecode files when comparing the checkout with the recorded inventory. Packaged files are compared in full. Preflight and new builds also check Skill entry descriptions and local Markdown section links.
 
 For panel changes and releases that include them, also run the real-browser suite in a maintenance environment with Playwright and its Chromium installed:

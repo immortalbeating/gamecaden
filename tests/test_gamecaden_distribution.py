@@ -15,6 +15,11 @@ import tempfile
 import unittest
 import zipfile
 
+if __package__:
+    from .suite_workspace import SuiteWorkspaceCase, extended_path
+else:
+    from suite_workspace import SuiteWorkspaceCase, extended_path
+
 
 BUNDLE = (Path(__file__).resolve().parents[1] / "plugins" / "gamecaden")
 REPO = BUNDLE.parents[1]
@@ -23,17 +28,15 @@ WORK = REPO / "work" / "distribution-tests"
 
 
 def snapshot(root):
-    if os.name == "nt" and not str(root).startswith("\\\\?\\"):
-        root = Path("\\\\?\\" + str(Path(root).absolute()))
+    root = extended_path(root)
     return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in root.rglob("*") if p.is_file()}
 
 
-class DistributionTests(unittest.TestCase):
+class DistributionTests(SuiteWorkspaceCase):
     @classmethod
     def setUpClass(cls):
-        WORK.mkdir(parents=True, exist_ok=True)
-        cls.suite = Path(tempfile.mkdtemp(prefix="suite-", dir=WORK))
+        cls.suite = cls.new_suite(WORK)
         cls.source = cls.suite / "source"
         shutil.copytree(BUNDLE, cls.source, ignore=shutil.ignore_patterns("__pycache__"))
         cls.release1 = cls.build(cls.source, cls.suite / "rc1", "0.1.0-rc.1")
