@@ -2,6 +2,12 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.5.3 — 2026-12-13
+
+- Carry a project's operation history across a physical move. Audit the receipt inventory, back it up and verify the new location. Preserve original results, request deduplication and reserved numbers.
+- Allow an independently verified build ID for an unchanged historical report. Pin the report by SHA-256 and block conflicting build IDs at preflight and launch.
+- Update all readers before using either feature. Ordinary upgrades leave project records and operation stores in place.
+
 ## v0.5.2 — 2026-12-13
 
 - Check that the playable build named in a report matches the registered target at preflight and launch. Keep comparison builds separate and flag unconfirmed links to older reports.

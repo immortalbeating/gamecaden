@@ -15,7 +15,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIREMENTS = ROOT / "scripts/requirements.txt"
-TOOLS = {"io": "workflow_io.py", "governance": "workflow_governance.py",
+TOOLS = {"io": "workflow_io.py", "governance": "workflow_governance.py", "relocate": "workflow_relocation.py",
          "contracts": "check_contracts.py", "overview": "overview_entry.py", "review": "review_entry.py"}
 MODULES = {"pyyaml": "yaml", "jsonschema": "jsonschema", "ruamel-yaml": "ruamel.yaml"}
 MINIMUM = (3, 12)

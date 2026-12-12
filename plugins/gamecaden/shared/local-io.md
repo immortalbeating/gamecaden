@@ -124,6 +124,8 @@ This round's tests validated both rejection of fabricated attribution and explic
 <a id="5-重试中断与冲突"></a>
 ## 5. Retries, interruptions, and conflicts
 
+After a physical project move, use the [operation store relocation procedure](#relocate-an-operation-store) if the original receipt scope no longer matches. Changing the installed package alone leaves the project location intact.
+
 Project-local `.game-workflow-io/` stores locks and operation receipts, not a second Task state. Receipts contain original requests and recovery materials and should remain in the local operating environment. Exclude them from packaging/version control according to project conventions during distribution/onboarding. Tools themselves do not modify .gitignore or execute Git.
 
 Large settled receipts use a lossless, integrity-checked gzip/base64 JSON storage envelope when it is smaller. `Store.load/all` transparently recover the complete original request, guards, plans, results and allocations; operation responses and replay semantics are unchanged. Prepared/applying receipts keep their full original JSON representation. Existing plain receipts remain readable and are not rewritten by reads. The internal envelope requires a reader supporting `gamecaden.operation.gzip-base64.v1`; older package readers cannot consume it, so do not alternate old and new writers on the same operation store. This is storage compression, not deletion or automatic migration of project receipts.
@@ -137,6 +139,26 @@ Large settled receipts use a lossless, integrity-checked gzip/base64 JSON storag
 `written` means verified evidence of a write by this operation exists. After a crash, when only target bytes are observable and attribution is unconfirmed, return unchanged with an explanatory note; identical content coincidentally written externally is not counted as this operation's write. When existing written results are externally restored/changed, queries for unsettled operations identify conflicts and replay preserves the changes.
 
 settled receipts describe original outcomes at the time; read original documents separately for current content. Unsettled operations report recovery observations from the actual scene. Clearing receipts may lose retry deduplication and ID reservation bases, so restore pending operations first. Ordinary cleanup/migration follows existing scope and retention needs.
+
+### Relocate an operation store
+
+Use this only for an authorized move of the same project. Stop writers and keep an independent copy of the workspace and operation store. Confirm the original absolute root, the new physical root and the workspace project ID. Preserve a directory junction's old spelling for `--from-root`. A second live project at the previous location blocks relocation. A matching project name alone cannot establish continuity.
+
+Run these commands with a prepared runtime. Supply the project's relative `--workspace` on every call if its mapping is outside the default location.
+
+```sh
+python scripts/gamecaden_runtime.py run --no-install relocate -- audit --project-root NEW --from-root OLD --project-id ID
+python scripts/gamecaden_runtime.py run --no-install relocate -- apply --project-root NEW --from-root OLD --project-id ID --plan DIGEST
+python scripts/gamecaden_runtime.py run --no-install relocate -- verify --project-root NEW --project-id ID --plan DIGEST
+```
+
+Audit is read-only. Check the receipt count and inventory against independent evidence before applying the returned plan digest. Use `--expected-inventory` on audit and apply to pin the SHA-256 of the sorted, two-space-indented JSON map of receipt filenames to raw SHA-256 hex values, with a final LF. Destination files alone cannot establish that a move copied every receipt. Resolve unfinished operations, mixed origins or damaged receipts at the source before continuing. Settled revision conflicts with no completed change retain their original outcome. A partial extraction needs a successful `recovery_of` receipt for that request, record and both paths at the same origin. Other partial operations remain blocked. A relocated receipt cannot authorize a new recovery.
+
+Apply rechecks the plan under the project lock. It backs up the original receipts, mapping and any previous binding under `.game-workflow-io/relocations/`, then publishes one `relocation.json`. Keep those files local. Verify checks the active history and backup. An interrupted apply can be retried with the same plan. Confirm a real record read, an old request's status and any affected project entry. Keep all readers on compatible tools.
+
+Old receipts retain their original paths and outcomes. Retry an old request with the same ID and content, changing only equivalent root, base directory or workspace locations in its context. Query `operation.status` if an absolute reference in the payload or preconditions no longer applies. Never execute a historical write to an old location.
+
+For a physical move back before new operations, use `rollback` with the verify arguments at the destination and restore the prior physical location before resuming. Rollback only restores the previous binding. Changed history or workspace blocks it. After new operations, use a fresh audited move to the desired location.
 
 <a id="6-验证范围与实用边界"></a>
 ## 6. Validation scope and practical boundaries

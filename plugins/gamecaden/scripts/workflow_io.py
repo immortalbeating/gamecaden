@@ -124,7 +124,11 @@ class Workflow:
                 if not readonly:
                     existing = self.store.load(request["request_id"])
                     if existing:
-                        require(existing["receipt"]["request_digest"] == digest, "request_id_conflict", "request_id already names different content; query operation.status")
+                        matches = existing["receipt"]["request_digest"] == digest
+                        if not matches and existing["receipt"]["scope_id"] != self.store.scope:
+                            from workflow_relocation import same_request
+                            matches = same_request(existing, request, self.root)
+                        require(matches, "request_id_conflict", "This request ID already names different content. Query operation.status.")
                         if existing["receipt"]["phase"] != "settled":
                             self.check_replay_authority(existing)
                             existing = self.store.apply(existing)
@@ -401,6 +405,9 @@ class Workflow:
             document = payload["document"]
             self.project.validate_workspace(document)
             old = self.project.mapping
+            if old and old["project"]["id"] != document["project"]["id"]:
+                require(not self.store.history(), "invalid_scope",
+                        "Changing project identity requires separate handling of the relocated store.")
             if old:
                 merged = copy.deepcopy(old)
                 merged.update(document)
@@ -574,6 +581,9 @@ class Workflow:
         record = self.checked_record(payload["target"])
         require(record.span is not None and record.kind in ("evidence", "decision"), "invalid_scope", "Extraction needs an embedded native record")
         destination = self.project.path(payload["destination"])
+        if payload.get("recovery_of"):
+            require(self.store.path(payload["recovery_of"]).name not in self.store.history(),
+                    "invalid_scope", "A relocated receipt cannot authorize a new recovery")
         if destination.exists():
             require(payload.get("recovery_of"), "revision_conflict", "Existing extraction target needs an explicit interrupted-operation reference")
             prior = self.store.load(payload["recovery_of"])

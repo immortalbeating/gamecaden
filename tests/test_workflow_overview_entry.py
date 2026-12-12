@@ -283,6 +283,52 @@ class OverviewEntryTest(unittest.TestCase):
         checked = session.preflight(original)
         self.assertEqual(checked["diagnostics"][0]["code"], "report_changed")
 
+    def test_retained_report_external_build_binding(self):
+        server = self.build_service()
+        report = self.root / REPORT
+        original = b"# Historical report\n\nNarrative only.\n"
+        report.write_bytes(original)
+        digest = hashlib.sha256(original).hexdigest()
+        binding = {"scope": "T-002-feedback", "round": "r1", "path": REPORT,
+                   "sha256": digest, "play_build_id": server.build}
+        comparison = {**self.current, "id": "compare", "current": False, "comparison": True}
+        declaration = {"schema": "gamecaden.overview-targets.v1", "reports": [binding],
+                       "play": [self.current, comparison]}
+        self.declaration.write_text(json.dumps(declaration), encoding="utf-8")
+        prepared = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
+                                     delivery_root="deliveries", workspace="game-workflow/workspace.yaml",
+                                     targets="targets.json", language="en", platform=CURRENT_PLATFORM, port=free_port()))
+        session = OverviewSession(PreparedEntry(prepared["entry"]))
+        self.assertEqual(session.preflight(REPORT)["status"], "ready")
+        snapshot = session.overview()
+        self.assertEqual(snapshot["sections"]["deliveries"][0]["playBuild"], server.build)
+        self.assertEqual(session.launch("play", "current", snapshot["revision"])["status"], "opened")
+        key = snapshot["tools"]["play"][0]["playtestKey"]
+        self.assertEqual(session.playtest(key)["id"], "current")
+        report.write_bytes(original + b"changed")
+        self.assertEqual(session.preflight(REPORT)["diagnostics"][0]["code"], "report_changed")
+        with self.assertRaises(SourceError):
+            session.launch("play", session.playtest(key)["id"], snapshot["revision"])
+        report.write_text("# Historical\nBaseline: conflicting\n", encoding="utf-8")
+        binding["sha256"] = hashlib.sha256(report.read_bytes()).hexdigest()
+        self.declaration.write_text(json.dumps(declaration), encoding="utf-8")
+        prepared = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
+                                     delivery_root="deliveries", workspace="game-workflow/workspace.yaml",
+                                     targets="targets.json", language="en", platform=CURRENT_PLATFORM, port=free_port()))
+        conflict = OverviewSession(PreparedEntry(prepared["entry"]))
+        checked = conflict.preflight(REPORT)
+        self.assertEqual([row["code"] for row in checked["tools"]["play"]],
+                         ["report_build_conflict", "report_build_conflict"])
+        snapshot = conflict.overview()
+        self.assertNotIn("playtestKey", snapshot["tools"]["play"][0])
+        with self.assertRaises(ActionError) as error:
+            conflict.launch("play", "compare", snapshot["revision"])
+        self.assertEqual(error.exception.code, "report_build_conflict")
+        for invalid in ({k: v for k, v in binding.items() if k != "sha256"},
+                        {**binding, "play_build_id": ""}, {**binding, "play_build_id": " bad "}):
+            with self.subTest(invalid=invalid), self.assertRaises(ActionError):
+                read_targets(json.dumps({**declaration, "reports": [invalid]}).encode(), self.root)
+
     def test_play_build_agreement_before_preflight_and_launch(self):
         server = self.build_service()
         self.current["baseline"] = server.build = "B"

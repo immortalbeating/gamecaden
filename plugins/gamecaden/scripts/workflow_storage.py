@@ -139,11 +139,32 @@ def atomic_write(path, data, expected, guard):
             temp.unlink()
 
 
+def root_scope(root):
+    return "local:" + hashlib.sha256(os.path.normcase(str(root)).encode("utf-8")).hexdigest()
+
+
 class Store:
     def __init__(self, root, guard, fault=None):
         self.root, self.guard, self.fault = root, guard, fault
         self.state = root / STATE_NAME
-        self.scope = "local:" + hashlib.sha256(os.path.normcase(str(root)).encode("utf-8")).hexdigest()
+        self.scope = root_scope(root)
+
+    def history(self):
+        # Ordinary stores retain the original path-based contract. A moved store
+        # only inherits the specific settled bytes audited under the project lock.
+        path = self.safe_state(self.state / "relocation.json")
+        if not filesystem_path(path).exists():
+            return {}
+        from workflow_relocation import read_binding
+        return read_binding(self, self.root)["history"]
+
+    def check_origin(self, history, path, digest, scope, phase):
+        previous = history.get(path.name)
+        if previous is None:
+            require(scope == self.scope, "invalid_scope", "Foreign receipt scope")
+        else:
+            require(phase == "settled" and previous == [scope, digest.hex()],
+                    "invalid_scope", "Relocated operation differs from its audited history")
 
     def safe_state(self, path):
         path = Path(path)
@@ -203,36 +224,47 @@ class Store:
 
     def load(self, request_id):
         path = filesystem_path(self.path(request_id))
+        history = self.history()
         if not path.exists():
+            require(path.name not in history, "indeterminate", "Missing relocated operation")
             return None
         try:
-            value = decode_receipt(json_load(path.read_text(encoding="utf-8")))
-            require(value["receipt"]["scope_id"] == self.scope, "invalid_scope", "Receipt belongs to another project root")
+            raw = path.read_bytes()
+            value = decode_receipt(json_load(raw.decode("utf-8")))
+            self.check_origin(history, path, hashlib.sha256(raw).digest(), value["receipt"]["scope_id"],
+                              value["receipt"]["phase"])
             require(value["receipt"]["request_id"] == request_id, "indeterminate", "Receipt identity mismatch")
             return value
         except (ValueError, KeyError, TypeError, OSError, EOFError, zlib.error) as exc:
             raise WorkflowError("indeterminate", "Unreadable operation receipt; preserve it for inspection") from exc
 
     def all(self):
+        history = self.history()
         folder = self.safe_state(self.state / "operations")
         physical_folder = filesystem_path(folder)
         if not physical_folder.exists():
+            require(not history, "indeterminate", "Missing relocated operations")
             return []
         result = []
         for physical in physical_folder.glob("*.json"):
             path = self.safe_state(folder / physical.name)
             try:
-                data = decode_receipt(json_load(physical.read_text(encoding="utf-8")))
-                require(data["receipt"]["scope_id"] == self.scope, "invalid_scope", "Foreign receipt scope")
+                raw = physical.read_bytes()
+                data = decode_receipt(json_load(raw.decode("utf-8")))
+                self.check_origin(history, path, hashlib.sha256(raw).digest(), data["receipt"]["scope_id"],
+                                  data["receipt"]["phase"])
+                history.pop(path.name, None)
                 require(self.path(data["receipt"]["request_id"]).name == path.name,
                         "indeterminate", "Receipt identity mismatch")
                 result.append(data)
             except (ValueError, KeyError, TypeError, OSError, EOFError, zlib.error) as exc:
                 raise WorkflowError("indeterminate", f"Invalid operational receipt: {path.name}") from exc
+        require(not history, "indeterminate", "Missing relocated operations")
         return result
 
     def save(self, value):
         path = self.path(value["receipt"]["request_id"])
+        require(path.name not in self.history(), "invalid_scope", "Relocated history is immutable")
         data = receipt_bytes(value)
         if value["receipt"]["phase"] == "settled" and len(data) >= RECEIPT_COMPRESSION_MIN_BYTES:
             packed = receipt_bytes({"storage_format": RECEIPT_FORMAT,
@@ -244,9 +276,11 @@ class Store:
         atomic_write(path, data, file_revision(path), self.safe_state)
 
     def pending(self, except_id=None):
+        history = self.history()
         folder = self.safe_state(self.state / "operations")
         physical_folder = filesystem_path(folder)
         if not physical_folder.exists():
+            require(not history, "indeterminate", "Missing relocated operations")
             return []
         result = []
         for physical in physical_folder.glob("*.json"):
@@ -267,7 +301,8 @@ class Store:
                     scope = data["receipt"]["scope_id"]
                     request_id = data["receipt"]["request_id"]
                     phase = data["receipt"]["phase"]
-                require(scope == self.scope, "invalid_scope", "Foreign receipt scope")
+                self.check_origin(history, path, digest, scope, phase)
+                history.pop(path.name, None)
                 require(self.path(request_id).name == path.name,
                         "indeterminate", "Receipt identity mismatch")
                 if phase == "settled":
@@ -279,6 +314,7 @@ class Store:
                     result.append(data)
             except (ValueError, KeyError, TypeError, OSError, EOFError, zlib.error) as exc:
                 raise WorkflowError("indeterminate", f"Invalid operational receipt: {path.name}") from exc
+        require(not history, "indeterminate", "Missing relocated operations")
         return result
 
     def prepare(self, request, digest, plans, allocations, guards, data):

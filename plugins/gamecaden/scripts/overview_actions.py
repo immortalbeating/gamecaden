@@ -120,7 +120,7 @@ def validate_reports(rows, root):
     checked(isinstance(rows, list) and len(rows) <= 1000, "Invalid registered report list.")
     for row in rows:
         checked(isinstance(row, dict) and {"scope", "round", "path"} <= set(row)
-                and set(row) <= {"scope", "round", "path", "sha256"}, "Invalid registered report fields.")
+                and set(row) <= {"scope", "round", "path", "sha256", "play_build_id"}, "Invalid registered report fields.")
         scope = row["scope"]
         checked(isinstance(scope, str) and 0 < len(scope) <= 160 and scope == scope.strip() and
                 scope not in {".", ".."} and not re.search(r'[\x00-\x1f/\\:*?"<>|]', scope),
@@ -131,6 +131,11 @@ def validate_reports(rows, root):
         if "sha256" in row:
             checked(isinstance(row["sha256"], str) and re.fullmatch(r"[a-f0-9]{64}", row["sha256"]),
                     "A registered report SHA-256 must be lowercase hexadecimal.")
+        if "play_build_id" in row:
+            value = row["play_build_id"]
+            checked("sha256" in row and isinstance(value, str) and 0 < len(value) <= 2048
+                    and value == value.strip() and not any(ord(char) < 32 for char in value),
+                    "A report play build ID requires its SHA-256 and a valid build ID.")
     return rows
 
 
@@ -254,6 +259,10 @@ class OverviewActions:
         checked(row["report"] in reports,
                 "The referenced delivery report is unavailable. Restore that round before opening the target.",
                 "report_missing")
+        if tool == "play":
+            source = reports[row["report"]]
+            checked(not source.get("playBuildConflict"),
+                    "The report and registered play build IDs conflict.", "report_build_conflict")
         if tool == "play" and not row.get("comparison"):
             source = reports[row["report"]]
             checked(not source.get("playBuildError"), "Specify one valid play build in the report header.",

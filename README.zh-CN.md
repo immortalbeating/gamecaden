@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.5.2**。原账号地址保留 GitHub 兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.5.3**。原账号地址保留 GitHub 兼容跳转。
 
-0.5.2 会核对交付报告与试玩版本，并提供[无提示试玩链接](plugins/gamecaden/panels/overview/README.md#unaided-playtests)。本版也明确了如何开展小范围试作、接续已规划的阶段和验证游戏推进路径。[变更记录](CHANGELOG.md) · [安装指引](docs/installation.md)
+0.5.3 支持在[迁移项目目录](plugins/gamecaden/shared/local-io.md#relocate-an-operation-store)时保留操作历史，也支持在保留原文的前提下[将旧交付报告关联到已核实的试玩构建](plugins/gamecaden/panels/overview/README.md#register-retained-reports)。[变更记录](CHANGELOG.md) · [安装指引](docs/installation.md)
 
 Gamecaden 是面向 Codex、Claude Code及兼容Skill宿主的游戏开发工作流：从已有目标和项目记录继续工作，把设计、实现、资产、验证和收尾接回真实来源。
 

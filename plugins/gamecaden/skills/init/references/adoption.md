@@ -55,7 +55,7 @@ When repairing primary document responsibilities has been requested, organize af
 <a id="project-rebind"></a>
 ### Rebinding a project tool
 
-When the project is switching its installed Gamecaden package, use its existing binding and effective entrypoints.
+When the project is switching its installed Gamecaden package, use its existing binding and effective entrypoints. A physical move with an old receipt scope needs [operation store relocation](../../../shared/local-io.md#relocate-an-operation-store) under separate migration authority. Preserve the original receipts and check the actual root before deciding which repair applies.
 
 1. Verify the selected package's identity, version and contents against its release manifest. Change the path, version and manifest digest together in the binding the caller actually reads. Check the configured interpreter if the tool requirements changed. For a project-owned caller pinned to a host cache, follow [project-pinned I/O](../../../shared/local-io.md#project-pinned-io).
 2. In active guidance that repeats the **current installed version**, point to the binding instead. Typical locations are the effective host guide and the project index. An explicit compatibility limit is a project decision and needs review only if the new package crosses it. Receipts, prior handoffs and frozen deliveries retain the version used at the time.

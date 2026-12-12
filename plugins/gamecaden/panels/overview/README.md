@@ -113,7 +113,9 @@ New reports are found under `deliveries/reviews/<scope>/r<round>/review.md`, usi
 }
 ```
 
-Each entry uses a stable scope, a round such as `r1`, and the normalized project-relative report path. An optional lowercase `sha256` pins the report bytes. Two paths claiming one round, one path claiming two rounds, or conflicting hashes produce an error. A missing or changed pinned report is shown in diagnostics. A registered report can appear in Deliveries on its own. To link play or review, set that target's `report` to the same path.
+For an unchanged historical report whose build is independently established from original evidence, optionally add `"play_build_id": "demo-r2"` together with the exact lowercase `sha256` of that report in the same entry. Do not infer the association from the target alone. Retain the evidence at its original location. The association applies only while the report bytes match that digest. A recognized report build must agree; a conflict blocks all linked play targets, including comparisons. Correct the original evidence or declaration before launch. Without this binding, reports retain their existing behavior.
+
+Each entry uses a stable scope, a round such as `r1`, and the normalized project-relative report path. An optional lowercase `sha256` pins the report bytes. Two paths claiming one round, one path claiming two rounds, conflicting hashes, or conflicting registered build IDs produce an error. A missing or changed pinned report is shown in diagnostics. A registered report can appear in Deliveries on its own. To link play or review, set that target's `report` to the same path.
 
 The current delivery and each round's detail show any marked controls, checks, suggested playtest actions, and coverage limits from that round's [review report](../../shared/delivery.md#consolidated-review). Open a round in Deliveries or use the current delivery's detail link to get its local URL. That URL selects the exact report at the prepared overview address, requires the overview service on the same machine, and does not start a game on load. Share the launcher alongside it for a cold start.
 

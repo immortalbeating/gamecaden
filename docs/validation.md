@@ -35,6 +35,18 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## 0.5.3 release validation — 2026-12-13
+
+On a Linux filesystem under WSL with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 267 of 272 core tests, 68 of 69 distribution tests and all 37 JavaScript tests. The six Windows-specific tests passed separately on Windows, as did the 11 relocation cases and all 75 tests in `--suite panels`.
+
+The final [relocation suite](../tests/test_workflow_relocation.py) includes settled conflicts and a partial extraction followed by a matching repair. It also checks that an unrelated repair cannot permit the move. An isolated upgrade from 0.5.2 verified all 203 resources. Two independent rebuilds matched the release ZIP with SHA-256 `7bb72dfd21b6678ea1fb11a4da06060749703316373d721e86b3aa39b7cf2b44`. The package manifest digest is `6987ff02e2aada5022e63ef2d45c05657eff63dba191d837e9d67743ca83e54d`.
+
+### 0.5.3-rc.1 local candidate checks — 2026-12-13
+
+On Windows, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 268 of 270 core tests, 68 of 69 distribution tests and all 37 JavaScript tests. The three skipped symbolic link tests passed separately on a Linux filesystem under WSL. The separate `--suite panels` run passed all 75 browser tests. The installed local candidate matched the 203-file source inventory.
+
+The [relocation tests](../tests/test_workflow_relocation.py) exercise audit, apply, verification, rollback, repeated moves, interrupted publication, changed history, identity checks and retry behavior. The overview fixtures check a retained report against its digest and build ID, conflicting declarations and changed evidence. These checks cover the local candidate only. They establish no host upgrade, game acceptance or public release.
+
 ## 0.5.2 release validation — 2026-12-13
 
 On Windows with Python 3.14.5 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contract checks, 257 of 259 core cases, 68 of 69 distribution cases and all 37 JavaScript cases. All three skipped symlink cases passed on a Linux filesystem under WSL with Python 3.12.3. The separate `--suite panels` run passed all 75 cases with Playwright 1.65.2 and Chromium 159.0.8154.6.

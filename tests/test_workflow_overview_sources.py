@@ -1,5 +1,6 @@
 """Overview adapter checks against the anonymous project fixture."""
 import shutil
+import hashlib
 import os
 import tempfile
 import unittest
@@ -82,6 +83,35 @@ class OverviewSourcesTests(unittest.TestCase):
                 duplicate.parent.mkdir(parents=True)
                 duplicate.write_text("# Another report\n", encoding="utf-8")
         self.assertEqual(error.exception.code, "round_conflict")
+
+    def test_registered_build_merges_discovery_and_rejects_conflicts(self):
+        report = "deliveries/reviews/T-002-feedback/r1/review.md"
+        path = self.root / report
+        path.write_text("# Historical\n\nNarrative baseline.\n", encoding="utf-8")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        binding = {"scope": "T-002-feedback", "round": "r1", "path": report,
+                   "sha256": digest, "play_build_id": "build-A"}
+        self.adapter.registered_reports = [binding, {"scope": binding["scope"], "round": "r1", "path": report}]
+        rows, diagnostics = self.adapter.delivery_inventory(report)
+        self.assertFalse(diagnostics)
+        self.assertEqual(rows[0][0]["playBuild"], "build-A")
+        self.adapter.registered_reports.append({**binding, "play_build_id": "build-B"})
+        with self.assertRaises(SourceError) as error:
+            self.adapter.delivery_inventory(report)
+        self.assertEqual(error.exception.code, "round_conflict")
+        self.adapter.registered_reports = [binding]
+        path.write_text("# Historical\nBaseline: build-B\n", encoding="utf-8")
+        binding["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        rows, _ = self.adapter.delivery_inventory(report)
+        self.assertTrue(rows[0][0]["playBuildConflict"])
+        path.write_text("# Historical\nBaseline: build-A\n", encoding="utf-8")
+        binding["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        rows, _ = self.adapter.delivery_inventory(report)
+        self.assertFalse(rows[0][0].get("playBuildConflict"))
+        with self.assertRaises(SourceError) as error:
+            with self.adapter.checked_delivery_inventory(report):
+                binding["play_build_id"] = "build-C"
+        self.assertEqual(error.exception.code, "revision_conflict")
 
     def test_refresh_reads_task_for_collection_and_final_validation(self):
         original = Path.read_bytes

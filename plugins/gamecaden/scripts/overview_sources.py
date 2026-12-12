@@ -320,17 +320,20 @@ class OverviewSources:
         paths = {}
         rounds = {}
 
-        def register(scope, round_name, path, digest=None):
+        def register(scope, round_name, path, digest=None, build=None):
+            if build and not digest:
+                raise SourceError("invalid_scope", "A registered report play build requires its SHA-256")
             identity = (scope.casefold(), round_name)
             previous = paths.get(path)
             another_report = identity in rounds and rounds[identity] != path
             another_round = previous and (previous[0].casefold(), previous[1]) != identity
             another_digest = previous and previous[2] and digest and previous[2] != digest
-            if another_report or another_round or another_digest:
+            another_build = previous and previous[3] and build and previous[3] != build
+            if another_report or another_round or another_digest or another_build:
                 raise SourceError("round_conflict", f"Conflicting report registrations for {scope}/{round_name}: {path}", 409)
             rounds[identity] = path
-            if previous is None or digest:
-                paths[path] = (scope, round_name, digest)
+            paths[path] = (scope, round_name, digest or (previous[2] if previous else None),
+                           build or (previous[3] if previous else None))
 
         root = guard.path(self.delivery_root / "reviews")
         if root.exists() and not root.is_dir():
@@ -356,7 +359,7 @@ class OverviewSources:
                 if path.is_file():
                     register(scope.name, round_dir.name, path)
         for row in self.registered_reports:
-            register(row["scope"], row["round"], guard.path(row["path"], self.root), row.get("sha256"))
+            register(row["scope"], row["round"], guard.path(row["path"], self.root), row.get("sha256"), row.get("play_build_id"))
         return paths
 
     def _review_files(self, guard, selected=None):
@@ -368,7 +371,7 @@ class OverviewSources:
         result, diagnostics = [], []
         if files is None:
             files = self._review_files(guard)
-        for path, (scope, round_name, expected, present) in files.items():
+        for path, (scope, round_name, expected, build, present) in files.items():
             rel = path.relative_to(self.root).as_posix()
             if not present:
                 diagnostics.append({"code": "report_missing", "path": rel, "message": f"Registered report is missing: {rel}"})
@@ -395,6 +398,11 @@ class OverviewSources:
             row["headline"], row["summary"] = document_preview(data)
             lines = list(source_lines(data))
             row.update(report_play_build(lines))
+            if build:
+                if row.get("playBuildError") or (row.get("playBuild") is not None and row["playBuild"] != build):
+                    row["playBuildConflict"] = True
+                else:
+                    row["playBuild"] = build
             scope_line = re.search(r"(?im)^[ \t]*(?:scope|范围)[ \t]*[:：][ \t]*([^\n。；;]+)",
                                    "\n".join(lines))
             if scope_line:
