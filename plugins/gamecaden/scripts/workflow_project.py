@@ -223,8 +223,13 @@ class Project:
                     native = bool(detected.main.id or detected.main.kind == "asset-ledger")
                 except (WorkflowError, ValueError):
                     native = False
-            self.documents[path] = Document(path, data, native, source["role"] if source else "document",
-                                            source["id"] if source else None, self.collection_root(source))
+            try:
+                self.documents[path] = Document(path, data, native, source["role"] if source else "document",
+                                                source["id"] if source else None, self.collection_root(source))
+            except WorkflowError as exc:
+                if exc.code == "invalid_record" and exc.target is None:
+                    exc.target = {"path": str(path)}
+                raise
         return self.documents[path]
 
     def source_inventory(self):
@@ -336,10 +341,13 @@ class Project:
                         if not doc.native:
                             self.scan_complete = False
                             self.diagnostics.append({"code": "unsupported_format", "message": "Raw source has no structural adapter", "target": {"path": str(file)}})
-                    except (WorkflowError, ValueError, TypeError) as exc:
+                    except (WorkflowError, ValueError, TypeError, OSError) as exc:
                         self.scan_complete = False
-                        error = exc if isinstance(exc, WorkflowError) else WorkflowError("invalid_record", str(exc), {"path": str(file)})
-                        self.diagnostics.append(error.item())
+                        error = exc if isinstance(exc, WorkflowError) else WorkflowError(
+                            "read_failed" if isinstance(exc, OSError) else "invalid_record", str(exc), {"path": str(file)})
+                        item = error.item()
+                        item["target"] = {**(item.get("target") or {}), "path": str(file)}
+                        self.diagnostics.append(item)
             except WorkflowError as exc:
                 self.scan_complete = False
                 self.diagnostics.append(exc.item())

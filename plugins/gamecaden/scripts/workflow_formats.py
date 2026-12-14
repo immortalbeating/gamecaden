@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import io
+import itertools
 import json
 import os
 from pathlib import Path
@@ -62,13 +63,13 @@ def rt_yaml():
 
 
 def yaml_load(text):
-    require(not any(isinstance(t, (yaml.tokens.AliasToken, yaml.tokens.AnchorToken))
-                    for t in yaml.scan(text)), "invalid_record", "Native YAML aliases/anchors are unsupported")
-    # SafeLoader rejects executable/custom tags; round-trip parsing keeps comments.
-    yaml.safe_load(text)
     try:
+        require(not any(isinstance(t, (yaml.tokens.AliasToken, yaml.tokens.AnchorToken))
+                        for t in yaml.scan(text)), "invalid_record", "Native YAML aliases/anchors are unsupported")
+        # SafeLoader rejects executable/custom tags. Round-trip parsing keeps comments.
+        yaml.safe_load(text)
         value = rt_yaml().load(text)
-    except RoundTripError as exc:
+    except (yaml.YAMLError, RoundTripError) as exc:
         raise WorkflowError("invalid_record", str(exc)) from exc
     plain(value)  # Reject timestamps/custom values outside the JSON data model.
     return value
@@ -86,8 +87,15 @@ VALIDATORS = {name: Draft202012Validator(dict(SCHEMA, **{"$ref": f"#/$defs/{name
 
 
 def validate(kind, value):
-    errors = list(VALIDATORS[kind].iter_errors(plain(value)))
-    require(not errors, "invalid_record", f"{kind}: {errors[0].message}" if errors else "")
+    errors = list(itertools.islice(VALIDATORS[kind].iter_errors(plain(value)), 21))
+    if errors:
+        details = {"errors": [{"path": list(error.absolute_path), "message": error.message[:240]}
+                              for error in errors[:20]], "truncated": len(errors) > 20}
+        if isinstance(value, dict) and isinstance(value.get("id"), str):
+            prefix = {"Task": "T", "Epic": "E", "Evidence": "EV", "Decision": "D", "Asset": "A"}.get(kind)
+            if prefix and re.fullmatch(rf"{prefix}-[0-9]+", value["id"]):
+                details["id"] = value["id"]
+        raise WorkflowError("invalid_record", f"{kind}: {errors[0].message}", details=details)
 
 
 def revision(data):
@@ -223,7 +231,7 @@ class Document:
             require(body.count("<!-- workflow:forward ") == len(matches), "invalid_record", "Malformed forward block")
             for match in matches:
                 value = yaml_load(match[2])
-                require(set(value) == {"id", "to"} and value["id"] == match[1], "invalid_record", "Forward identity mismatch")
+                require(isinstance(value, dict) and set(value) == {"id", "to"} and value["id"] == match[1], "invalid_record", "Forward identity mismatch")
                 validate("Ref", value["to"])
                 self.forwards.append(Record(path, "forward", {"id": match[1]}, None, fmt, source, match.span(), value["to"]))
         identities = [normalized_id(r.id) for r in self.records + self.forwards if r.id]
@@ -240,7 +248,7 @@ class Document:
         for match in matches:
             require("<!-- workflow:record " not in match[4], "invalid_record", "Nested record")
             value = yaml_load(match[3])
-            require(value.get("id") == match[2], "invalid_record", "Embedded identity mismatch")
+            require(isinstance(value, dict) and value.get("id") == match[2], "invalid_record", "Embedded identity mismatch")
             validate(match[1].title(), value)
             result.append(Record(self.path, match[1], value, match[4], "native-markdown-v1", source, match.span()))
         return result

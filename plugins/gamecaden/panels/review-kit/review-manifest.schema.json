@@ -94,6 +94,7 @@
       "required": ["id"],
       "oneOf": [{ "required": ["candidates"], "not": { "required": ["question"] } }, { "required": ["question"], "not": { "required": ["candidates"] } }],
       "properties": {
+        "reviewPolicy": { "const": "reference", "description": "Read-only reference excluded from review decisions and feedback." },
         "id": { "type": "string", "minLength": 1 },
         "group": { "type": "string" },
         "set": { "type": "string" },

@@ -14,6 +14,7 @@ Choose the entrypoint from the current request; read only matching parts.
 | Target roots or authoritative sources remain unclear | First identify actual circumstances read-only through [init inspect](../SKILL.md). |
 | Establishing Gamecaden adoption has been requested | Use [adopt](#adopt-organize-current-primary-documents-and-retain-original-sources) below to form current entrypoints, register maintenance responsibility and reuse valid content. |
 | Registered entrypoints or mappings are invalid | Investigate and repair specific gaps under [repair](#repair-repair-according-to-actual-gaps) below. |
+| Project root changed or a tool still addresses the former directory | Check [physical project moves](#physical-project-moves) and the affected callers. |
 | Switching maintenance responsibility of records is authorized | Transfer specified objects under [migrate](#migrate-transfer-only-authorized-scope), retaining original identity and history. |
 | Current design or production materials are insufficient | Locate affected actions under [Material responsibilities](../../../shared/material-requirements.md), completing relevant inputs in original work. |
 
@@ -55,11 +56,24 @@ When repairing primary document responsibilities has been requested, organize af
 <a id="project-rebind"></a>
 ### Rebinding a project tool
 
-When the project is switching its installed Gamecaden package, use its existing binding and effective entrypoints. A physical move with an old receipt scope needs [operation store relocation](../../../shared/local-io.md#relocate-an-operation-store) under separate migration authority. Preserve the original receipts and check the actual root before deciding which repair applies.
+When switching an installed package, use the project's existing binding and effective entrypoints. Check [physical project moves](#physical-project-moves) only if the project root also changed.
 
 1. Verify the selected package's identity, version and contents against its release manifest. Change the path, version and manifest digest together in the binding the caller actually reads. Check the configured interpreter if the tool requirements changed. For a project-owned caller pinned to a host cache, follow [project-pinned I/O](../../../shared/local-io.md#project-pinned-io).
 2. In active guidance that repeats the **current installed version**, point to the binding instead. Typical locations are the effective host guide and the project index. An explicit compatibility limit is a project decision and needs review only if the new package crosses it. Receipts, prior handoffs and frozen deliveries retain the version used at the time.
 3. Apply the changes relevant to this project's adopted features. Refresh an affected launcher or prepared entry and check its normal use. Confirm the I/O binding with a minimal read through the project entrypoint. If a binding failure was an active blocker, update its current status after the corresponding route succeeds. Report which behavior was verified and where.
+
+## Physical project moves
+
+Use this section when the project root changes or a caller still depends on a former root. A move, a transfer of record ownership, an operation store rebind and a package upgrade each have their own scope. Perform only the requested work. Keep one authoritative physical root.
+
+- **Independent move (default).** Make active callers work from the new root without relying on the old path. Prefer project-relative references or paths derived from the owning file. Respect tools that require an absolute path.
+- **Compatibility.** Keep an old-path alias only for an identified dependency or an explicit user requirement. Note who still needs it, its actual target and when it can be retired. Check both direct use and the dependent caller. A junction is an alias, never a backup. Do not create, remove or retarget it without authority. A separate live copy requires resolving ownership before rebinding history.
+
+Follow the affected entrypoints to their actual inputs and outputs. Check relevant launchers and shortcuts, engine settings, Git worktrees, automation and asset producers, workspace mappings, prepared panels and known external callers. Look for paths assembled from a home directory or environment variable as well as literal old roots. Leave original receipts, frozen reports and unrelated tool installations intact. Repair active references at their source, including generators for regenerated files. Avoid bulk replacements.
+
+For an inherited operation store with a mismatched scope, use [operation store relocation](../../../shared/local-io.md#relocate-an-operation-store). Check the actual affected actions from the new root, including where they read and write. If a link could hide a dependency, use an isolated check or trace the resolved paths without removing a live link. For example, verify that an offline asset tool reads its references from the moved project and writes only to the intended output.
+
+In the existing handoff, distinguish file placement, history verification and working project entrypoints. State remaining alias dependencies and unchecked callers. Claim independence only for the paths demonstrated to work without the alias.
 
 <a id="migrate只移交获授权范围"></a>
 ## migrate: transfer only authorized scope
@@ -70,7 +84,7 @@ During handover:
 
 1. Preserve original content, status semantics, historical results and approval scope; explain old/new identity mappings.
 2. Modify write sources and necessary guidance in this scope, handling genuinely overlapping automatic restoration/recording/archiving entrypoints.
-3. Retain locatable historical identity or a reference to an effective entrypoint at the old location; move files only when genuinely needed and authorized.
+3. Preserve a traceable mapping from the old identity to the active source. Move files only when needed and authorized.
 4. Read back migrated objects and references, confirming each has one active status source. Unfinished work cannot become complete through migration.
 
 Source code, resources, code branches, remotes and release state do not automatically change through record migration. Engineering actions allowed by original instructions still follow that actual delivery.

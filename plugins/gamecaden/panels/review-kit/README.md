@@ -82,6 +82,14 @@ Project customisation stays in the manifest: `groups` (queue sections), `aspects
 
 Reuse the prepared formal review entry for current work and preserve formal historical deep links. If a project relocates an entry, an explicitly separate recovery page may retain the old origin to let users read and export its browser drafts and link to the registered current entry. Do not make new round decisions on that recovery page; preflight and source writeback remain at the formal entry.
 
+## Reference items and evidence diagnostics
+
+An item may declare `reviewPolicy: "reference"`. It remains browsable and can be selected through the References filter, but is read-only and excluded from review progress, exports and round submissions. The server rejects feedback for reference items, including old or forged drafts. Omit the field for ordinary review items.
+
+For each candidate, provide a project-relative `source.path` and a 64-digit hexadecimal `source.sha256` for preflight. Missing or malformed source metadata displays a warning before feedback is entered; preview and independent draft export still work. Preflight also checks current source bytes before any writeback.
+
+Run `python scripts/review_entry.py diagnose --entry <prepared-entry>` for an explicit read-only JSON diagnostic. It streams file hashes on demand and distinguishes the prepared round binding and its report/manifest sources, declared baseline refs, item policies, candidate source versions, and declared media. `match`, `changed`, `unavailable`, missing/invalid metadata and nonlocal/outside paths describe only the inspected evidence. An unbound standalone entry has no recorded round binding to compare. Media without expected hashes cannot establish baseline drift. This command neither changes feedback nor replaces preflight or reviewer acceptance; it is not run when the overview loads.
+
 ## Decisions and feedback
 
 Item feedback becomes editable when the selected item is in the filtered queue and its candidate's content check finishes successfully or identifies an unbound preview. During a recheck the saved item note stays visible and the general round note remains editable. Frame and audio controls become available when the requested media is ready. A failed check keeps the original draft available for recovery. Undo returns to the candidate whose decision it restores. If another browser tab has saved a conflicting edit to the same item, export the current tab's feedback before reloading.

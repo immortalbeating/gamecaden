@@ -26,6 +26,43 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertEqual(p.returncode, 0, p.stderr)
         return p
 
+    def test_media_bindings_keep_both_conflicting_checks_and_poster_hash(self):
+        spec = importlib.util.spec_from_file_location('kit_bindings', SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        media = {'url': 'hero.png', 'sha256': 'a' * 64, 'poster': 'cover.png', 'posterSha256': 'b' * 64,
+                 'layers': [{'url': 'bg.png', 'sha256': 'c' * 64}], 'source': {'url': 'ignored'}}
+        self.assertCountEqual(list(module.media_bindings(media, 'd' * 64)), [
+            ('hero.png', 'a' * 64), ('hero.png', 'd' * 64), ('cover.png', 'b' * 64), ('bg.png', 'c' * 64)])
+
+    def test_reference_rejected_and_diagnostics_report_evidence_drift(self):
+        spec = importlib.util.spec_from_file_location('review_entry_diagnostic', SCRIPT)
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve(); entry = root / 'entry'; entry.mkdir()
+            source = root / 'source.bin'; source.write_bytes(b'source')
+            media = entry / 'media.bin'; media.write_bytes(b'media')
+            sha = lambda b: hashlib.sha256(b).hexdigest()
+            manifest = {'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'test', 'baseline': {'refs': [{'path': 'source.bin', 'sha256': sha(b'old')}]}}, 'items': [
+                {'id': 'ref', 'reviewPolicy': 'reference', 'candidates': [{'id': 'one', 'source': {'path': 'source.bin', 'sha256': sha(b'source')}, 'sha256': sha(b'media'), 'media': {'kind': 'image', 'url': 'media.bin'}}]},
+                {'id': 'bad', 'candidates': [{'id': 'one', 'source': {'path': '../outside', 'sha256': 'bad'}, 'media': {'kind': 'image', 'url': 'missing.bin'}}]}]}
+            raw = json.dumps(manifest).encode(); (entry / module.MANIFEST).write_bytes(raw)
+            (entry / module.CONFIG).write_text(json.dumps({'root': str(root), 'port': 1234, 'roundFeedback': {'manifestSha256': sha(b'old')}}))
+            result = module.diagnose(entry)
+            self.assertEqual(result['baseline']['status'], 'changed')
+            self.assertEqual(result['baselineRefs'][0]['status'], 'changed')
+            self.assertEqual(result['items'][0]['policy'], 'reference')
+            self.assertEqual(result['counts']['referenceItems'], 1)
+            self.assertEqual(result['counts']['sourceIssues'], 1)
+            self.assertEqual(result['counts']['baselineRefIssues'], 1)
+            self.assertEqual(result['items'][0]['candidates'][0]['source']['status'], 'match')
+            self.assertEqual(result['items'][0]['candidates'][0]['media'][0]['status'], 'match')
+            self.assertEqual(result['items'][1]['candidates'][0]['source']['status'], 'outside-project')
+            out = module.validate_feedback(entry, {'schema': 'gamecaden.review-feedback.v1', 'writtenBack': False, 'manifestSha256': sha(raw), 'entries': [{'itemId': 'ref', 'decision': 'accept'}]})
+            self.assertEqual(out['eligible'], [])
+            self.assertEqual(out['problems'][0]['problems'], ['reference item is read-only'])
+            self.assertEqual(json.loads(self.run_cli('diagnose', '--entry', entry).stdout)['items'][0]['policy'], 'reference')
+
     def test_service_cache_tracks_content_config_and_concurrent_requests(self):
         spec = importlib.util.spec_from_file_location('review_entry_cache', SCRIPT)
         module = importlib.util.module_from_spec(spec)

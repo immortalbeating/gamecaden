@@ -334,12 +334,12 @@ class OverviewActions:
         try:
             conn.request("GET", row["build_id_path"], headers={"Accept": "application/json", "Cache-Control": "no-cache"})
             response = conn.getresponse()
-            checked(response.status == 200, "The Web build identity endpoint did not return HTTP 200.", "web_identity_unavailable")
+            checked(response.status == 200, "The Web build identity endpoint did not return HTTP 200. Check the service and registered path.", "web_identity_unavailable")
             raw = response.read(65537)
             checked(len(raw) <= 65536, "The Web build identity response is too large.", "web_identity_invalid")
             identity = json_load(raw.decode("utf-8-sig"))
         except (OSError, http.client.HTTPException, ValueError, WorkflowError) as exc:
-            raise ActionError("web_identity_unavailable", "Could not read the registered Web build identity.") from exc
+            raise ActionError("web_identity_unavailable", "Could not read the registered Web build identity. Check or start the project’s play service and retry.") from exc
         finally:
             conn.close()
         checked(isinstance(identity, dict) and isinstance(identity.get("buildId"), str) and identity["buildId"],

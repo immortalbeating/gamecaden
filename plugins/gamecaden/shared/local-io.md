@@ -142,6 +142,8 @@ settled receipts describe original outcomes at the time; read original documents
 
 ### Relocate an operation store
 
+The `relocate` command handles operation history only. It leaves project files and directory links in place. For old paths in active tools, see [physical project moves](../skills/init/references/adoption.md#physical-project-moves).
+
 Use this only for an authorized move of the same project. Stop writers and keep an independent copy of the workspace and operation store. Confirm the original absolute root, the new physical root and the workspace project ID. Preserve a directory junction's old spelling for `--from-root`. A second live project at the previous location blocks relocation. A matching project name alone cannot establish continuity.
 
 Run these commands with a prepared runtime. Supply the project's relative `--workspace` on every call if its mapping is outside the default location.
@@ -155,6 +157,14 @@ python scripts/gamecaden_runtime.py run --no-install relocate -- verify --projec
 Audit is read-only. Check the receipt count and inventory against independent evidence before applying the returned plan digest. Use `--expected-inventory` on audit and apply to pin the SHA-256 of the sorted, two-space-indented JSON map of receipt filenames to raw SHA-256 hex values, with a final LF. Destination files alone cannot establish that a move copied every receipt. Resolve unfinished operations, mixed origins or damaged receipts at the source before continuing. Settled revision conflicts with no completed change retain their original outcome. A partial extraction needs a successful `recovery_of` receipt for that request, record and both paths at the same origin. Other partial operations remain blocked. A relocated receipt cannot authorize a new recovery.
 
 Apply rechecks the plan under the project lock. It backs up the original receipts, mapping and any previous binding under `.game-workflow-io/relocations/`, then publishes one `relocation.json`. Keep those files local. Verify checks the active history and backup. An interrupted apply can be retried with the same plan. Confirm a real record read, an old request's status and any affected project entry. Keep all readers on compatible tools.
+
+For a read-only hint on selected project files, use `--check-file` with `audit` or `verify` and the original `--from-root`. One invocation can check several files.
+
+```sh
+python scripts/gamecaden_runtime.py run --no-install relocate -- verify --project-root NEW --project-id ID --from-root OLD --check-file tools/export.py --check-file game-workflow/workspace.yaml
+```
+
+The optional `path_check.old_root` describes the observed location (`absent`, `alias`, `separate` or `unresolved`). `candidate_lines` lists one-based line numbers by project-relative UTF-8 file. Review each match in context. Literal searches can miss dynamically assembled paths and callers outside the selected files. Empty lists do not prove independence. The command's `ok` status describes the store operation only. No file scan runs by default.
 
 Old receipts retain their original paths and outcomes. Retry an old request with the same ID and content, changing only equivalent root, base directory or workspace locations in its context. Query `operation.status` if an absolute reference in the payload or preconditions no longer applies. Never execute a historical write to an old location.
 

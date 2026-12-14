@@ -1,4 +1,4 @@
-"""Explicitly carry a settled operation store across a physical project move."""
+"""Rebind settled operation history after a move. Project files and links stay in place."""
 from __future__ import annotations
 
 if __name__ == "__main__":
@@ -222,14 +222,54 @@ def rollback(store, doc):
         sync_directory(store.state)
 
 
+def check_old_paths(project, previous, files):
+    """Report literal candidates in selected text files, never infer project readiness."""
+    try:
+        previous.lstat()
+    except FileNotFoundError:
+        location = "absent"
+    except OSError:
+        location = "unresolved"
+    else:
+        try:
+            location = "alias" if previous.resolve(strict=True) == project.root else "separate"
+        except (OSError, RuntimeError):
+            location = "unresolved"
+
+    # Include home-relative literals such as Path.home() / "Projects/old-name".
+    literals = [re.sub(r"/+", "/", previous.as_posix())]
+    home = Path.home()
+    if previous.is_relative_to(home) and previous != home:
+        suffix = previous.relative_to(home).as_posix()
+        literals.extend(prefix + suffix for prefix in ("", "~/", "$HOME/", "%USERPROFILE%/"))
+    pattern = re.compile(r"(?<![\w./-])(?:" + "|".join(map(re.escape, literals)) + r")(?![\w.-])",
+                         re.IGNORECASE if os.name == "nt" else 0)
+    checked = {}
+    for name in files:
+        relative = Path(name)
+        require(not relative.anchor and ".." not in relative.parts, "invalid_scope",
+                "Check only project-relative files")
+        path = project.path(relative, project.root)
+        data = project.read_bytes(path)
+        require(b"\0" not in data, "invalid_request", "Check only UTF-8 text files")
+        lines = data.decode("utf-8-sig").splitlines()
+        checked[relative.as_posix()] = [i for i, line in enumerate(lines, 1)
+                                        if pattern.search(re.sub(r"[\\/]+", "/", line))]
+    project.check_snapshot()
+    return {"old_root": location, "candidate_lines": checked}
+
+
 def relocate(action, root, project_id, *, previous=None, workspace="game-workflow/workspace.yaml", plan=None,
-             expected_inventory=None):
+             expected_inventory=None, check_files=()):
     root = Path(root).resolve(strict=True)
     ctx = {"project_root": str(root), "workspace": str(workspace)}
     project = Project(root, ctx)
     store = Store(root, project.path)
     require(action in {"audit", "apply", "verify", "rollback"}, "invalid_request", "Unknown relocation action")
     require(action not in {"apply", "rollback"} or plan, "invalid_request", "Supply the audited plan digest")
+    if check_files:
+        require(action in {"audit", "verify"} and previous, "invalid_request",
+                "--check-file requires audit or verify and --from-root")
     with store.lock(write=action in {"apply", "rollback"}):
         retry = False
         if action == "apply" and binding_path(store).is_file():
@@ -263,10 +303,16 @@ def relocate(action, root, project_id, *, previous=None, workspace="game-workflo
                 rollback(store, doc)
             else:
                 store.all()
-        return {"status": "ok", "action": action, "project_id": doc["project_id"], "store_id": doc["store_id"],
-                "inventory_sha256": doc["inventory_sha256"], "already_applied": retry,
-                "plan": doc["plan"], "receipts": len(doc["history"]), "allocations": doc["allocations"],
-                "previous_scope": doc["previous_scope"], "current_scope": doc["current_scope"]}
+        result = {"status": "ok", "action": action, "project_id": doc["project_id"], "store_id": doc["store_id"],
+                  "inventory_sha256": doc["inventory_sha256"], "already_applied": retry,
+                  "plan": doc["plan"], "receipts": len(doc["history"]), "allocations": doc["allocations"],
+                  "previous_scope": doc["previous_scope"], "current_scope": doc["current_scope"]}
+        if check_files:
+            old = Path(previous)
+            require(old.is_absolute() and ".." not in old.parts and root_scope(old) == doc["previous_scope"],
+                    "invalid_scope", "Use the original root for this move")
+            result["path_check"] = check_old_paths(project, old, check_files)
+        return result
 
 
 def main():
@@ -278,11 +324,13 @@ def main():
     parser.add_argument("--workspace", default="game-workflow/workspace.yaml")
     parser.add_argument("--plan")
     parser.add_argument("--expected-inventory", help="Independent receipt inventory SHA-256 to check before applying")
+    parser.add_argument("--check-file", dest="check_files", action="append", metavar="FILE",
+                        help="Audit/verify only. Check a project-relative UTF-8 file for old-root literals. Repeat as needed.")
     args = parser.parse_args()
     try:
         result = relocate(args.action, args.project_root, args.project_id,
                           previous=args.previous, workspace=args.workspace, plan=args.plan,
-                          expected_inventory=args.expected_inventory)
+                          expected_inventory=args.expected_inventory, check_files=args.check_files)
     except (WorkflowError, OSError, ValueError, TypeError, KeyError, UnicodeError, EOFError, zlib.error) as exc:
         print(json.dumps({"status": "rejected", "code": getattr(exc, "code", "indeterminate"),
                           "message": str(exc)}, ensure_ascii=False))

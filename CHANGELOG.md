@@ -2,6 +2,14 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.5.4 — 2026-12-15
+
+- Locate invalid native work by source and field. Preserve external text access and avoid inferring current goals from policy text or incomplete work lists.
+- Keep delivery preflight independent of optional graph availability. Use `--require-graph` for an explicitly required graph.
+- Support read-only review references, early source warnings, and `review diagnose` for current or retained evidence. Keep valid feedback separate from withheld items.
+- Check selected old-root references during move audits and verification. Report compatibility aliases without modifying them.
+- Reuse pending-path checks during request planning and stream receipt allocations. Recheck receipt bytes before applying changes.
+
 ## v0.5.3 — 2026-12-13
 
 - Carry a project's operation history across a physical move. Audit the receipt inventory, back it up and verify the new location. Preserve original results, request deduplication and reserved numbers.

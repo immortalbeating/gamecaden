@@ -31,6 +31,7 @@ At the end of this judgment, be able to explain the current goal, actual operati
 | Roots or sources are unclear | Read [init](../init/SKILL.md)'s inspect mode to establish them first |
 | Explicit request to adopt/complete the workflow | Use init adopt/repair, then continue the original request |
 | The specified scope switches maintenance responsibility for old records | Use init migrate; retain old identities and history |
+| Moving a project root or checking a move | Follow [physical project moves](../init/references/adoption.md#physical-project-moves) for the requested scope. |
 | Only reading an old project or repairing its existing work | Continue from old sources; do not expand the request into migration |
 | Explicit flow invocation for delivery, with a unique target and genuinely no old work source | Save this Task under common conventions as appropriate; handle complete project adoption separately according to actual need |
 

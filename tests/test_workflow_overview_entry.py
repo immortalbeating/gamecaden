@@ -222,6 +222,33 @@ class OverviewEntryTest(unittest.TestCase):
                 session.refresh()
         self.assertIs(session.overview(), refreshed)
 
+    def test_optional_graph_is_distinct_from_required_delivery_checks(self):
+        server = self.build_service()
+        (self.root / REPORT).write_text("# Review\nBaseline: fixture-r1\n", encoding="utf-8")
+        session = self.prepared_session([self.current])
+        absent = session.preflight(REPORT, require_graph=True)
+        self.assertEqual(absent["status"], "blocked")
+        self.assertEqual(absent["diagnostics"][0]["code"], "graph_not_registered")
+        program = self.root / "codebase-memory-mcp.exe"
+        program.touch()
+        session.actions.targets["graph"] = [{"id": "map", "title": "Code", "program": str(program),
+                                              "report": REPORT, "index": "demo", "version": "0.12.1", "port": free_port()}]
+        with patch.object(session.actions, "start_graph", side_effect=AssertionError("unexpected side effect")), \
+                patch.object(session.actions, "graph_state") as inspect:
+            for state in ("standby", "unknown", "stale", "unindexed", "ready"):
+                inspect.return_value = {"status": state}
+                result = session.preflight(REPORT)
+                self.assertEqual(result["status"], "ready")
+                self.assertEqual(result["checks"]["play"], "ready")
+                self.assertEqual(result["tools"]["graph"][0]["status"], state)
+                self.assertEqual(session.preflight(REPORT, require_graph=True)["status"],
+                                 "ready" if state == "ready" else "unverified")
+            inspect.side_effect = ActionError("index_mismatch", "Wrong root")
+            self.assertEqual(session.preflight(REPORT)["checks"]["graph"], "blocked")
+            self.assertEqual(session.preflight(REPORT, require_graph=True)["status"], "blocked")
+            server.build = "changed"
+            self.assertEqual(session.preflight(REPORT)["status"], "blocked")
+
     def build_service(self):
         class BuildIdentity(BaseHTTPRequestHandler):
             def log_message(self, *_):

@@ -56,6 +56,35 @@ class OverviewRecoveryBrowser(unittest.TestCase):
             self.thread.join(3)
             self.server = None
 
+    def test_invalid_work_keeps_revision_bound_source_without_inventing_a_goal(self):
+        import re
+        from playwright.sync_api import expect, sync_playwright
+        wf = self.root / 'game-workflow'
+        epic = wf / 'epics/E-001-feedback/epic.md'
+        epic.write_text(epic.read_text(encoding='utf-8').replace('status: active',
+                        'status: active\nextensions:\n  awaiting_feedback: true'), encoding='utf-8')
+        bad = wf / 'tasks/T-002-feedback.md'
+        content = bad.read_text(encoding='utf-8').replace('status: active', 'status: done')
+        bad.write_text(re.sub(r'depends_on:\n.*?(?=---)', 'depends_on:\n- T-001\n', content, flags=re.S), encoding='utf-8')
+        (wf / 'roadmap.md').write_text('# Roadmap\n## Current goal\nExecution policy: autonomous-review\n', encoding='utf-8')
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.goto(f'http://127.0.0.1:{self.port}/')
+                box = page.locator('details.diagnostic')
+                expect(box).to_contain_text('Records omitted')
+                expect(page.locator('.waiting-work summary')).to_have_text('Awaiting feedback \u00b7 1')
+                expect(page.locator('.objective-line')).to_have_count(0)
+                expect(page.locator('#main')).to_contain_text('No confirmed current goal')
+                box.locator(':scope > summary').click()
+                item = box.locator('p').filter(has_text='T-002-feedback.md')
+                expect(item).to_contain_text('depends_on.0')
+                item.get_by_role('button').click()
+                expect(page.locator('pre.source')).to_contain_text('status: done')
+            finally:
+                browser.close()
+
     def test_participant_link_omits_hints_and_rechecks_the_original_report(self):
         from playwright.sync_api import Error, expect, sync_playwright
         report = self.root / REPORT

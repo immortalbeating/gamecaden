@@ -277,6 +277,67 @@ class RelocationTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             self.run_move("verify")
 
+    def test_selected_files_are_hints_only_and_do_not_change_the_plan(self):
+        script = self.root / "produce.py"
+        script.write_text(f"input = '{self.old.as_posix()}/ref'\n"
+                          f"archive = '{self.old.as_posix()}-copy/ref'\n"
+                          "b = Path.home() / 'before/ref'\n"
+                          "c = '%USERPROFILE%\\\\before\\\\ref'\n"
+                          "d = '$HOME/before/ref'\n", encoding="utf-8-sig")
+        before = script.read_bytes()
+        plain = self.run_move()
+        self.assertNotIn("path_check", plain)
+        files = ["produce.py", "game-workflow/workspace.yaml"]
+        with patch.object(Path, "home", return_value=self.base):
+            report = self.run_move(check_files=files)
+        self.assertEqual(report.pop("path_check"), {
+            "old_root": "absent", "candidate_lines": {files[0]: [1, 3, 4, 5], files[1]: []}})
+        self.assertEqual(report, plain)
+        self.assertFalse(self.marker.exists())
+        self.assertEqual(script.read_bytes(), before)
+        self.assertEqual(self.files, self.contents())
+
+    def test_compatibility_alias_is_observed_without_following_project_links(self):
+        def link(target, alias):
+            if sys.platform == "win32":
+                import _winapi
+                _winapi.CreateJunction(str(target), str(alias))
+            else:
+                alias.symlink_to(target, target_is_directory=True)
+        link(self.root, self.old)
+        files = ["game-workflow/vision.md"]
+        audit = self.run_move(check_files=files)
+        self.assertEqual(audit["path_check"]["old_root"], "alias")
+        self.run_move("apply", plan=audit["plan"])
+        marker = self.marker.read_bytes()
+        self.assertTrue(self.old.samefile(self.root))
+        link(self.root / "game-workflow", self.root / "alias")
+        with self.assertRaises(WorkflowError):
+            self.run_move("verify", check_files=["alias/vision.md"])
+        self.assertEqual(self.run_move("verify", check_files=files)["path_check"]["old_root"], "alias")
+        self.assertEqual(self.marker.read_bytes(), marker)
+        self.assertEqual(self.contents(), self.files)
+
+    def test_path_checks_are_scoped_and_read_only(self):
+        plan = self.run_move()["plan"]
+        files = ["game-workflow/vision.md"]
+        with self.assertRaises(WorkflowError):
+            self.run_move("apply", plan=plan, check_files=files)
+        self.assertFalse(self.marker.exists())
+        self.run_move("apply", plan=plan)
+        marker = self.marker.read_bytes()
+        with self.assertRaises(WorkflowError):
+            self.run_move("rollback", plan=plan, check_files=files)
+        with self.assertRaises(WorkflowError):
+            relocate("verify", self.root, "example-game", previous=self.base / "other", check_files=files)
+        (self.root / "image.bin").write_bytes(b"\x00\x01")
+        for name in ("../outside", str(self.root / files[0]), "image.bin", "missing",
+                     ".git/config", ".game-workflow-io/relocation.json"):
+            with self.subTest(name=name), self.assertRaises(WorkflowError):
+                self.run_move("verify", check_files=[name])
+        self.assertEqual(self.marker.read_bytes(), marker)
+        self.assertEqual(self.contents(), self.files)
+
     def test_cli_audit_and_transaction(self):
         def command(action, *options):
             result = subprocess.run([sys.executable, "-B", str(PACKAGE / "scripts/workflow_relocation.py"),
@@ -286,6 +347,11 @@ class RelocationTests(unittest.TestCase):
             return json.loads(result.stdout)
         audit = command("audit")
         self.assertFalse(self.marker.exists())
+        scan = command("audit", "--check-file", "game-workflow/vision.md",
+                       "--check-file", "game-workflow/workspace.yaml")
+        self.assertEqual(scan["path_check"]["candidate_lines"],
+                         {"game-workflow/vision.md": [], "game-workflow/workspace.yaml": []})
+        self.assertEqual(scan["plan"], audit["plan"])
         for action in ("apply", "verify", "rollback"):
             self.assertEqual(command(action, "--plan", audit["plan"])["plan"], audit["plan"])
         self.assertEqual(self.contents(), self.files)

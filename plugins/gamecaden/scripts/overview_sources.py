@@ -111,7 +111,7 @@ def narrative_lines(data):
             section = clean_text(line)
             continue
         value = clean_text(line)
-        if not value or re.match(r"^(?:scope|baseline|prepared|status|reader|revision|hash|sha-?256|path|状态|读者|路径|版本|范围|基线|交付|生成时间)\s*[:：]", value, re.I):
+        if not value or re.match(r"^(?:scope|baseline|prepared|status|reader|revision|hash|sha-?256|path|execution policy|执行策略|状态|读者|路径|版本|范围|基线|交付|生成时间)\s*[:：]", value, re.I):
             continue
         if re.fullmatch(r"(?:[\w./-]+|[0-9a-f]{32,})", value):
             continue
@@ -534,11 +534,46 @@ class OverviewSources:
                     if image and content_revision(bounded_image(guard, guard.path(image["path"], self.root))) != image["digest"]:
                         raise SourceError("revision_conflict", "Image changed during refresh", 409)
                 diagnostics = []
+                revisions = {item["ref"].get("path"): item["revision"] for item in snapshot["source_revisions"]}
                 for original in snapshot["diagnostics"]:
                     diagnostic = original.copy()
-                    identity = external_ids.get((diagnostic.get("target") or {}).get("path"))
+                    target = dict(diagnostic.get("target") or {})
+                    original_path = target.get("path")
+                    identity = external_ids.get(original_path)
                     if identity:
                         diagnostic["source_id"] = identity
+                    if original_path:
+                        try:
+                            candidate_path = Path(original_path).relative_to(self.root)
+                            if ".." in candidate_path.parts:
+                                raise ValueError("Outside the project")
+                            relative = candidate_path.as_posix()
+                        except (ValueError, TypeError):
+                            target.pop("path", None)
+                        else:
+                            target["path"] = relative
+                            diagnostic["path"] = relative
+                        diagnostic["target"] = target
+                    code = diagnostic.get("code")
+                    if code == "unsupported_format" and identity:
+                        source = external_all.get(original_path)
+                        diagnostic["category"] = "external_original" if source and not source[1] else "unreadable"
+                    elif code == "invalid_record":
+                        diagnostic["category"] = "invalid_record"
+                        expected = revisions.get(original_path)
+                        if diagnostic.get("path") and expected:
+                            locator = hashlib.sha256(("invalid\0" + original_path).encode("utf-8")).hexdigest()
+                            diagnostic["record_id"] = locator
+                            rows[locator] = ({"id": locator, "title": "Invalid record", "status": "",
+                                              "kind": "invalid_record", "path": diagnostic["path"], "meta": {}}, expected)
+                    elif code in ("not_found", "read_failed", "unsupported_format"):
+                        diagnostic["category"] = "unreadable"
+                    # Parser and OS exceptions can contain absolute local paths.
+                    if original_path and not (diagnostic.get("details") or {}).get("errors"):
+                        diagnostic["message"] = {"invalid_record": "Native record could not be parsed",
+                                                 "unreadable": "Source could not be read",
+                                                 "external_original": "Original source has no structural adapter"}.get(
+                                                     diagnostic.get("category"), "Source discovery reported a problem")
                     diagnostics.append(diagnostic)
                 material = {"sources": snapshot["source_revisions"], "sections": sections,
                             "reviews": [(row["id"], rev) for row, rev in reviews],
@@ -607,7 +642,7 @@ class OverviewSources:
             self._rows, self._revision, self._review_inventory, self._media = rows, digest, inventory, media
             diagnostics = diagnostics + review_diagnostics
             if not snapshot["complete"]:
-                diagnostics.append({"code": "incomplete", "message": "Source discovery was incomplete"})
+                diagnostics.append({"code": "incomplete", "message": "Structured source coverage is incomplete"})
             return {"project": {k: snapshot["project"][k] for k in ("id", "name")},
                     "revision": digest, "sections": sections, "narrative": narrative, "diagnostics": diagnostics}
         except SourceError:

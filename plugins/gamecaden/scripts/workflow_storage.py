@@ -239,28 +239,11 @@ class Store:
             raise WorkflowError("indeterminate", "Unreadable operation receipt; preserve it for inspection") from exc
 
     def all(self):
-        history = self.history()
-        folder = self.safe_state(self.state / "operations")
-        physical_folder = filesystem_path(folder)
-        if not physical_folder.exists():
-            require(not history, "indeterminate", "Missing relocated operations")
-            return []
-        result = []
-        for physical in physical_folder.glob("*.json"):
-            path = self.safe_state(folder / physical.name)
-            try:
-                raw = physical.read_bytes()
-                data = decode_receipt(json_load(raw.decode("utf-8")))
-                self.check_origin(history, path, hashlib.sha256(raw).digest(), data["receipt"]["scope_id"],
-                                  data["receipt"]["phase"])
-                history.pop(path.name, None)
-                require(self.path(data["receipt"]["request_id"]).name == path.name,
-                        "indeterminate", "Receipt identity mismatch")
-                result.append(data)
-            except (ValueError, KeyError, TypeError, OSError, EOFError, zlib.error) as exc:
-                raise WorkflowError("indeterminate", f"Invalid operational receipt: {path.name}") from exc
-        require(not history, "indeterminate", "Missing relocated operations")
-        return result
+        return list(self._receipts())
+
+    def allocation_ids(self):
+        # Keep only reservations, not the full request and recovery payloads for every operation.
+        return {a["ref"]["id"] for data in self._receipts() for a in data["receipt"]["allocations"]}
 
     def save(self, value):
         path = self.path(value["receipt"]["request_id"])
@@ -276,13 +259,16 @@ class Store:
         atomic_write(path, data, file_revision(path), self.safe_state)
 
     def pending(self, except_id=None):
+        return list(self._receipts(pending_only=True, except_id=except_id))
+
+    def _receipts(self, *, pending_only=False, except_id=None):
+        """Drain the entire iterator under the project lock to verify relocated membership."""
         history = self.history()
         folder = self.safe_state(self.state / "operations")
         physical_folder = filesystem_path(folder)
         if not physical_folder.exists():
             require(not history, "indeterminate", "Missing relocated operations")
-            return []
-        result = []
+            return
         for physical in physical_folder.glob("*.json"):
             path = self.safe_state(folder / physical.name)
             try:
@@ -293,7 +279,7 @@ class Store:
                     cached = _settled_receipts.get(key)
                     if cached is not None:
                         _settled_receipts.move_to_end(key)
-                if cached is not None and cached[0] == digest:
+                if pending_only and cached is not None and cached[0] == digest:
                     _, scope, request_id, phase = cached
                     data = None
                 else:
@@ -310,12 +296,11 @@ class Store:
                         _settled_receipts[key] = (digest, scope, request_id, phase)
                         while len(_settled_receipts) > SETTLED_RECEIPT_CACHE_LIMIT:
                             _settled_receipts.popitem(last=False)
-                elif request_id != except_id:
-                    result.append(data)
+                if not pending_only or (phase != "settled" and request_id != except_id):
+                    yield data
             except (ValueError, KeyError, TypeError, OSError, EOFError, zlib.error) as exc:
                 raise WorkflowError("indeterminate", f"Invalid operational receipt: {path.name}") from exc
         require(not history, "indeterminate", "Missing relocated operations")
-        return result
 
     def prepare(self, request, digest, plans, allocations, guards, data):
         value = {"receipt": {"request_id": request["request_id"], "operation": request["operation"],

@@ -35,6 +35,14 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## 0.5.4 release validation — 2026-12-15
+
+On Linux under WSL with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contract checks, 280 of 285 core tests, 68 of 69 distribution tests and all 37 JavaScript tests. All six Windows-only cases passed separately on Windows. The suite also compared two independent builds. On Windows with Python 3.14.5, `python -B -X utf8 scripts/check.py --suite panels` passed 77 browser cases without skips.
+
+An isolated Windows fixture moved across two volumes with a compressed operation receipt. The move audit found an old-root literal in a selected file. The operation replayed after rebinding. The previous overview entry was rejected. Reprepared entries retained the manifest digest. In one feedback check a valid observation remained eligible while a missing source and a reference-only item were withheld. A later media change invalidated the affected observation.
+
+A separate anonymous handoff with three source references and 1,875 compressed receipts used two pending scans, down from five in 0.5.3. The final pre-write scan still checks the store. This measures one request shape and makes no general latency claim. These checks cover toolkit behavior only. Project adoption, actual game behavior and human acceptance require their own evidence.
+
 ## 0.5.3 release validation — 2026-12-13
 
 On a Linux filesystem under WSL with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 267 of 272 core tests, 68 of 69 distribution tests and all 37 JavaScript tests. The six Windows-specific tests passed separately on Windows, as did the 11 relocation cases and all 75 tests in `--suite panels`.

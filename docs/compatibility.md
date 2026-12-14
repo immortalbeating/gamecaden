@@ -2,7 +2,9 @@
 
 # General Installation Compatibility and Validation Scope
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.5.3. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.5.4. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+
+Version 0.5.4 preserves existing workflow and receipt formats. Update both review clients and hosts before declaring `reviewPolicy` as `reference`. Older readers may treat reference items as candidates. Recheck custom review filters and frozen panel copies. Use `--require-graph` when preflight must also establish graph readiness for the selected report.
 
 Version 0.5.3 retains the 0.5.0 record formats and review snapshots. Readers through 0.5.2 cannot use [relocated operation stores](../plugins/gamecaden/shared/local-io.md#relocate-an-operation-store) or the optional [`reports[].play_build_id` registration](../plugins/gamecaden/panels/overview/README.md#register-retained-reports). Keep all readers on compatible versions once either feature is used. Restart the overview with the updated tools at the same browser origin. Older reports remain readable. A primary play target without an identifiable report build may need additional evidence. Update all overview readers before adding the optional [comparison flag](../plugins/gamecaden/panels/overview/README.md#bind-the-play-build) to a shared declaration. For project-pinned tools, update the actual binding and check its entrypoint. The host-installation evidence below retains its tested versions.
 

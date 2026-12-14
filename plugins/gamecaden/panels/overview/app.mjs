@@ -15,6 +15,9 @@ const homeWords = {
     next: 'Next', focus: 'This round’s focus', reportFocus: 'Checks & limits',
     playRound: 'Play this build', reviewRound: 'Review this round', reviewItems: 'Review this round', roundDetails: 'Delivery details',
     chooseReview: 'Choose a review', currentRound: 'Current round', scopeEmpty: 'System outcomes have not been recorded.',
+    invalidRecords: 'Records omitted', fieldLimit: 'More issues in the original', waitFeedback: 'Awaiting feedback',
+    noObjective: 'No confirmed current goal.', sourceOnly: 'Original documents are available. Structured coverage is partial.',
+    graphScope: 'Sample only. Verify important dependencies in the source.',
     activeEmpty: 'No current work recorded.', issuesEmpty: 'No open issues recorded.',
     picture: 'Delivery preview', graphReady: 'Index available', graphRefresh: 'Refresh index',
     indexed: 'Indexed', watched: 'Watching changes', unwatched: 'Not watching', pendingWatch: 'Watch pending',
@@ -36,6 +39,9 @@ const homeWords = {
     next: '下一步', focus: '本轮体验要点', reportFocus: '验证与限制',
     playRound: '启动本轮试玩', reviewRound: '审阅本轮素材', reviewItems: '审阅本轮', roundDetails: '交付详情',
     chooseReview: '选择审阅轮次', currentRound: '本轮', scopeEmpty: '暂无已登记的系统成果。',
+    invalidRecords: '未载入的记录', fieldLimit: '其余问题请核对原文', waitFeedback: '待反馈',
+    noObjective: '尚无可确认的当前目标。', sourceOnly: '原文可查，部分资料未做结构化解析。',
+    graphScope: '仅抽查登记路径。关键依赖请回查源码。',
     activeEmpty: '暂无在办工作。', issuesEmpty: '暂无已登记的未结问题。',
     picture: '本轮画面', graphReady: '索引可用', graphRefresh: '更新索引',
     indexed: '索引时间', watched: '正在监听', unwatched: '当前未监听', pendingWatch: '等待首次检查',
@@ -350,6 +356,7 @@ function graphFacts(target) {
     facts.append(el('span', '', target.requested_paths
       ? `${t('checkedPaths')} · ${target.sampled_paths}/${target.requested_paths}` : t('noSamples')));
   }
+  facts.append(el('span', '', t('graphScope')));
   facts.append(toolButton(t('graphRefresh'), 'graph-refresh', target, 'link'));
   return facts;
 }
@@ -545,7 +552,7 @@ function rowNode(row, action = () => showSource(row), actionLabel = t('source'))
   const node = el('div','row'), label = el('div');
   node.dataset.identity = JSON.stringify(['row', row.id || row.path]);
   label.append(el('strong','',row.title || row.id || row.path));
-  if (row.status) label.append(' ',el('span','badge',display(row.status)));
+  if (row.status) label.append(' ',el('span','badge',awaitingFeedback(row) ? t('waitFeedback') : display(row.status)));
   node.append(label, el('p','',display(row.summary || row.group || row.kind || row.path)), button(actionLabel+' ›',action,'link'));
   return node;
 }
@@ -723,13 +730,16 @@ function homeItem(parent, title, body, source, state = '', gap = '', plan = '') 
   if (state) item.append(el('small', 'badge', state));
   parent.append(item);
 }
+function awaitingFeedback(row) {
+  return ['task','epic'].includes(row.kind) && row.status === 'active' && row.meta?.extensions?.awaiting_feedback === true;
+}
 function workItems(parent, rows, emptyLabel) {
   if (!rows.length) parent.append(el('p', 'empty', t(emptyLabel)));
   for (const row of rows.slice(0, 4)) {
     const state = String(row.status || '').toLowerCase();
     const label = {active: 'phaseActive', in_progress: 'phaseActive', 'in-progress': 'phaseActive',
       doing: 'phaseActive', planned: 'phaseNext', todo: 'phaseNext', open: 'phaseOpen'}[state];
-    homeItem(parent, row.title, '', row, label ? t(label) : display(row.status));
+    homeItem(parent, row.title, '', row, awaitingFeedback(row) ? t('waitFeedback') : label ? t(label) : display(row.status));
   }
 }
 function overview(main) {
@@ -739,13 +749,17 @@ function overview(main) {
   main.append(el('h1', '', t('projectOverview')));
   if (narrative.vision?.text) main.append(openingFact(narrative.vision, ''));
   const activeReport = reportFor(currentTarget() || tool('review').find(item => item.current) || {});
-  const boundWork = activeReport && section('work').find(row => row.meta?.id === activeReport.group);
+  const boundWork = activeReport && working.find(row => row.meta?.id === activeReport.group);
   const related = boundWork && working.filter(row => row === boundWork ||
     row.meta?.id === boundWork.meta?.epic || row.meta?.epic === boundWork.meta?.id);
   const ordered = related?.length
     ? [boundWork, ...related.filter(row => row !== boundWork)].filter(isCurrent)
     : [...underway, ...working.filter(row => !underway.includes(row))];
-  const currentWork = boundWork || (underway.length === 1 ? underway[0] : null);
+  // A lone survivor of an incomplete scan or an unrelated delivery cannot establish the goal.
+  const uncertain = data.diagnostics?.some(issue => !['incomplete', 'unsupported_format'].includes(issue.code)
+    || issue.category === 'unreadable');
+  const currentWork = boundWork || (!activeReport && !uncertain && underway.length === 1
+    && !awaitingFeedback(underway[0]) ? underway[0] : null);
   const objective = narrative.objective || (currentWork && {text: currentWork.title, source_id: currentWork.id});
   if (objective?.text) {
     const line = el('div', 'objective-line');
@@ -765,6 +779,10 @@ function overview(main) {
       line.append(conditions);
     }
     main.append(line);
+  } else {
+    const missing = el('p', 'muted', t('noObjective') + ' ');
+    missing.append(button(t('work') + ' ›', () => navigate('work'), 'link'));
+    main.append(missing);
   }
   delivery(main);
   const cols = el('div','columns'), left = el('section'), right = el('section');
@@ -777,7 +795,15 @@ function overview(main) {
     homeItem(left, system.title, system.text, factSource(system), label, system.gap, system.plan);
   }
   if (!narrative.systems?.length && !narrative.assessment?.length) left.append(el('p', 'empty', t('scopeEmpty')));
-  heading(right,t('active'),'work'); workItems(right, ordered, 'activeEmpty');
+  heading(right,t('active'),'work');
+  const waiting = ordered.filter(awaitingFeedback);
+  if (waiting.length < ordered.length || !waiting.length) workItems(right, ordered.filter(row => !awaitingFeedback(row)), 'activeEmpty');
+  if (waiting.length) {
+    const group = el('details', 'waiting-work');
+    group.append(el('summary', '', t('waitFeedback') + ' · ' + waiting.length));
+    workItems(group, waiting, 'activeEmpty');
+    right.append(group);
+  }
   if (objective?.next?.text) homeItem(right, t('next'), objective.next.text, factSource(objective.next));
   const attention = el('div','details');
   heading(attention,t('attention'),'issues');
@@ -818,22 +844,37 @@ function sourceDiagnostics(main) {
   const diagnostics = data.diagnostics || [];
   if (!diagnostics.length) return;
   const byId = new Map(section('external_sources').map(row => [row.id, row]));
-  const originals = new Set(), other = [];
+  const originals = new Set(), unavailable = new Set(), other = [];
   for (const issue of diagnostics) {
-    if (issue?.code === 'unsupported_format' && byId.has(issue.source_id)) originals.add(byId.get(issue.source_id));
-    else other.push(issue);
+    if (issue?.code === 'unsupported_format' && byId.has(issue.source_id)) {
+      const source = byId.get(issue.source_id);
+      (source.meta?.readable ? originals : unavailable).add(source);
+    } else other.push(issue);
   }
   const box = el('details','diagnostic');
-  box.append(el('summary', '', t('diagnostics')));
+  const invalid = other.filter(issue => issue.code === 'invalid_record');
+  const omitted = invalid.length ? ' · ' + t('invalidRecords') + ' ' + invalid.length : '';
+  box.append(el('summary', '', t('diagnostics') + omitted));
+  if (unavailable.size) {
+    box.append(el('strong', '', t('sourceUnavailable')), originalSourceList(unavailable));
+  }
   if (originals.size) {
     const group = el('details', 'diagnostic-sources');
     group.append(el('summary', '', `${t('originalSources')} (${originals.size})`), originalSourceList(originals));
     box.append(group);
   }
   for (const issue of other) {
-    const line = el('p', '', issue?.code === 'incomplete' ? t('incompleteSource') : display(issue?.message || issue));
+    const fields = issue.details?.errors;
+    const summary = originals.size && !unavailable.size && other.length === 1 ? 'sourceOnly' : 'incompleteSource';
+    const line = el('p', '', issue.code === 'incomplete' ? t(summary)
+      : fields?.length ? (issue.details.id || t('invalidRecords')) : display(issue.message || issue));
     const path = issue?.target?.path || issue?.path;
     if (path && !line.textContent.includes(path)) line.append(el('small', '', path));
+    if (Array.isArray(fields)) {
+      for (const field of fields) line.append(el('small', '', [field.path.join('.'), field.message].filter(Boolean).join(' · ')));
+      if (issue.details.truncated) line.append(el('small', '', t('fieldLimit')));
+    }
+    if (issue.record_id) line.append(button(t('source') + ' ›', () => showSource({id: issue.record_id}), 'link'));
     box.append(line);
   }
   main.append(box);

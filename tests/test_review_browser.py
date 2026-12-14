@@ -103,6 +103,22 @@ class ReviewBrowserFixture(unittest.TestCase):
 
 
 class ReviewBrowser(ReviewBrowserFixture):
+    def test_reference_filter_progress_and_missing_source_warning(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        path = self.root / 'review-manifest.json'
+        value = json.loads(path.read_text(encoding='utf-8'))
+        value['items'].append({'id': 'reference', 'title': 'Reference', 'reviewPolicy': 'reference', 'candidates': [{'id': 'v1', 'media': {'kind': 'image', 'url': 'image.png'}}]})
+        path.write_text(json.dumps(value), encoding='utf-8')
+        self.opened()
+        self.assertIn('source path or SHA-256', self.page.locator('[data-section="item"]').inner_text())
+        self.assertEqual(self.page.locator('.progress .count').inner_text(), '0/1')
+        self.page.locator('[data-value="reference"]').click()
+        self.page.locator('[data-index="1"]').click()
+        self.assertIn('read-only', self.page.locator('[data-section="item"]').inner_text())
+        self.assertEqual(self.page.locator('[data-section="decision"]').count(), 0)
+        self.assertEqual(self.page.locator('[data-view="annotate"]:enabled').count(), 0)
+        self.assertEqual(self.page.locator('.progress .count').inner_text(), '0/1')
+
     def test_sprite_transport_survives_a_frame_tick_and_keeps_keyboard_focus(self):
         self.manifest({'kind': 'sprite', 'url': 'image.png', 'frameWidth': 2, 'frameHeight': 8,
                        'frameCount': 4, 'fps': 8, 'loop': True})

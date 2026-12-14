@@ -175,7 +175,7 @@ class OverviewSession:
         self.entry.check_revision()
         return self.snapshot
 
-    def preflight(self, report):
+    def preflight(self, report, *, require_graph=False):
         report_path(self.entry.root, report)
         self.entry.check_revision()
         with self.sources.checked_delivery_inventory(report) as (reviews, diagnostics):
@@ -185,15 +185,31 @@ class OverviewSession:
                                 "message": "No report is discoverable or explicitly registered at this path."}]
             tools = self.actions.describe(reports, verify=True, report=report)
             self.entry.check_revision()
-        statuses = {row["status"] for rows in tools.values() for row in rows}
-        status = "blocked" if diagnostics or "unavailable" in statuses else (
-            "unverified" if statuses - {"ready"} else "ready"
+        def outcome(rows):
+            states = {row["status"] for row in rows}
+            if not states:
+                return "not_registered"
+            if "unavailable" in states:
+                return "blocked"
+            return "ready" if states == {"ready"} else "unverified"
+
+        checks = {key: outcome(rows) for key, rows in tools.items()}
+        required = ["play", "review"]
+        if require_graph:
+            required.append("graph")
+            if not tools["graph"]:
+                diagnostics = [*diagnostics, {"code": "graph_not_registered", "path": report,
+                                             "message": "This report has no registered graph."}]
+        states = {checks[key] for key in required}
+        status = "blocked" if diagnostics or "blocked" in states else (
+            "unverified" if "unverified" in states else "ready"
         )
         round_info = None
         if reviews:
             row, source_revision = reviews[0]
             round_info = {"scope": row["group"], "round": row["meta"]["round"], "revision": source_revision}
-        return {"status": status, "report": report, "round": round_info, "diagnostics": diagnostics, "tools": tools}
+        return {"status": status, "report": report, "round": round_info, "diagnostics": diagnostics,
+                "checks": checks, "graphRequired": require_graph, "tools": tools}
 
     def refresh(self):
         self.entry.check_revision()
@@ -442,6 +458,8 @@ def main():
     server.add_argument("--entry", required=True)
     check = commands.add_parser("preflight")
     check.add_argument("--entry", required=True)
+    check.add_argument("--require-graph", action="store_true",
+                       help="Require a ready graph registered for this report, without starting it")
     check.add_argument("--report", required=True, help="Normalized project-relative report path")
     args = parser.parse_args()
     try:
@@ -450,7 +468,7 @@ def main():
         elif args.command == "open":
             print(json.dumps(open_entry(PreparedEntry(args.entry), args.no_browser)))
         elif args.command == "preflight":
-            result = OverviewSession(PreparedEntry(args.entry)).preflight(args.report)
+            result = OverviewSession(PreparedEntry(args.entry)).preflight(args.report, require_graph=args.require_graph)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0 if result["status"] == "ready" else 2
         else:

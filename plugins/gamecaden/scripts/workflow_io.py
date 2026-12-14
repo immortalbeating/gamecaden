@@ -111,6 +111,7 @@ class Workflow:
             op = request["operation"]
             readonly = readonly_request(request)
             with self.store.lock(write=not readonly):
+                self._reserved_paths = None
                 # Re-read mappings after obtaining the lock; previous context grants no stale capability.
                 self.project = Project(self.root, request["context"], progress=self.report_progress)
                 self.store.guard = self.project.path
@@ -177,10 +178,15 @@ class Workflow:
     def check_read_snapshot(self):
         self.project.check_snapshot()
 
+    def reserved_paths(self):
+        # Only reuse during request planning. The final pre-write scan always reads the store again.
+        if self._reserved_paths is None:
+            self._reserved_paths = {Path(plan["path"]) for value in self.store.pending() for plan in value["plans"]}
+        return self._reserved_paths
+
     def pending_for(self, record):
-        for value in self.store.pending():
-            if any(Path(p["path"]) == record.path for p in value["plans"]):
-                raise WorkflowError("operation_pending", "Record has an unfinished write; query its operation", {"path": str(record.path)})
+        if record.path in self.reserved_paths():
+            raise WorkflowError("operation_pending", "Record has an unfinished write; query its operation", {"path": str(record.path)})
 
     def checked_record(self, ref):
         record = self.project.resolve(ref)
@@ -217,8 +223,7 @@ class Workflow:
                     used.add(normalized_id(ref["id"]))
             if record.kind == "task" and record.metadata and record.metadata.get("epic"):
                 used.add(normalized_id(record.metadata["epic"]))
-        for value in self.store.all():
-            used.update(normalized_id(a["ref"]["id"]) for a in value["receipt"]["allocations"])
+        used.update(normalized_id(rid) for rid in self.store.allocation_ids())
         prefix = PREFIXES[kind]
         if wanted:
             require(re.fullmatch(prefix + r"-\d+", wanted), "invalid_record", "Wrong identity prefix")
@@ -243,7 +248,7 @@ class Workflow:
             stem = stamp[:10] + "-" + (self.safe_title(title) or "handoff") + "-" + stamp[11:19].replace(":", "")
             path = self.project.home / "handoffs" / (stem + ".md")
             number = 2
-            reserved = {Path(plan["path"]) for value in self.store.pending() for plan in value["plans"]}
+            reserved = self.reserved_paths()
             while filesystem_path(self.project.path(path)).exists() or path in reserved:
                 path = path.with_name(stem + f"-{number}.md")
                 number += 1

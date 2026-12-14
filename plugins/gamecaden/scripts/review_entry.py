@@ -49,6 +49,8 @@ def validate_manifest(data, defer_entry=False):
         if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not item['id'] or item['id'] in ids:
             raise ValueError('missing or duplicate item id')
         ids.add(item['id'])
+        if 'reviewPolicy' in item and item['reviewPolicy'] != 'reference':
+            raise ValueError('invalid review policy: ' + item['id'])
         refs = item.get('refs', [])
         if not isinstance(refs, list) or any(not isinstance(ref, dict) for ref in refs):
             raise ValueError('invalid item references: ' + item['id'])
@@ -105,18 +107,30 @@ def inside(root, path):
     return path
 
 
-def urls(value):
+def media_bindings(value, primary=None):
+    """Match the kit's media, poster, normal map and nested dependency hashes."""
     if isinstance(value, dict):
         for key, item in value.items():
             if key == 'source':
                 continue
-            if isinstance(item, str) and (key == 'url' or key == 'poster' or key.endswith('Url')):
-                yield item
+            if isinstance(item, str) and (key in ('url', 'poster') or key.endswith('Url')):
+                field = 'sha256' if key == 'url' else 'posterSha256' if key == 'poster' else key[:-3] + 'Sha256'
+                expected = value.get(field)
+                if key == 'url' and primary:
+                    if expected and str(primary).lower() != str(expected).lower():
+                        yield item, expected
+                    expected = primary
+                yield item, expected
             else:
-                yield from urls(item)
+                yield from media_bindings(item)
     elif isinstance(value, list):
         for item in value:
-            yield from urls(item)
+            yield from media_bindings(item)
+
+
+def urls(value):
+    for url, _ in media_bindings(value):
+        yield url
 
 
 def url_path(url, root, entry, port=None):
@@ -809,6 +823,9 @@ def validate_feedback(entry, feedback):
             output['problems'].append({'itemId': item_id, 'problems': ['invalid or duplicate item']})
             continue
         seen.add(item_id)
+        if item and item.get('reviewPolicy') == 'reference':
+            output['problems'].append({'itemId': item_id, 'problems': ['reference item is read-only']})
+            continue
         if item and 'question' in item:
             answer = row.get('answer')
             note = row.get('note')
@@ -841,12 +858,13 @@ def validate_feedback(entry, feedback):
         if not isinstance(row.get('reviewDigest'), str) or not re.fullmatch(r'review:[0-9a-f]{64}', row['reviewDigest']) or row.get('digest') != row.get('reviewDigest'): problems.append('invalid review identity')
         if candidate:
             source = candidate.get('source')
-            if not isinstance(source, dict) or row.get('source') != source or not source.get('path') or not source.get('sha256'):
+            status = source_status(root, source).get('status')
+            if not isinstance(source, dict) or row.get('source') != source or status in ('missing-or-invalid-path', 'missing-or-invalid-hash', 'outside-project'):
                 problems.append('original source reference or version hash missing or changed')
             else:
                 try:
-                    source_path = inside(root, root / source['path'])
-                    if digest(source_path.read_bytes()) != source['sha256'].lower(): problems.append('original source version hash changed')
+                    if status == 'changed': problems.append('original source version hash changed')
+                    elif status == 'unavailable': problems.append('original source unavailable')
                 except (ValueError, OSError, TypeError, AttributeError): problems.append('original source unavailable')
         verification = row.get('verification')
         if not isinstance(verification, dict) or verification.get('state') != 'bound' or not isinstance(verification.get('files'), list):
@@ -870,10 +888,7 @@ def validate_feedback(entry, feedback):
                 except ValueError:
                     problems.append('dependency outside project: ' + url)
         if candidate:
-            media = candidate['media']
-            bindings = [(media.get('url'), candidate.get('sha256') or media.get('sha256')), (media.get('normalUrl'), media.get('normalSha256'))]
-            bindings += [(f.get('url'), f.get('sha256')) for f in media.get('files', []) + media.get('layers', []) if isinstance(f, dict)]
-            for url, expected in bindings:
+            for url, expected in media_bindings(candidate['media'], candidate.get('sha256')):
                 if url and expected:
                     try:
                         if digest(url_path(url, root, entry).read_bytes()) != expected.lower(): problems.append('manifest dependency hash changed: ' + url)
@@ -884,6 +899,76 @@ def validate_feedback(entry, feedback):
         else:
             output['observations' if observation else 'eligible'].append(target)
     return output
+
+
+def file_status(path, expected):
+    """Hash only on explicit diagnostic invocation, streaming potentially large files."""
+    valid_hash = isinstance(expected, str) and bool(re.fullmatch(r'[0-9a-fA-F]{64}', expected))
+    try:
+        if not path.is_file():
+            return {'status': 'unavailable'}
+        h = hashlib.sha256()
+        with path.open('rb') as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                h.update(chunk)
+        actual = h.hexdigest()
+        return {'status': ('match' if actual == expected.lower() else 'changed') if valid_hash else 'missing-or-invalid-hash', 'actualSha256': actual}
+    except OSError:
+        return {'status': 'unavailable'}
+
+
+def source_status(root, source):
+    if not isinstance(source, dict) or not isinstance(source.get('path'), str) or not source['path'].strip():
+        return {'status': 'missing-or-invalid-path'}
+    name = source['path']
+    if re.match(r'^(?:[a-zA-Z]:|[\\/])', name) or '..' in re.split(r'[\\/]', name):
+        return {'status': 'outside-project'}
+    try:
+        return file_status(inside(root, root / name), source.get('sha256'))
+    except (ValueError, OSError):
+        return {'status': 'outside-project'}
+
+
+def diagnose(entry):
+    config, root = load_config(entry)
+    raw = (entry / MANIFEST).read_bytes()
+    manifest = validate_manifest(json.loads(raw))
+    binding = config.get('roundFeedback')
+    baseline = {'status': 'unbound'}
+    if isinstance(binding, dict):
+        baseline = {'status': 'match' if digest(raw) == binding.get('manifestSha256') else 'changed', 'sources': {}}
+        for key, sha_key in (('report', 'reportSha256'), ('manifestSource', 'manifestSourceSha256')):
+            if binding.get(key) is not None:
+                baseline['sources'][key] = source_status(root, {'path': binding[key], 'sha256': binding.get(sha_key)})
+    declared = manifest['review'].get('baseline')
+    declared_refs = declared.get('refs', []) if isinstance(declared, dict) else []
+    if not isinstance(declared_refs, list):
+        raise ValueError('invalid baseline references')
+    refs = [dict(ref, **source_status(root, ref)) if isinstance(ref, dict) else {'status': 'invalid-reference'}
+            for ref in declared_refs]
+    rows = []
+    for item in manifest['items']:
+        row = {'itemId': item['id'], 'policy': item.get('reviewPolicy', 'review'), 'candidates': []}
+        for candidate in item.get('candidates') or []:
+            files = []
+            for url, expected in media_bindings(candidate['media'], candidate.get('sha256')):
+                try:
+                    result = file_status(url_path(url, root, entry, config.get('port')), expected)
+                except (ValueError, OSError):
+                    result = {'status': 'outside-project-or-nonlocal'}
+                files.append({'url': url, **result})
+            row['candidates'].append({'candidateId': candidate['id'], 'source': source_status(root, candidate.get('source')), 'media': files})
+        rows.append(row)
+    candidates = [c for row in rows if row['policy'] == 'review' for c in row['candidates']]
+    counts = {'referenceItems': sum(row['policy'] == 'reference' for row in rows),
+              'reviewCandidates': len(candidates),
+              'sourceIssues': sum(c['source']['status'] != 'match' for c in candidates),
+              'mediaIssues': sum(any(f['status'] != 'match' for f in c['media']) for c in candidates),
+              'baselineRefIssues': sum(ref['status'] != 'match' for ref in refs)}
+    if (entry / MANIFEST).read_bytes() != raw or load_config(entry) != (config, root):
+        raise ValueError('review entry changed during diagnosis')
+    return {'readOnly': True, 'manifestSha256': digest(raw), 'baseline': baseline, 'baselineRefs': refs,
+            'counts': counts, 'items': rows}
 
 
 def preflight(entry, feedback_path):
@@ -900,7 +985,7 @@ def main():
     prep.add_argument('--root', required=True); prep.add_argument('--entry', default='deliveries/entries/review'); prep.add_argument('--manifest'); prep.add_argument('--report'); prep.add_argument('--scope'); prep.add_argument('--round'); prep.add_argument('--baseline'); prep.add_argument('--language')
     prep.add_argument('--platform', choices=['windows', 'posix'], default='windows' if os.name == 'nt' else 'posix')
     prep.add_argument('--port', type=int); prep.add_argument('--idle-seconds', type=int, default=900)
-    for name in ('open', 'serve', 'preflight'):
+    for name in ('open', 'serve', 'preflight', 'diagnose'):
         sub = subs.add_parser(name); sub.add_argument('--entry', required=True)
         if name == 'open': sub.add_argument('--no-browser', action='store_true')
         if name == 'serve': sub.add_argument('--config-sha256')
@@ -925,6 +1010,7 @@ def main():
         elif args.command == 'open': open_entry(Path(args.entry).resolve(), args.no_browser)
         elif args.command == 'serve': serve(Path(args.entry).resolve(), args.config_sha256)
         elif args.command == 'preflight': return int(preflight(Path(args.entry).resolve(), Path(args.feedback)))
+        elif args.command == 'diagnose': print(json.dumps(diagnose(Path(args.entry).resolve()), ensure_ascii=False, indent=2))
         else:
             if bool(args.entry) == bool(args.root and args.report) or bool(args.root) != bool(args.report):
                 raise ValueError('supply --entry or both --root and --report')

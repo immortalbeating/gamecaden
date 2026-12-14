@@ -150,6 +150,30 @@ class ReceiptStorage(unittest.TestCase):
                 self.assertEqual(decode.call_count, 1181)
             self.assertEqual(len(storage._settled_receipts), 1181)
 
+    def test_allocation_scan_warms_only_verified_metadata_and_rechecks_bytes(self):
+        request = self.task_create()
+        response = self.run_request(request)
+        store = self.store()
+        with patch.object(storage, '_settled_receipts', storage.OrderedDict()), \
+                patch.object(storage, 'decode_receipt', wraps=storage.decode_receipt) as decode:
+            self.assertEqual(store.allocation_ids(), {response['receipt']['allocations'][0]['ref']['id']})
+            self.assertEqual(store.pending(), [])
+            self.assertEqual(decode.call_count, 1)
+            filesystem_path(store.path(request['request_id'])).write_bytes(b'{}')
+            with self.assertRaises(WorkflowError):
+                store.pending()
+
+    def test_handoff_checks_planning_once_and_rechecks_before_commit(self):
+        refs = [{"id": "T-001"}, {"id": "T-002"}]
+        payload = {"record_type": "handoff", "metadata": {"title": "Resume",
+                   "snapshot_scope": "Current delivery", "source_refs": refs}, "body": "# Snapshot"}
+        original = Store.pending
+        with patch.object(Store, 'pending', autospec=True, side_effect=original) as pending:
+            self.run_request(self.request("record.create", payload, []))
+            self.assertEqual(pending.call_count, 2)
+            self.run_request(self.request("record.read", {"target": refs[0]}))
+            self.assertEqual(pending.call_count, 3)
+
     def large_request(self):
         request = self.task_create()
         request['payload']['body'] = 'Anonymous repeated material 中文.\n' * 5000

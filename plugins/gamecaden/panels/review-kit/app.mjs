@@ -68,6 +68,7 @@ function normalize(manifest, base) {
   for (const raw of manifest.items || []) {
     if (!raw.id || seen.has(raw.id)) throw new Error(`Missing or duplicate item id: ${raw.id}`);
     seen.add(raw.id);
+    if (raw.reviewPolicy !== undefined && raw.reviewPolicy !== 'reference') throw new Error(`Invalid review policy: ${raw.id}`);
     const candidateIds = new Set();
     const candidates = (raw.candidates || []).map(c => {
       if (!c.id || candidateIds.has(c.id)) throw new Error(`Missing or duplicate candidate id: ${raw.id}/${c.id}`);
@@ -289,7 +290,7 @@ function startApp(model, t, manifestSha, boundLink) {
         <div class="queue-head">
           <input class="field" type="search" data-act="search" autocomplete="off" aria-label="${esc(t.search)}" placeholder="${esc(t.search)}">
           <select class="field" data-act="group" autocomplete="off" aria-label="${esc(t.allGroups)}"><option value="all">${esc(t.allGroups)}</option>${model.groups.map(g => `<option value="${esc(g.id)}">${esc(g.label || g.id)}</option>`).join('')}</select>
-          <div class="seg" data-act="status">${['all', 'open', 'accept', 'revise', 'reject', 'issues'].map(s => `<button type="button" data-value="${s}" ${pressed(s === 'all')}>${esc(t['filter' + s[0].toUpperCase() + s.slice(1)])}</button>`).join('')}</div>
+          <div class="seg" data-act="status">${['all', 'open', 'accept', 'revise', 'reject', 'issues', ...(items.some(i => i.reviewPolicy === 'reference') ? ['reference'] : [])].map(s => `<button type="button" data-value="${s}" ${pressed(s === 'all')}>${esc(t['filter' + s[0].toUpperCase() + s.slice(1)])}</button>`).join('')}</div>
           <div class="queue-tools"><span class="mono queue-count"></span><button type="button" class="link-btn" data-act="run-all">${esc(t.runAllChecks)}</button></div>
         </div>
         <div class="queue-list" tabindex="-1"><div class="spacer-box"></div></div>
@@ -396,7 +397,10 @@ function startApp(model, t, manifestSha, boundLink) {
     const candidate = entry ? item.candidates.find(c => c.id === entry.candidateId) : candidateOf(item);
     return draftState(entry, candidate && { ...candidate, verification: verificationFor(item, candidate) }, sessionId);
   }
-  const decisionOf = item => { const { entry, stale, pending } = entryState(item); return entry && !stale && !pending ? (item.question ? (entry.answer?.kind === 'revise' ? 'revise' : entry.answer ? 'accept' : null) : entry.decision) : null; };
+  const isReference = item => item.reviewPolicy === 'reference';
+  const reviewable = items.filter(item => !isReference(item));
+  const sourceValid = source => source && typeof source.path === 'string' && source.path.trim() && !/[\x00-\x1f]/.test(source.path) && !/^(?:[a-z]:|[\\/])/i.test(source.path) && !source.path.split(/[\\/]/).includes('..') && typeof source.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(source.sha256);
+  const decisionOf = item => { if (isReference(item)) return null; const { entry, stale, pending } = entryState(item); return entry && !stale && !pending ? (item.question ? (entry.answer?.kind === 'revise' ? 'revise' : entry.answer ? 'accept' : null) : entry.decision) : null; };
 
   function adoptSavedDraft(stored, externalChanges) {
     if (externalChanges) {
@@ -446,7 +450,7 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function mutate(item, change, record = true) {
     const candidate = candidateOf(item);
-    if (!canEdit(item)) return;
+    if (isReference(item) || !canEdit(item)) return;
     if (item.question) {
       if (record) ui.undo.push({ id: item.id, before: clone(draft.entries[item.id]) });
       const existing = draft.entries[item.id];
@@ -499,6 +503,8 @@ function startApp(model, t, manifestSha, boundLink) {
     if (f.group !== 'all' && item.group !== f.group) return false;
     if (f.q && !item.search.includes(f.q)) return false;
     if (f.status === 'all') return true;
+    if (f.status === 'reference') return isReference(item);
+    if (isReference(item)) return false;
     if (f.status === 'issues') return ['fail', 'warn', 'error'].includes(checkStatus(item));
     const decision = decisionOf(item);
     return f.status === 'open' ? !decision : decision === f.status;
@@ -511,6 +517,7 @@ function startApp(model, t, manifestSha, boundLink) {
   const verificationFor = (item, candidate = candidateOf(item)) =>
     candidate?.checkResult && candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
   function canEdit(item) {
+    if (isReference(item)) return false;
     if (item.question) return matches(item);
     const verification = verificationFor(item);
     return Boolean(verification && verification.state !== 'failed' && matches(item));
@@ -582,7 +589,7 @@ function startApp(model, t, manifestSha, boundLink) {
     const check = checkStatus(item);
     const questionDecision = item.question && entry?.answer ? `<span class="dot ${entry.answer.kind === 'revise' ? 'revise' : 'accept'}"></span>` : '';
     if (item.question) return stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : questionDecision;
-    const decision = stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : entry?.decision ? `<span class="dot ${entry.decision}" title="${esc(t[entry.decision])}"></span>` : '';
+    const decision = isReference(item) ? '' : stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : entry?.decision ? `<span class="dot ${entry.decision}" title="${esc(t[entry.decision])}"></span>` : '';
     const checkDot = check && check !== 'pass' && check !== 'info' ? `<span class="dot ${check}" title="${esc(t.checks)}: ${esc(t[check] || check)}"></span>` : '';
     return checkDot + decision;
   }
@@ -606,7 +613,7 @@ function startApp(model, t, manifestSha, boundLink) {
         ? `<div class="group-head" style="top:${r.top}px">${esc(r.label)}</div>`
         : `<div class="row${ui.current === r.item ? ' active' : ''}" style="top:${r.top}px" data-index="${r.item.index}" tabindex="${focusItem === r.item ? '0' : '-1'}" role="button" aria-current="${ui.current === r.item}">
             ${thumb(r.item)}
-            <div style="min-width:0"><div class="name">${esc(r.item.title || r.item.id)}</div><div class="sub">${esc(r.item.subtitle || r.item.id)}</div></div>
+            <div style="min-width:0"><div class="name">${esc(r.item.title || r.item.id)}${isReference(r.item) ? ` · ${esc(t.filterReference)}` : ''}</div><div class="sub">${esc(r.item.subtitle || r.item.id)}</div></div>
             <div class="marks">${marks(r.item)}</div>
           </div>`).join(''));
       if (queueFocused && !list.contains(document.activeElement)) $('.row[tabindex="0"]', list)?.focus({ preventScroll: true });
@@ -699,7 +706,7 @@ function startApp(model, t, manifestSha, boundLink) {
   const visual = kind => ['sprite', 'image', 'layers', 'tilemap'].includes(kind);
   function currentAnnotations() {
     const item = ui.current, { entry, stale } = entryState(item);
-    return entry && !item.question && !stale && entry.candidateId === candidateOf(item)?.id ? entry.annotations : [];
+    return entry && !isReference(item) && !item.question && !stale && entry.candidateId === candidateOf(item)?.id ? entry.annotations : [];
   }
 
   function renderStage() {
@@ -1004,12 +1011,12 @@ function startApp(model, t, manifestSha, boundLink) {
   function renderQuestionInspector(item) {
     const { entry, stale } = entryState(item);
     const answer = stale ? null : entry?.answer;
-    const disabled = matches(item) ? '' : 'disabled';
+    const disabled = matches(item) && !isReference(item) ? '' : 'disabled';
     const options = item.question.options.map((option, index) =>
       `<option value="${index}" ${answer?.kind === 'choose' && answer.option === option ? 'selected' : ''}>${esc(option)}</option>`).join('');
     updateSurface(inspector, `
       <section class="section">
-        ${stale ? `<div class="notice">${esc(t.stale)}</div>` : ''}
+        ${isReference(item) ? `<div class="notice">${esc(t.referenceNotice)}</div>` : stale ? `<div class="notice">${esc(t.stale)}</div>` : ''}
         <h3>${esc(t.review)}</h3>
         <div class="decisions question-decisions">
           ${item.question.position.trim() ? `<button type="button" class="decision accept" data-answer="keep" ${disabled} ${pressed(answer?.kind === 'keep')}>${esc(t.questionKeep)}</button>` : ''}
@@ -1033,7 +1040,7 @@ function startApp(model, t, manifestSha, boundLink) {
     const verification = verificationFor(item, candidate);
     const visible = matches(item);
     const ready = verification && verification.state !== 'failed' && visible;
-    const live = entry && !stale && ready && entry.candidateId === candidate.id ? entry : null;
+    const live = !isReference(item) && entry && !stale && ready && entry.candidateId === candidate.id ? entry : null;
     const decision = live?.decision || null;
     const meta = [];
     meta.push([t.kind, media.kind]);
@@ -1051,10 +1058,11 @@ function startApp(model, t, manifestSha, boundLink) {
         <div><h2 class="item-title">${esc(item.title || item.id)}</h2><div class="item-sub mono">${esc(item.id)}${candidate.label ? ` · ${esc(candidate.label)}` : ''}</div></div>
         ${item.tags?.length ? `<div class="tags">${item.tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
         ${item.description ? `<div class="muted">${esc(item.description)}</div>` : ''}
-        ${stale && verification?.state !== 'failed' && verification ? `<div class="notice">${esc(t.stale)}</div>` : ''}
+        ${isReference(item) ? `<div class="notice">${esc(t.referenceNotice)}</div>` : !sourceValid(candidate.source) ? `<div class="notice" role="status">${esc(t.sourceWarning)}</div>` : ''}
+        ${!isReference(item) && stale && verification?.state !== 'failed' && verification ? `<div class="notice">${esc(t.stale)}</div>` : ''}
         ${!visible ? `<div class="notice" role="status">${esc(t.filteredItem)}</div>` : !ready ? `<div class="notice" role="status">${esc(verification ? t.bindingFailed : t.bindingPending)}</div>` : verification.state === 'unbound' ? `<div class="notice">${esc(t.bindingUnbound)}</div>` : ''}
       </section>
-      <section class="section" data-section="decision">
+      ${!isReference(item) ? `<section class="section" data-section="decision">
         <h3>${esc(t.review)} · ${esc(candidate.label || candidate.id)}${decision ? `<button type="button" class="link-btn" data-act="clear">${esc(t.clear)}</button>` : ''}</h3>
         <div class="decisions">
           <button type="button" class="decision accept" data-decision="accept" ${ready ? '' : 'disabled'} ${pressed(decision === 'accept')}>${icon('check')}${esc(t.accept)}<kbd>A</kbd></button>
@@ -1065,7 +1073,8 @@ function startApp(model, t, manifestSha, boundLink) {
         <div class="tags">${aspectsFor(item).map(([id, label]) => `<button type="button" class="aspect" data-aspect="${esc(id)}" ${ready ? '' : 'disabled'} ${pressed(live?.aspects.includes(id))}>${esc(label)}</button>`).join('')}</div>
         <textarea data-act="note" ${ready ? '' : 'readonly'} placeholder="${esc(t.notePlaceholder)}">\n${esc(note || '')}</textarea>
       </section>
-      ${visual(media.kind) && annotatable(media) ? `<section class="section" data-section="annotations">
+      ` : ''}
+      ${!isReference(item) && visual(media.kind) && annotatable(media) ? `<section class="section" data-section="annotations">
         <h3>${esc(t.annotations)} <span class="mono faint">${(live?.annotations || []).length}</span></h3>
         <div class="notes">${(live?.annotations || []).map((n, i) => `
           <div class="note">
@@ -1103,9 +1112,9 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function renderTopbar() {
     if (!inspector.isConnected) return;
-    const decided = items.filter(i => decisionOf(i)).length;
-    $('.progress .bar span', app).style.width = `${items.length ? (decided / items.length) * 100 : 0}%`;
-    $('.progress .count', app).textContent = `${decided}/${items.length}`;
+    const decided = reviewable.filter(i => decisionOf(i)).length;
+    $('.progress .bar span', app).style.width = `${reviewable.length ? (decided / reviewable.length) * 100 : 0}%`;
+    $('.progress .count', app).textContent = `${decided}/${reviewable.length}`;
     const state = $('.draft-state', app);
     state.classList.toggle('unavailable', !storageOk || storageConflict);
     state.classList.toggle('conflict', storageConflict);
@@ -1116,6 +1125,7 @@ function startApp(model, t, manifestSha, boundLink) {
   // ---------- export ----------
   function feedback(observations) {
     const entries = items.flatMap(item => {
+      if (isReference(item)) return [];
       const entry = draft.entries[item.id];
       if (!entry) return [];
       if (item.question) return [{ itemId: item.id, answer: entry.manifestSha256 === manifestSha ? entry.answer : null, note: entry.note || '' }];
@@ -1206,6 +1216,7 @@ function startApp(model, t, manifestSha, boundLink) {
       }
       const queue = [];
       for (const item of items) {
+        if (isReference(item)) continue;
         const entry = draft.entries[item.id];
         if (!entry) continue;
         const candidate = item.candidates.find(c => c.id === entry.candidateId);
@@ -1543,6 +1554,10 @@ function startApp(model, t, manifestSha, boundLink) {
       const withheld = [];
       data.entries = data.entries.filter(entry => {
         const item = items.find(row => row.id === entry.itemId);
+        if (item && !item.question && !sourceValid(entry.source)) {
+          withheld.push(`${entry.itemId}: ${t.sourceWarning}`);
+          return false;
+        }
         if (item?.question && entryState(item).stale) {
           withheld.push(`${entry.itemId}: ${t.stale}`);
           return false;
