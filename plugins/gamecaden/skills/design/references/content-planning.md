@@ -1,6 +1,22 @@
 # Content planning and production coverage
 
-Use the relevant section when defining a version's content, finding gaps in a batch, or preparing promotional assets. Start from the requested outcome and the project's [adopted sources](../../../shared/workspace.md#entry-point-bodies-and-host-sections). A roster, configuration query, annotated design or short Task section can already answer the question.
+Use the relevant section when designing variation, defining a version's content, finding gaps in a batch, or preparing promotional assets. Start from the requested outcome and the project's [adopted sources](../../../shared/workspace.md#entry-point-bodies-and-host-sections). A roster, configuration query, annotated design or short Task section can already answer the question.
+
+## Variety in play
+
+Choose what players should recognize and what they should experience differently. [Kate Compton discusses perceptible differences in generated content](https://galaxykate.com/blog/generator.html). The same question helps with authored sets.
+
+Suppose a second market needs to feel different from the first. Keep the stalls and compare possible changes against the brief.
+
+| Aim | Small change to try | What to observe |
+|---|---|---|
+| A distinct neighborhood | Change the canopy silhouettes, materials and street sounds. | Can players recognize which market they entered at play scale? Familiar navigation may help here. |
+| A different route decision | Let players see tomorrow's shipment from the long way around. | Does the information arrive before an order locks? When would someone take the detour or skip it? |
+| A changing community | Let a vendor recall a prior favor, with a different greeting for a first meeting. | Can either history occur on the intended route? Do returning players connect the greeting to their earlier choice? |
+
+Compare what a player could see, choose or learn across the relevant visits, histories or runs. If the new option exists only in a catalogue, trace its conditions and [where it enters play](#content-inventory) before producing more variants. Repetition can support practice, recognition or calm. If that is the goal, preserve the stable parts.
+
+For [generated selections](systems-and-progression.md#random-rules-and-generation-constraints), compare what survives the filters. Suppose a batch contains four open markets and four covered ones. All four open markets pass clearance checks but only one covered market passes. Four of the five survivors are open. If the game draws uniformly from that set, open markets now have an 80% chance. Inspect the rejected layouts and actual selection rules before adjusting weights. Distinct files, distinct choices and the variety a player encounters across a run answer different questions.
 
 ## Content inventory
 

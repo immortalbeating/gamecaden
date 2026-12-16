@@ -4,10 +4,12 @@ Use this reference for UI unification, reusable UI design, family-based producti
 
 ## When to apply
 
-- A request to unify UI appearance/interaction or design a coherent UI system includes organizing suitable families; proactively establish the arrangement within that request without waiting for the user to name this method.
-- Existing applicable families are the default inputs for related UI work. Reuse their definitions, components and supported variants.
-- When actual duplication, style drift or inconsistent behavior suggests family organization, explain the concrete conflict and propose the smallest useful correction. Establish local reusable arrangements within authorized work; changes to accepted direction or unrelated interfaces retain original scope and change rules.
-- A local edit with sufficient existing design continues directly. Simple interfaces can use existing themes/components; family organization grows with actual consumers rather than becoming a prerequisite for every UI change.
+Identify what needs to agree across the affected interfaces and which differences are intentional. Reuse applicable project definitions, components and supported variants. Keep adopted family rules and deliver any explicitly requested family design.
+
+- **Shared behavior only.** If a map, inventory and in-world terminal must all return focus to the invoking control, the existing navigation policy may cover all three. Fix the responsible handler and exercise each affected return path. Their appearances can stay independent.
+- **New or unified interface system.** When the goal is a coherent set of screens, proactively choose the smallest shared theme, component or family arrangement that covers them. Show what stays consistent and which variants the actual screens need, even before duplicates appear.
+- **Repeated design or drift.** If pages repeatedly implement the same states with conflicting behavior or styles, find the responsible definition. Default to a shared component, theme or family where it resolves the conflict. Establish the smallest useful arrangement within scope, including which variants callers can select.
+- **Local change.** Continue directly when the existing design covers the edit. Revisit the shared definition if the same override keeps recurring.
 
 Unselected directions remain candidates. Reuse the [adopted visual grounds](../skills/design/references/game-deliverables.md#visual-direction), decisions and applicability of existing sources; arranging candidates does not grant them production authority or require a new universal approval round.
 

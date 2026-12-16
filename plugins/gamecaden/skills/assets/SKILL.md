@@ -60,7 +60,7 @@ When a candidate comparison would help the user decide, follow [project tool rem
 <a id="5-按原承诺交付或接入"></a>
 ## 5. Deliver or integrate against original commitments
 
-For candidate/content-package-only goals, deliver corresponding files, previews, checks and remaining limits, closing under their own conditions. For runtime integration, check current version and allowed scope, then use [develop](../develop/SKILL.md) for actual consumer wiring and runtime checks; delivering material directories cannot replace game outcomes.
+For candidate or content packages, deliver the files, previews needed for the agreed review, checks and remaining limits. For runtime integration, check the current version and allowed scope, then use [develop](../develop/SKILL.md) for actual consumer wiring and runtime checks. A preview alone cannot establish integration.
 
 Handoff uses the same Task: content identity/version, effective inputs/acceptance scope, concrete consumers, delivery files/manifest, check evidence, integration arrangements and unresolved issues. Handle new production versions, local rejection or partial integration under asset handoff conventions, retaining valid history.
 

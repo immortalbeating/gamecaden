@@ -2,9 +2,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'plugins/gamecaden/scripts'))
-from skill_entry_checks import validate_skill_entries
+from skill_entry_checks import _LINK, _anchors, _prose, validate_skill_entries
 
 
 class SkillEntryChecksTest(unittest.TestCase):
@@ -85,6 +86,36 @@ class SkillEntryChecksTest(unittest.TestCase):
         entries = [package / 'SKILL.md', *sorted((package / 'skills').glob('*/SKILL.md'))]
         self.assertEqual(len(entries), 9)
         validate_skill_entries(package, entries)
+
+    def test_reference_paths_and_section_links(self):
+        """Follow local guidance links beyond the first Skill entry."""
+        package = Path(__file__).resolve().parents[1] / 'plugins/gamecaden'
+        documents = {p: p.read_text(encoding='utf-8-sig') for p in package.rglob('*.md')}
+        anchors = {p: _anchors(body) for p, body in documents.items()}
+        edges = {p: set() for p in documents}
+        for source, body in documents.items():
+            for match in _LINK.finditer(_prose(body)):
+                url = urlsplit(match[1] or match[2])
+                if url.scheme or url.netloc:
+                    continue
+                target = (source.parent / unquote(url.path)).resolve() if url.path else source
+                if target.suffix.lower() != '.md':
+                    continue
+                location = f'{source.relative_to(package)} -> {match[0]}'
+                self.assertTrue(target in documents, location)
+                if url.fragment:
+                    self.assertTrue(unquote(url.fragment) in anchors[target], location)
+                edges[source].add(target)
+
+        reachable = set()
+        pending = [package / 'SKILL.md']
+        while pending:
+            current = pending.pop()
+            if current not in reachable:
+                reachable.add(current)
+                pending.extend(edges[current] - reachable)
+        for reference in [*package.glob('skills/*/references/*.md'), *package.glob('shared/*.md')]:
+            self.assertTrue(reference in reachable, f'No guidance path to {reference.relative_to(package)}')
 
 
 if __name__ == '__main__':

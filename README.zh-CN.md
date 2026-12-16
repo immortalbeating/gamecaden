@@ -2,7 +2,13 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前版本为 **0.5.4**。原账号地址保留 GitHub 兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.6.0**。原账号地址保留 GitHub 兼容跳转。
+
+**0.6.0 的设计案例** 从[预期的玩家体验](plugins/gamecaden/skills/design/references/core-gameplay.md)出发，比较不同的实现思路。设计新区域时，[关卡与路线案例](plugins/gamecaden/skills/design/references/levels-and-routes.md)讨论玩家怎样认路、通过障碍，以及环境变化后怎样返回。扩充内容之前，可以先比较[玩家实际遇到的变化](plugins/gamecaden/skills/design/references/content-planning.md#variety-in-play)。
+
+[经济与成长](plugins/gamecaden/skills/design/references/economy-and-growth.md)讨论购买时机、离线进度、流派组合与奖励等待。场景拥挤、菜单变化或声音互相干扰时，可以参考[游戏中的美术、界面与声音](plugins/gamecaden/skills/design/references/art-ui-and-audio.md)。
+
+其他专题包括[动作与战斗节奏](plugins/gamecaden/skills/design/references/actions-and-encounters.md)、[操作、镜头与反馈](plugins/gamecaden/skills/design/references/controls-and-feedback.md)、[动作时序](plugins/gamecaden/skills/design/references/motion-production-inputs.md#resampling-an-event)和[游戏平衡](plugins/gamecaden/skills/design/references/systems-and-progression.md#balance-and-selection)。按需选用，项目原有约定决定需要验证的结果。
 
 0.5.4 支持从总览定位无效记录并查看字段错误，交付预检单独显示图谱状态。评审页新增只读资料分类和按需证据核对。更新已有项目时保留原交付内容、草稿地址和本地适配。
 

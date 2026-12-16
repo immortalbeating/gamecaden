@@ -24,6 +24,14 @@ English is the authoritative development and maintenance language for code inter
 
 The toolkit's authoring language is separate from the user's material language. New project documents default to the user's current language unless explicitly chosen otherwise; localize headings, labels, table headers, prompts, and prose, retaining executable identifiers. Maintain existing documents in their language unless conversion is requested. The [workspace language convention](plugins/gamecaden/shared/workspace.md#6-language-preferences) is authoritative. Avoid parsers that require one natural language's headings. Preserve UTF-8 content, Unicode titles, and original record identities; localized fixtures test compatibility rather than define an English-only output format.
 
+## Maintaining game development guidance
+
+Start with a decision that could go wrong and the consequence a player or producer could observe. Check the [existing guidance](plugins/gamecaden/profiles/README.md#purpose-and-rule-inclusion) and the route from the responsible Skill. A better pointer or one counterexample may resolve the problem.
+
+Keep required outcomes separate from possible methods. For a technique, explain why it helps, when it could hurt and what observation would change the recommendation. Cite the specific mechanism or practice that informed it. Keep project-specific values and unconfirmed lessons in their original scope.
+
+To assess a change, compare the same task with and without it. Include a nearby case where the technique would be wrong. Look for missed obligations, unnecessary work and better decisions. If both versions already handle the problem, consider trimming the addition. The [anonymous requests](tests/gameplay-decisions.md) are examples for maintainers, outside the plugin.
+
 ## Contributions and releases
 
 `main` holds checked public versions; unfinished development uses separate branches. Increase the version when plugin content changes and synchronize all three manifests. Released tags and same-version packages are immutable. Default-branch users receive changes through update commands; pinned-tag users choose the next version explicitly.

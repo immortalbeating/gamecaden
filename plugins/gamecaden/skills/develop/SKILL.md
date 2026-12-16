@@ -33,7 +33,7 @@ Use sufficient executable design directly. Return to relevant [design](../design
 
 For formal production inputs, cross-system relationships or integration conditions, check matching [material responsibilities](../../shared/material-requirements.md#domain-triggers). Read known original sources directly; use [derived views](../../shared/source-reading.md) when cross-record discovery or an overview is needed, then read back sources. Local changes check related conditions only.
 
-For bugs, key unknowns, repeated failures, parallel/isolation needs or interruption recovery, read corresponding [Execution and recovery](references/execution-and-recovery.md) parts.
+For changes to movement response, action timing or encounter pressure, select the affected [game checks](../verify/references/game-checks.md#1-different-evidence-proves-different-things). For bugs, key unknowns, repeated failures, parallel work, isolation or interruption recovery, read the matching [execution and recovery](references/execution-and-recovery.md) guidance.
 
 <a id="3-实现完整的可观察路径"></a>
 ## 3. Implement complete observable paths
@@ -42,7 +42,7 @@ Connect inputs, state, content/data, consumers and results along actual triggers
 
 For changes to runtime composition, dependencies or lifetimes, including new wiring from edited content, apply [structural ownership](../../profiles/references/structure-contract.md) and the matching engine or platform topic. Use the actual declarations and instances to check the affected relationships.
 
-For reusable UI components or shared UI style/interaction changes, apply [UI families](../../shared/ui-families.md#production-and-implementation) to actual resources, behavior and consumers, inspecting existing implementations first.
+For shared UI changes, inspect the responsible handler, component or style and its consumers. Use [UI families](../../shared/ui-families.md#when-to-apply) where reuse or drift calls for a shared definition.
 
 With integration risks, first connect real paths that verify them, then expand remaining commitments; a successful small segment does not reduce complete goals. Complete ordinary explicit changes directly without unrelated abstractions, repository-wide refactoring or fixed-granularity steps in advance.
 

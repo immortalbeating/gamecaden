@@ -45,9 +45,13 @@ For cross-scene, shared-state, lifecycle or multi-system interface design, read 
 
 Read sufficient original inputs directly for gameplay, character, map, UI, feedback, save or production-input changes. When choosing material forms or production specifications, follow [material selection](../../shared/material-requirements.md#selecting-materials-and-specifications), then read the matching domain and detailed branch. Reuse sufficient, unchanged inputs directly. Use [derived views](../../shared/source-reading.md) when source discovery or an overview needs them, then read back originals.
 
-For a version or batch whose coverage needs establishing, [compare the intended set with actual uses](references/content-planning.md). For interacting rules, random outcomes or progression across several steps, consult the relevant [system and progression cases](references/systems-and-progression.md).
+Choose the example closest to the decision. For a new loop, weak choices, pacing or learning, see [player experience](references/core-gameplay.md). For prices, growth thresholds, offline progress, build choices or reward droughts, see [economy and growth](references/economy-and-growth.md). For settlement order, selection bias, random rules or progression paths, see [system interactions](references/systems-and-progression.md).
 
-For UI unification, reusable UI design or evidenced cross-interface drift, apply [UI families](../../shared/ui-families.md) within current scope, proactively organizing the arrangement when the requested outcome includes it.
+For level layout, finding the way, shortcuts or pacing across branches, use [levels and routes](references/levels-and-routes.md). For content that feels alike, compare [what varies in play](references/content-planning.md#variety-in-play). For version or batch coverage, [compare the intended set with actual uses](references/content-planning.md#content-inventory).
+
+For movement feel, input timing, camera framing and lost or competing cues, use [controls and feedback](references/controls-and-feedback.md). For new moves, combos, impact, enemy groups or boss phases, use the relevant [action or encounter case](references/actions-and-encounters.md). For motion, distinguish [unclear poses](references/motion-production-inputs.md#weak-or-unclear-actions) from [retimed events](references/motion-production-inputs.md#resampling-an-event).
+
+For art direction in play, HUD priorities, changing lists, mixing or music transitions, see [art, interfaces and sound](references/art-ui-and-audio.md). For UI unification, reuse or drift, [identify the shared behavior or appearance](../../shared/ui-families.md#when-to-apply). Retain intentional differences and use the existing owner when it covers the request.
 
 Define responsibilities, inputs/outputs and key relationships, then choose text, diagrams or data. Cite explicit versions of existing materials that fulfill responsibilities; diagrams and text explain what is effective, illustrative or awaiting verification.
 

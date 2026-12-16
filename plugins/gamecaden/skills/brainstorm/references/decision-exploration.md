@@ -6,7 +6,7 @@ Read for open gameplay or solution selection, explicit requests for continuous i
 <a id="看清当前分歧"></a>
 ## Understand the current disagreement
 
-First explain the result users want, then examine whether the proposed solution actually achieves it. For example, highly automated gameplay still needs to explain where players make meaningful choices; compact experiences and large-scale long-term content also need explicit respective scopes, rather than being listed as parallel features alone.
+First explain the result users want, then examine whether the proposed solution can produce it. For an open gameplay direction, [compare concrete moments of play](../../design/references/core-gameplay.md#from-an-idea-to-play). Automation might preserve planning, remove busywork or make watching a system the attraction. Check which experience the project values before adding decisions. If short sessions and a long campaign are both goals, distinguish what fits in one sitting from what carries over.
 
 Confirm facts from relevant sources: adopted rules, actual code/content, target platforms and consumers. Treat judgments lacking evidence as assumptions; avoid disguising unknowns as infeasibility or claiming there are no costs to accommodate users.
 
@@ -16,6 +16,9 @@ Confirm facts from relevant sources: adopted rules, actual code/content, target 
 Select angles that change the current solution, rather than asking every item:
 
 - When players see results on normal paths, and what happens on failure or retry.
+- For a new move or encounter, [compare what players can commit to, interrupt or respond to](../../design/references/actions-and-encounters.md). A deliberate commitment and an immediate reversal can serve different goals.
+- For an area, compare [what the player discovers on each route](../../design/references/levels-and-routes.md#shaping-a-route). For more content, identify [what should change between visits](../../design/references/content-planning.md#variety-in-play).
+- For growth, compare [what players can do before and after an upgrade](../../design/references/economy-and-growth.md#growth-and-difficulty). For a presentation direction, try [one moment in context](../../design/references/art-ui-and-audio.md#from-art-direction-to-a-scene).
 - Whether two goals compete for the same input, screen space, state owner or production resources.
 - Whether new content needs consumers, data or sustained maintenance absent from the original solution.
 - Whether current design depends on an unselected direction or treats illustrations/candidates as established contracts.

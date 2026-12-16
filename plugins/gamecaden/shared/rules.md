@@ -3,7 +3,7 @@
 
 Read this when adopting a project, forming a design, or when implementation/verification identifies new engine or domain impacts. Use a shared rule-selection mechanism rather than copying rule bodies into every Skill.
 
-Rules help AI make better game-design, engineering, content, and verification judgments from effective development experience and standards. Following the [profile inclusion principles](../profiles/README.md), distinguish reliable grounds, current applicability, and candidate inferences. General guidance can prevent known detours early, while specific requirements are still triggered by the current goal and real objects. Market context or platform examples cannot expand the support scope on their own.
+Select experience by the decision at hand. A genre suggests where to look. The mechanic, player goal and uncertainty determine which advice transfers. A published example can explain a technique without establishing a project requirement or adding a supported platform.
 
 <a id="1-按当前工作选择来源"></a>
 ## 1. Select Sources for Current Work
@@ -17,7 +17,7 @@ Select portions matching the current scope from the following sources rather tha
 - Engines/frameworks/platforms: select by actual runtime root, confirmed version, and target; browser targets may combine Phaser, Three.js, or browser outputs of engines such as Godot/Unity/Cocos Creator. For other targets, check actual runtime/build conditions and reliable sources; collect preview and actual-delivery evidence separately.
 - Project standards: currently effective specific conventions, adopted references, and applicable rules derived from historical issues.
 
-When selecting or changing a design, production or implementation approach, use the current objects, actions and consumers to locate matching [project experience](notes.md#locate-relevant-experience). Follow known source references or the maintained experience entry, read the matching lessons and check applicability; reuse valid context already read.
+When choosing an approach, follow matching [project experience](notes.md#locate-relevant-experience) for the affected objects and consumers. Reuse valid grounds already read. If plausible causes call for different fixes, look for an observation that distinguishes them before adopting a remedy. A counterexample can narrow the advice without changing the goal.
 
 When a Godot game includes an HTML approval panel, select rules separately for the game and panel; do not identify a side tool as the main game engine. If a new project has no selected engine yet, use only common and confirmed domain requirements to compare options; do not record future options as adopted profiles.
 

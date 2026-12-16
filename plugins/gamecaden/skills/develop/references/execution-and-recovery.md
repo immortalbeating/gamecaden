@@ -8,6 +8,14 @@ Read matching situations only; explicit local changes do not need a complete rou
 
 Establish the actual failure entrypoint, expected/actual differences and reproduction evidence or evidence locating divergence. Use reliable existing localization directly, without recreating known faults for process alone.
 
+When playback or refresh interrupts clicks or focus, [reproduce the press and release across the update](../../design/references/controls-and-feedback.md#presses-during-a-refresh). For movement, missed actions, late reveals or obscured signals, [compare input, decision and response](../../design/references/controls-and-feedback.md).
+
+If a route fails only from one approach, compare [clearance along the maneuver](../../design/references/levels-and-routes.md#scale-and-clearance) or [state after a retry](../../design/references/levels-and-routes.md#shortcuts-and-retries). If only some layouts fail, [replay the affected generation steps](../../design/references/systems-and-progression.md#random-rules-and-generation-constraints).
+
+For an unexpected purchase, trace [the selected item through a refresh](../../design/references/art-ui-and-audio.md#focus-when-a-list-changes) and [the committed cost](../../design/references/systems-and-progression.md#mechanic-interactions). For a reward loop, check [what can retrigger it](../../design/references/economy-and-growth.md#builds-and-combinations).
+
+If the next move fires twice or out of order, [trace the handoff](../../design/references/actions-and-encounters.md#commitment-and-follow-ups). For slow motion that leaks across pause or retry, check [overlapping pauses](../../design/references/actions-and-encounters.md#overlapping-pauses). For converted motion, [check event timing](../../design/references/motion-production-inputs.md#resampling-an-event).
+
 Start with the most likely verifiable cause. After trial repair, reverify through a path exposing the original issue and check affected neighboring behavior. Restored compilation proves only compilation repair; passing tests must correspond to current commitments.
 
 When successive trial repairs make no progress or new evidence overturns assumptions, retain the situation and failure facts, and relocate boundaries. Defects in shared state, callbacks, async completion, repeated subscriptions, lifecycle and save restoration need neighboring entrypoints of the same state owner checked; expand investigation only with such signals.

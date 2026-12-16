@@ -2,7 +2,9 @@
 
 # General Installation Compatibility and Validation Scope
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is 0.5.4. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.6.0. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+
+Version 0.6.0 expands the optional design references and their links from the existing responsibilities. Projects using 0.5.4 retain the same record, receipt and panel formats. Refresh the host package and any version or digest pins. Existing game content and review decisions stay in place.
 
 Version 0.5.4 preserves existing workflow and receipt formats. Update both review clients and hosts before declaring `reviewPolicy` as `reference`. Older readers may treat reference items as candidates. Recheck custom review filters and frozen panel copies. Use `--require-graph` when preflight must also establish graph readiness for the selected report.
 

@@ -2,6 +2,19 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.6.0 — 2026-12-17
+
+- Add optional decision examples to the existing workflow. Projects can keep their records, receipt formats, installed panel customizations and acceptance criteria.
+- Compare actual purchasing opportunities, growth thresholds, shared supply and reward droughts. Check how progress settles during offline or batched work.
+- Judge visual identity at play scale, keep choices clear as menus change and coordinate overlapping voices and music transitions.
+- Check links between guidance sections and identify references unreachable from the standalone entry in repository tests.
+
+- Compare what players can reach, recognize and learn along different routes. Check shortcuts after a retry and see how much variety survives generation, filtering and actual placement.
+- Trace movement, queued actions, cancels and overlapping pauses across input, rules and presentation. Use encounter examples to check what a player can still do when opponents act together or a boss changes phase.
+- Help teams turn an intended experience into a playable idea, compare tradeoffs across turns and choose a small trial before expanding production. Distinguish learning, execution, pacing and reward effects when interpreting a playtest.
+- Separate the evidence needed for a preview from proof of runtime use. Reuse existing navigation and focus handling when only interaction needs to agree across interfaces.
+- Add on-demand examples for missed inputs, camera framing, competing or lost cues, readable motion, event timing, balance comparisons and intended loss states. Each case explains the tradeoff and what to observe. The existing project agreements still determine acceptance.
+
 ## v0.5.4 — 2026-12-15
 
 - Locate invalid native work by source and field. Preserve external text access and avoid inferring current goals from policy text or incomplete work lists.

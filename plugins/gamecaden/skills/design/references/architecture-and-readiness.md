@@ -35,7 +35,7 @@ When blueprints are design contracts, define correspondence checks against actua
 
 Organize plans around observable results and actual dependencies; steps do not automatically become Tasks. Keep one internal checklist across main records and plan.md; upper-level [PDP](../../../shared/phased-development.md) owns Stage arrangements and references real work. Cross-Task execution dependencies remain with dependent work; overall exits belong to Epic/milestone; Stage maintains only its unique combination checks, referencing original definitions for other conditions.
 
-For unknowns, first determine whether existing code/configuration/evidence can establish them. When experiments are necessary, explain the question, current assumption, permitted operation scope, needed inputs and observations sufficient to change subsequent choices.
+For unknowns, first check existing code, configuration and evidence. When an experiment is necessary, identify the question, current assumption, authorized scope, inputs and observations that could change the choice. For gameplay prototypes, [keep the part that makes the experience possible](core-gameplay.md#choosing-a-trial).
 
 For solution-only requests, deliver experiment arrangements; with authorized implementation, run relevant bounded experiments before expanding as appropriate. Experimental scope does not reduce final product commitments automatically, and results do not automatically lock in long-term contracts.
 

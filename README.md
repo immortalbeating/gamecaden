@@ -4,7 +4,13 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The current version is **0.5.4**. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.6.0**. The former address remains a GitHub compatibility redirect.
+
+**Design decisions in 0.6.0.** Start with the [intended experience](plugins/gamecaden/skills/design/references/core-gameplay.md) and compare a few approaches. For a new area, [levels and routes](plugins/gamecaden/skills/design/references/levels-and-routes.md) covers finding the way, traversing a space and returning after a change. Check [what varies in play](plugins/gamecaden/skills/design/references/content-planning.md#variety-in-play) before expanding a set.
+
+For progression, [economy and growth](plugins/gamecaden/skills/design/references/economy-and-growth.md) explores purchasing opportunities, offline work, builds and rewards. For a crowded scene or a changing menu, compare [art, interfaces and sound in play](plugins/gamecaden/skills/design/references/art-ui-and-audio.md).
+
+Other examples cover [actions and encounters](plugins/gamecaden/skills/design/references/actions-and-encounters.md), [controls and feedback](plugins/gamecaden/skills/design/references/controls-and-feedback.md), [motion timing](plugins/gamecaden/skills/design/references/motion-production-inputs.md#resampling-an-event) and [game balance](plugins/gamecaden/skills/design/references/systems-and-progression.md#balance-and-selection). Use the parts that fit. Project commitments determine the required outcomes.
 
 0.5.4 surfaces invalid records in the [overview](plugins/gamecaden/panels/overview/README.md), separates optional graph checks from delivery identity, and adds read-only reference items and on-demand evidence checks to the [review kit](plugins/gamecaden/panels/review-kit/README.md).
 

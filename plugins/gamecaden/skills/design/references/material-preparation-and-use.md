@@ -6,18 +6,18 @@ Each row's grounds are typical starting inputs. Required information, equivalent
 
 ## Direction and rules
 
-Use [gameplay](game-deliverables.md#gameplay-and-mechanics) and [economy](game-deliverables.md#economy-and-progression) for individual rules. For combinations or random outcomes, see [interactions and generation](#interactions-and-generation).
+For a new direction or a loop that feels repetitive, see [core gameplay](core-gameplay.md). Use [gameplay](game-deliverables.md#gameplay-and-mechanics) and [economy](game-deliverables.md#economy-and-progression) for individual rules. For prices, growth thresholds or reward droughts, see [economy and growth](economy-and-growth.md). For combinations or random outcomes, see [interactions and generation](#interactions-and-generation).
 
 | Situation | Prepare or reuse | Keep stable and use later | Boundary |
 |---|---|---|---|
 | <a id="case-01"></a>01. Select direction or change experience, scope or borrowed aspects | Vision/brief, necessary pillars and reference differences | Adopted goals, scope and borrowing boundaries guide design tradeoffs, loops and content planning | Ordinary changes within the adopted direction reuse it; unselected aspects remain open |
 | <a id="case-02"></a>02. Add/change loops, states, cross-object events, cancellation or retry | Loop/rule definitions, relevant states and event ordering | Input, action, UI and result consumers share transition conditions, event responsibility and repeat/cancel meaning | Select only affected relationships; a test plan describes checks rather than completed results |
-| <a id="case-03"></a>03. Change controls, camera, combat outcomes or enemy decisions | Affected mappings, viewpoint, rules or decision definition | Trace inputs, observation, cancellation, recovery and coordinated actions through code, motion and feedback | Include buffered inputs and simultaneous events when their order affects the result |
-| <a id="case-04"></a>04. Add or change resources, formulas, rewards, growth or unlocking | Original values, units, formulas, reward conditions and relevant curves or dependencies | Use the same rules for display, settlement and persistence. [Trace progression](systems-and-progression.md#progression-simulation) when costs or rewards accumulate across steps | Identify adjustable assumptions and reuse the maintained value source |
+| <a id="case-03"></a>03. Design or change controls, camera, combat outcomes or enemy decisions | Affected mappings, viewpoint, rules or decision definition | Trace [movement and input](controls-and-feedback.md), [visibility](controls-and-feedback.md#late-reveals-and-camera-reversals), cancellation, recovery and [coordinated actions](actions-and-encounters.md#enemy-roles-and-group-pressure) through code, motion and feedback | Include buffered inputs and simultaneous events when their order affects the result |
+| <a id="case-04"></a>04. Add or change resources, formulas, rewards, growth or unlocking | Original values, units, formulas, reward conditions and relevant curves or dependencies | Use the same rules for display, settlement and persistence. [Trace progression](systems-and-progression.md#progression-simulation) across steps | For [balance comparisons](systems-and-progression.md#balance-and-selection), account for prior state and available options. Reuse the maintained value source. |
 
 ## Visuals and identity
 
-Material purposes: [visual direction](game-deliverables.md#visual-direction) and [characters/props](game-deliverables.md#characters-and-reusable-units).
+Compare [the scene at play scale](art-ui-and-audio.md#from-art-direction-to-a-scene) when choosing visual emphasis. For production inputs, see [visual direction](game-deliverables.md#visual-direction) and [characters/props](game-deliverables.md#characters-and-reusable-units).
 
 | Situation | Prepare or reuse | Keep stable and use later | Boundary |
 |---|---|---|---|
@@ -34,13 +34,13 @@ Material purposes: [motion](game-deliverables.md#animation-effects-and-audio), [
 | Situation | Prepare or reuse | Keep stable and use later | Boundary |
 |---|---|---|---|
 | <a id="case-10"></a>10. Add/change actions, direction sets, transitions or events | Action uses/states, necessary key poses and direction/timing/event definitions | Intent, phases, contact/root, direction and event responsibility guide production, export and actual animation/gameplay consumers | Frame count and timing follow the actual route and action, rather than a universal importance tier |
-| <a id="case-11"></a>11. Extract, mirror, resample, retime, reorder or normalize motion | Original motion, action requirements and affected conversion or export settings | Preserve phases, side, contact and [gameplay event timing](motion-production-inputs.md#consumer-driven-motion) through playback | If a phase moves, check the affected event window against its actual owner |
+| <a id="case-11"></a>11. Extract, mirror, resample, retime, reorder or normalize motion | Original motion, action requirements and affected conversion or export settings | Preserve phases, side, contact and [gameplay event timing](motion-production-inputs.md#resampling-an-event) through playback | If a phase moves, check the affected event window against its actual owner |
 | <a id="case-12"></a>12. Adopt/change a layered or skeletal deformation/animation route | Actual layer/rig/skinning and export definitions | Parts, hierarchy, joints, attachment and deformation meanings guide animation and consumers | This route applies only when used; frame-only work needs no skeletal package |
 | <a id="case-13"></a>13. Create/replace models/materials or change DCC-to-engine import | Original DCC/model/material sources and actual importer/consumer specifications | Relevant units, axes, pivots, channels, rig/proxy and budget meanings survive manufacture, export and import | Select affected specifications for the actual pipeline; existing model sources may satisfy them |
 
 ## Maps and environments
 
-Material purposes: [maps and space](game-deliverables.md#maps-and-spatial-levels) and [modular inputs](modular-production-inputs.md).
+For route choices, readability and traversal, see [levels and routes](levels-and-routes.md). For construction sources, see [maps and space](game-deliverables.md#maps-and-spatial-levels) and [modular inputs](modular-production-inputs.md).
 
 | Situation | Prepare or reuse | Keep stable and use later | Boundary |
 |---|---|---|---|
@@ -60,21 +60,21 @@ Material purposes: [narrative and content](game-deliverables.md#narrative-and-co
 
 ## UI and player journeys
 
-Material purposes: [interaction and adaptation](game-deliverables.md#ui-and-player-journeys) and existing [UI families](../../../shared/ui-families.md#when-to-apply).
+For information hierarchy, check [what is visible at the decision](art-ui-and-audio.md#information-at-the-point-of-choice). For screen behavior, see [interaction and adaptation](game-deliverables.md#ui-and-player-journeys) and existing [UI families](../../../shared/ui-families.md#when-to-apply).
 
 | Situation | Prepare or reuse | Keep stable and use later | Boundary |
 |---|---|---|---|
-| <a id="case-20"></a>20. Unify UI, reuse components or produce related interfaces/states | Applicable family/component definitions, supported variants and resource entrypoints | Shared appearance/behavior and allowed differences guide design, tool inputs, shared resources and real page consumers | Sufficient existing families are reused; contextual families may differ and proposed resources remain plans |
+| <a id="case-20"></a>20. Unify UI, reuse components or produce related interfaces/states | Existing interaction policy, applicable component or family definitions, supported variants and resource entrypoints | Shared behavior or appearance and intended differences guide production and checks on actual pages | An existing handler may cover interaction alone. Retain applicable family requirements and distinct visual contexts. |
 | <a id="case-21"></a>21. Change page hierarchy, journey, focus, pause/back or layout/occlusion | Matching flow/state definitions; choose a wireframe, prototype, text or configuration sufficient to resolve the affected ambiguity | Relevant entry/return, input ownership, state and layout meaning guide actual navigation/components and player-path checks | A local text edit inherits existing grounds; focus-only changes need no new layout drawing |
 | <a id="case-22"></a>22. Change language, font, input device, accessibility or readability | Affected content, fonts, input configuration and adaptation rules | Check layouts, fallback, controls and feedback on the affected supported paths, including criteria for distinguishing key states when changed. Follow [localized variables and linked recordings](game-deliverables.md#localization-and-voice) when affected | Limit checks to adopted support and actual changes |
 
 ## Effects and audio
 
-Material purposes: [audiovisual definitions](game-deliverables.md#animation-effects-and-audio) and [audio file production](../../assets/references/production-and-review.md#audio-production-specifications).
+For simultaneous sounds, try [mixing and repetition](art-ui-and-audio.md#mixing-and-repetition). For production inputs, see [audiovisual definitions](game-deliverables.md#animation-effects-and-audio) and [audio file production](../../assets/references/production-and-review.md#audio-production-specifications).
 
 | Situation | Prepare or reuse | Keep stable and use later | Boundary |
 |---|---|---|---|
-| <a id="case-23"></a>23. Create/change effects, events, attachment, cancellation or readability | Effect intent/reference and original Cue/event/attachment sources | Trigger/end, repeat/cancel, space and feedback meanings guide effect production, wiring and target-background checks | Reuse original gameplay event timing rather than maintaining a second hit-time source |
+| <a id="case-23"></a>23. Create/change effects, events, attachment, cancellation or readability | Effect intent/reference and original Cue/event/attachment sources | Trigger/end, repeat/cancel, space and feedback meanings guide production, wiring and checks against the target background and [competing cues](controls-and-feedback.md#competing-cues) | Reuse original gameplay event timing rather than maintaining a second hit-time source |
 | <a id="case-24"></a>24. Produce or replace sound effects or character voice, or change playback | Sound direction, original lines, file requirements and applicable Cue or mix definitions | Check sound identity, speaker, performance and [current line versions](game-deliverables.md#localization-and-voice) for affected takes | File delivery checks content and technical properties. Playback claims need the event path |
 | <a id="case-25"></a>25. Produce looped/sectioned music; add state-driven switching when adopted | Music structure/loop and actual format/channel/level/export requirements; dynamic state/layer transitions when used | Musical identity, boundaries and selected switching meanings guide generation/editing, export and playback | Static loops need no dynamic-music architecture; actual delivery file requirements still apply |
 
@@ -102,7 +102,7 @@ Material purposes: [specialized conditions](game-deliverables.md#performance-net
 
 ## Content planning and production coverage
 
-Use the [content catalogue](game-deliverables.md#content-planning-and-production-coverage) to identify the expected set. For produced versions, use [candidate handoff](#case-32).
+Use the [content catalogue](game-deliverables.md#content-planning-and-production-coverage) to identify the expected set. When deciding how variants should differ, compare [variety in play](content-planning.md#variety-in-play). For produced versions, use [candidate handoff](#case-32).
 
 | Situation | Prepare or reuse | Keep stable and use later | Boundary |
 |---|---|---|---|

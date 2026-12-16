@@ -20,6 +20,20 @@ Choose the production route from available sources and actual needs: reuse/edit 
 
 For frame-based outputs, derive sampling, frame organization and playback timing from the required phases, continuity, display style and consumer. For layered or skeletal outputs, establish parts/bones, deformation, clip/state relationships and supported export/import. A source video's sampling rate, an output sheet's grid and the game's event clock are distinct parameters; retain their actual relationships in the production sources.
 
+## Weak or unclear actions
+
+Watch the action at gameplay size and speed. Compare the silhouette before contact, the contact pose and the response. If the poses read individually but the emphasis disappears in motion, try redistributing time between them. A longer hold can make a key pose legible. Too much anticipation can delay control, and extra in-between drawings can soften an intended snap. For a missing transition, a clearer breakdown pose may work better than a longer hold.
+
+Keep agreed control and event timing fixed while comparing presentation variants. If the pose already reads, compare [impact feedback](actions-and-encounters.md#impact-and-camera-motion) against the actual event. If a hold affects control, check [which clocks advance](actions-and-encounters.md#overlapping-pauses). [Mariel Cartwright's animation examples](https://media.gdcvault.com/GDC2014/Presentations/Cartwright_Muriel_Animation_Bootcamp_Fluid.pdf) show the use of keys, spacing and holds under gameplay constraints.
+
+## Resampling an event
+
+For a timing-preserving conversion, locate the event on the original playback timeline. For example, with eight equally timed drawings at 12 per second, the fourth starts after three intervals, at 250 ms. Twelve drawings at 18 per second preserve the total duration but place 250 ms between drawing boundaries. Copying the frame number or rounding to a new drawing can move the event.
+
+Keep the original rule clock or an exact time marker when supported. Holding for whole steps on a fixed 18 Hz grid cannot place contact at step 4.5. If the consumer needs a drawing boundary, try individual durations at sufficient precision where supported, or a rate that preserves both event time and total duration. Here, 16 drawings at 24 per second put contact at the start of drawing seven and keep the original duration. Check how the consumer schedules those times. An unavoidable change to agreed timing needs a design decision.
+
+Check the visible contact and the actual event count across the boundary, including a playback step that spans it and any allowed cancellation or replay. Keep a single owner for each gameplay event.
+
 ## Coverage and handoff
 
 Inputs are sufficient when the selected route can produce the required phases and directions with checkable spatial and temporal relationships. Reuse actual poses, models or clips that already cover them. An unchanged identity/master remains usable while a new action supplies its own missing motion information.

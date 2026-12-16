@@ -30,7 +30,7 @@ These starting forms help choose material expressions when no sufficient existin
 | Characters/props | One readable identity/structure overview with shared/individual scope; [route-specific view defaults](character-and-prop-inputs.md#starting-forms-by-production-route), relevant scale comparisons, parts/connections and needed expression/pose examples |
 | Maps/space | Topology for connections; a scaled layout and original metrics for construction; encounter/pacing placements; a module/tileset overview with assembly rules; blockout for spatial experiments; a scene/color/light overview for visual purpose |
 | Narrative/content | Maintained setting/script content with relevant relationship and timeline/branch expressions; dialogue as the actual structured source; storyboards for shots and animatic only when timing needs demonstration |
-| UI/player journeys | Flow and affected states, layout or behavior where unclear (e.g. a wireframe or prototype), component and family samples linked to actual resources, and relevant accessibility, localization and font constraints |
+| UI/player journeys | Flow and affected states, layout or behavior where unclear (e.g. a wireframe or prototype), applicable component or family samples, and relevant accessibility, localization and font constraints |
 | Motion/effects/audio | Action/state list, necessary key poses and route-specific direction/timing/events; layer/rig sources when used; effect references and original Cue/mix definitions; sound/voice production agreement and music section/loop explanation, with dynamic transitions only when adopted |
 | Architecture/data | Composition/responsibility relationships, relevant state/lifecycle explanation and original data/interface definitions; diagrams for relationships text cannot clearly express |
 | Saves/cross-level state | State-to-save/rebuild/reset relationships and restore order; compatibility/conversion arrangements when meaning or formats actually change |
@@ -60,16 +60,17 @@ Deliver each logical material through one readable primary overview or document 
 <a id="玩法与机制"></a>
 ## Gameplay and mechanics
 
-When adding/changing interaction rules, explain player inputs/triggers, state changes, results/feedback, failure/recovery and relationships to existing rules. Use state diagrams for complex transitions and brief text for simple rules.
+When changing interaction rules, explain player inputs, triggers, state changes, feedback, failure, recovery and relationships to existing rules. A state diagram can clarify ambiguous transitions. Reuse existing code, prose or tests that already explain them.
 
 Values affecting implementation need usable sources or explicit calibratable initial values. When configuration owns individual values, do not copy manual tables. With clear user outcomes and reasonably decidable ordinary initial values, choose them yourself, labeling purpose/calibration. Temporary values are not user-locked long-term standards.
 
 Adjustable initial values need neither per-value user signatures nor Decisions. Parameter calibration, feature/appearance acceptance and long-term rule establishment are distinct responsibilities; existing commitments/project rules determine human decisions. Handle corresponding tradeoffs/acceptance only when numerical changes affect established boundaries.
 
-For new games, focus on the core loop currently under verification; retain complete distant content in Vision/Roadmap, without requiring every chapter/value before current experiments.
+For a new game, [work back from the intended experience](core-gameplay.md#from-an-idea-to-play) to an action, outcome, feedback and what follows. Add a meta loop when an adopted long-term relationship matters. Keep later commitments in Vision/Roadmap while testing the current uncertainty. If repeat play loses appeal, examine [what changes the choice](core-gameplay.md#what-makes-a-choice-matter) or [what draws players back](core-gameplay.md#pacing-rewards-and-returning).
 
+For controls and camera, identify actual devices, mappings, observation space, camera behavior and relevant states. When [movement](controls-and-feedback.md#starting-stopping-and-turning) or [framing](controls-and-feedback.md#late-reveals-and-camera-reversals) changes, consider when a route becomes visible and whether the player can still reach it.
 
-Choose a loop expression that traces the current action, outcome, feedback and return; add a meta loop when an adopted long-term relationship matters. For controls and camera, identify actual devices, mappings, observation space, camera behavior and relevant states so the intended result can be observed. For combat, combine rule text, state transitions, event timing and spatial relationships as the current question requires; each retains its original owner. For enemy behavior, choose a decision table, state model, tree or prose that explains perception, selection, action and exit in relevant situations, citing original rules and implementation with target differences.
+For combat, relate [action transitions](actions-and-encounters.md#commitment-and-follow-ups) to event timing and space. For enemy behavior, use a decision table, state model, tree or prose to explain perception, selection, action and exit. Check how [combined roles](actions-and-encounters.md#enemy-roles-and-group-pressure) or [boss phases](actions-and-encounters.md#boss-phases-and-retries) change the player's options. Cite original rules and implementation with target differences.
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
@@ -77,7 +78,7 @@ Choose a loop expression that traces the current action, outcome, feedback and r
 | Design pillars (Design Pillars) | Explicit grounds for comparing alternatives | Direction or system goals conflict | Adopted principles and brief rationale |
 | Reference comparison/difference explanation | Borrowed aspects and own outcomes | Reference projects influence choices | Original comparison sections and specific references |
 | Core/meta loop diagram (Core/Meta Loop) | Actions, outcomes, feedback, failure and return to play | Verifying the current loop or its link to long-term progression | Original rules, relationship diagrams or bounded prototypes |
-| Control/camera specifications | Action mappings, viewpoint, input ownership and feedback | Changes to devices, controls, input buffering or viewpoints | Input configuration, controller rules, original design and camera sources |
+| Control/camera specifications | Action mappings, viewpoint, input ownership and feedback | Changes to devices, controls, input buffering, viewpoints or camera behavior | Input configuration, controller rules, original design and camera sources |
 | Combat specifications | Action phases, spatial checks, outcomes, cancellation and recovery | Changes to combat outcomes, timing or interruption | Existing rule, space and event definitions |
 | State diagram (State Diagram) | States and transition conditions | Ambiguous transition relationships | Existing state models or clear relationship explanations |
 | Sequence diagram/event timing table | Participants, ordering and timing | Cross-object events/timing affect outcomes | Original event definitions or timing expression; state diagrams alone do not fulfill timing contracts |
@@ -85,17 +86,19 @@ Choose a loop expression that traces the current action, outcome, feedback and r
 | [Mechanic interaction matrix](systems-and-progression.md#mechanic-interactions) | Stacking, exclusion, priority, settlement and chain termination | Multiple rules can change the same outcome | Decision tables, rule definitions or tests for representative combinations |
 | [Random rules and generation constraints](systems-and-progression.md#random-rules-and-generation-constraints) | Allowed variation, guarantees, failure handling and reproduction inputs | Random draws, generated routes or events affect play | Pool and generator definitions, captured cases and existing invariant checks |
 
-When timing changes affect controls, specify which inputs take effect, wait or expire during the relevant pause, slowdown or transition. Check ordering against the [action's event owner](motion-production-inputs.md#consumer-driven-motion) when changing playback or sampling.
+When timing changes affect controls, specify which inputs take effect, wait or expire during the relevant pause, slowdown or transition. For missed actions or late camera reveals, compare the [timing of input, visibility and response](controls-and-feedback.md). Check the [event timeline](motion-production-inputs.md#resampling-an-event) when changing playback or sampling.
 
 <a id="经济与成长"></a>
 ## Economy and progression
 
 Judge resource relationships, gained abilities and saved state separately. Original configuration owns actual values; original design retains rule differences. Adjustable initial values/acceptance follow the preceding section.
 
+Compare [when a purchase becomes useful](economy-and-growth.md#what-a-price-changes), [what an upgrade enables](economy-and-growth.md#growth-and-difficulty) or [how long a reward can take](economy-and-growth.md#reward-droughts) as appropriate.
+
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
 | Economy flow diagram/resource income and expenditure explanation | Resource sources, consumption and conversion | Adding/changing economy relationships | Configuration plus necessary flow diagrams/text |
-| Numerical/balance table | Costs, benefits and calibration assumptions | Values affect current gameplay results | Actual configuration or derived tables; do not duplicate manual sources of truth |
+| Numerical/balance table | Costs, benefits and calibration assumptions | Values affect gameplay or [choices appear dominant](systems-and-progression.md#balance-and-selection) | Actual configuration or derived tables with the relevant starting conditions |
 | Reward/drop rules | Eligibility, quantities, recipients and applicable [random guarantees](systems-and-progression.md#random-rules-and-generation-constraints) | Changed rewards, drops or exchanges | Original definitions and player-outcome explanations |
 | Progression curve/pacing explanation | Abilities, challenges and acquisition pace | Changed progression/difficulty advancement | Original configuration, rules and necessary curves |
 | Skill tree/unlock relationship diagram | Ability dependencies and unlock consequences | Changed unlock conditions/ability relationships | Original definitions or local dependency diagrams; existing fields do not prove integrated abilities |
@@ -104,6 +107,7 @@ Judge resource relationships, gained abilities and saved state separately. Origi
 ## Content planning and production coverage
 
 Use [content planning](content-planning.md) when the requested scope spans several objects or uses. Define the required set from the agreed version and player paths. Cite existing definitions, inventories and evidence for what is actually available.
+For a new area or repeated activity, [choose the kind of variety](content-planning.md#variety-in-play) the brief calls for.
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|
@@ -115,6 +119,8 @@ Use [content planning](content-planning.md) when the requested scope spans sever
 ## Visual direction
 
 Direction exploration materials support comparison; they guide corresponding production only after adopted scope is clear. Assets may share visual grounds, but each still needs structural/production input coverage.
+
+For a direction that depends on the whole scene, compare [the assembled view at play scale](art-ui-and-audio.md#from-art-direction-to-a-scene).
 
 Keep the adopted direction, its applicable scope and detailed visual grounds locatable from Vision. Existing visual sections and selected reference images may fulfill this; no separate art-bible file is required. Extract the features distinguishing the choice from plausible alternatives rather than only its medium, palette or theme. Later candidates do not revise the adopted selection; explicit changes follow the original decision and change conventions.
 
@@ -163,6 +169,8 @@ Accepting character references does not automatically accept all regenerated act
 ## Maps and spatial levels
 
 For spatial movement, combat layouts or route requirements, establish entrances/exits, topology, scale, support/collision/navigation, main paths, camera readability, interaction positions and state conditions. Gameplay without spatial movement does not need terrain blueprints merely because it is a “game”.
+
+For layout choices, [compare routes](levels-and-routes.md#shaping-a-route) and [the order of experiences](levels-and-routes.md#pacing-across-routes). If players get lost or stuck, distinguish [finding the way](levels-and-routes.md#finding-the-way) from [physical clearance](levels-and-routes.md#scale-and-clearance) and [what changed on return](levels-and-routes.md#shortcuts-and-retries).
 
 Blueprints may be images, coordinate/topology data or readable layout explanations; choose forms that guide current actions and check results. Establish runtime fact ownership first:
 
@@ -215,11 +223,11 @@ When layouts, hierarchy, page relationships or multiple states affect understand
 
 Map experience structure to actual scenes/components and state sources. Control lists are not interaction design; static screenshots do not prove dynamics. Pure copy changes or small changes without spatial ambiguity need no additional full-screen diagrams.
 
-For coherent UI systems, reusable components or drift between related interfaces, use [UI families](../../../shared/ui-families.md) for proactive scope judgment, adaptable general/game component catalogues, family/variant selection and implementation ownership. Keep actual project definitions in their existing authoritative sources.
+For dense screens, compare [what the player can see before committing](art-ui-and-audio.md#information-at-the-point-of-choice). For changing lists, trace [focus and selection](art-ui-and-audio.md#focus-when-a-list-changes). For UI unification or drift, [locate what the affected interfaces share](../../../shared/ui-families.md#when-to-apply). Use existing interaction rules for shared behavior and consult the component and variant guidance when a family needs design or revision.
 
-Consider wireframes for unresolved layout or occlusion and interactive prototypes for operation and dynamic feedback. When a change affects how key states are distinguished, set feedback criteria for the affected paths and supported conditions. High-fidelity designs specify the visual identity, component states and relevant target size, language, input and contextual variants needed for production. Reuse original styles, components and drafts; the selected fidelity is sufficient when it resolves the current question.
+Consider wireframes for unresolved layout or occlusion and interactive prototypes for operation and dynamic feedback. When a change affects how key states are distinguished, set feedback criteria for the affected paths and supported conditions, especially when [removing a cue](controls-and-feedback.md#losing-a-cue). High-fidelity designs specify the visual identity, component states and relevant target size, language, input and contextual variants needed for production. Reuse original styles, components and drafts at sufficient fidelity to resolve the question.
 
-For a tutorial, trace the introduction, required action, feedback, retry and exit. If the goal includes learning, identify the later situation in which the player should apply the skill independently. Use [player observation](../../verify/references/game-checks.md#player-observation-and-playtests) to check that claim.
+For a tutorial, trace the introduction, required action, feedback, retry and exit. If the goal includes learning, identify the later situation in which the player should apply the skill independently. For an unexpected difficulty spike, [isolate the obstacle](core-gameplay.md#learning-difficulty-and-recovery). Use [player observation](../../verify/references/game-checks.md#player-observation-and-playtests) to check the learning claim.
 
 An array or placeholder field listed in materials does not prove users need only a corresponding simplified interface. For example, when maps lack position/connection information, investigate/design sources and offer suitable spatial/topological expression. If suggesting location lists instead, explicitly state changed feature meaning without treating them as already-adopted map outcomes yourself.
 
@@ -231,7 +239,7 @@ An array or placeholder field listed in materials does not prove users need only
 | Page/focus states and exceptional paths | Pause, resume, lost focus and failure relationships | Changed input, focus or recovery | Original state/input sources; screenshots do not prove behavior |
 | Wireframe (Wireframe) | Content hierarchy, density and spatial layout | Ambiguous layouts/occlusion | Original UI sources, local sketches or prototypes |
 | High-fidelity designs/component states | Visual rules and actual state presentation | UI visual/component production | Shared styles, actual components and necessary drafts |
-| UI family/component arrangement | Shared grounds, contextual differences, supported variants and usage-to-implementation relationships | UI unification, reusable UI or evidenced inconsistency | Original UI design, component manifests, shared resources and representative samples |
+| UI family/component arrangement | Shared grounds, contextual differences, supported variants and usage-to-implementation relationships | Coherent UI systems, requested families, reusable components or drift needing shared definitions | Original UI design, interaction policies, component manifests, shared resources and representative samples |
 | Interactive prototype | Operation feedback and dynamic relationships | Expressing/testing interaction solutions | Existing prototypes; actual observations alone are runtime evidence |
 | Accessibility adaptation explanation | Inputs, readable feedback and relevant user paths | Effective commitments/current changes involve accessibility | Original rules and affected control/input sources |
 | Localization/font and text adaptation | Language, text expansion, layout space, fonts and fallback | Language support, text layout or display conditions change | Original text and font configuration, [linked lines and recordings](#localization-and-voice) when affected |
@@ -241,12 +249,14 @@ An array or placeholder field listed in materials does not prove users need only
 
 When related to gameplay/characters, establish trigger events, cancellation/retriggering, temporal relationships, spatial/attachment positions, priorities and consumers. Cite original action/audio definition IDs instead of copying another timing table.
 
+For crowded sound or repeated effects, see [mixing and repetition](art-ui-and-audio.md#mixing-and-repetition). For adaptive scores, compare [game and music timing](art-ui-and-audio.md#music-through-a-state-change).
+
 Distinguish raw materials, production parameters, runtime references and verification materials. Effects visible in isolated previews are not necessarily correctly integrated in actual player paths and target display conditions.
 
 
 For pose, frame, direction, timing and rig choices, follow [consumer-driven motion](motion-production-inputs.md#consumer-driven-motion). Choose key phases, contact, held objects, viewpoints and transitions that reveal intent, then specify the actual route, timing, events, anchors, looping and export needs for its consumer. Existing actions, models and animation definitions remain sources; unused production routes need no additional package.
 
-For VFX, identify the effect's purpose, trigger/end, cancellation or re-entry, spatial attachment, readability against relevant backgrounds and delivery form. Cite original Cue/event definitions and production sources. For audio, Cue tables own playback conditions and interruption; sound direction, language, duration, loop and file conditions belong to the applicable [audio and voice production agreement](../../assets/references/production-and-review.md#audio-production-specifications). Choose a static loop, complete section or stems according to actual use and identify boundaries needed to check playback and seams; state-driven transitions use the dynamic music entry.
+For VFX, identify the effect's purpose, trigger/end, cancellation or re-entry, spatial attachment, readability against relevant backgrounds and delivery form. Check [competing cues](controls-and-feedback.md#competing-cues) when effects or sounds overlap. Cite original Cue/event definitions and production sources. For audio, Cue tables own playback conditions and interruption. Sound direction, language, duration, loop and file conditions belong to the applicable [audio and voice production agreement](../../assets/references/production-and-review.md#audio-production-specifications). Choose a static loop, complete section or stems according to actual use and identify boundaries needed to check playback and seams. State-driven transitions use the dynamic music entry.
 
 | Common name/alias | Function | When to use | Reusable or equivalent sources |
 |---|---|---|---|

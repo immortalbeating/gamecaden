@@ -6,7 +6,7 @@ A Profile is a conditionally loaded engineering reference, not an extra Skill, t
 <a id="定位与规则纳入"></a>
 ## Purpose and rule inclusion
 
-This workflow draws guidance from development practice across multiple channels, reliable materials and still-applicable industry approaches, helping AI choose game design, engineering and content approaches, identify common failures early, and check expected results along actual player paths. Records and checks support these judgments; document counts, rule counts or tool success do not replace game goals.
+Start with a decision a capable developer could still get wrong. Check the current entry and the source it leads to. If the answer is already there but hard to find, improve the pointer or example. Reserve a prescribed method for an actual constraint such as a platform requirement, verified mechanism or adopted agreement.
 
 When adding or promoting rules/topics, judge whether the following are sufficient:
 

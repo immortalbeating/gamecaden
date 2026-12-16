@@ -35,6 +35,77 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## 0.6.0 release validation — 2026-12-17
+
+In an isolated WSL copy with Python 3.12.3, `python -B -X utf8 scripts/check.py --suite all` passed the contract checks, 280 of 285 core tests, 69 of 70 distribution tests, all 37 JavaScript tests and the independent build comparison. All six Windows-only cases passed separately on Windows with Python 3.14.5. The Windows browser suite (`--suite panels`) passed 77 cases without skips.
+
+The package contains 209 inventory entries. A separate scan resolved 961 local Markdown references, including 531 section links. The repository test follows links from the standalone entry to shared documents and Skill references. In temporary copies it rejected a missing section and two unlinked files, one shared and one under design references. Restoring the originals cleared the failures. Static reachability cannot show which reference a model will select.
+
+### Comparing decisions across topics
+
+The [44 anonymous requests](../tests/gameplay-decisions.md) are independent consultation prompts. For a comparison, give each reader the same request and a single version of the entry. Keep the observations below separate from the prompts. Look for the proposed decision, its limits and a check that could change it. Equivalent approaches may satisfy the same brief.
+
+| Example | Useful distinction | Scope to protect |
+|---|---|---|
+| Lift and Sled | An ignored press, a late pose and a short approach require different comparisons. | Preserve later ability gates. |
+| Binding and Canal | A quiet ending or an undiscovered shop can fit the experience. | Avoid compulsory replay or revealing every secret. |
+| Courtyard | The earliest arrival misses the deadline even with perfect notice. | A louder cue alone cannot make the pair feasible. |
+| Ferry pass and Rare patterns | Check shop visits as well as balances, and eligible attempts as well as average waits. | Keep optional purchases useful. Distinguish likely access from guaranteed access. |
+| Offer and Two speakers | Test combined layout pressure and the player's latest volume setting during overlap. | Keep the clue and the user's setting intact. |
+| Shared stalls and Archive label | Recheck the intended item and the winner of a contested sale. A local caption only needs its affected uses checked. | Keep scarcity and avoid unrelated economy or art work. |
+
+Two independent sessions compared the fourth round with the combined draft on the ten [economy](../tests/gameplay-decisions.md#economy-and-growth) and [presentation](../tests/gameplay-decisions.md#art-interface-and-sound) requests plus the first two [cross-topic requests](../tests/gameplay-decisions.md#cross-topic-scope). Both identified the main tradeoffs. Two further independent reviews of selected excerpts across all seven rounds informed revisions to timing, settlement, feedback and the scope of the checks. A fresh session on the revised guidance covered all five cross-topic cases and a fixed-rate animation conversion. Separate calculations confirmed the example timings, purchasing opportunities and leftover progress.
+
+These were small, explicitly directed exercises. The comparisons establish neither automatic discovery in a host nor a general improvement in player experience or production time. No game or player acceptance was involved.
+
+## Levels, routes and content variety — 2026-12-17
+
+The unreleased `0.6.0-dev.4` sources add [level design examples](../plugins/gamecaden/skills/design/references/levels-and-routes.md), [variation in play](../plugins/gamecaden/skills/design/references/content-planning.md#variety-in-play) and examples of [state-dependent reachability](../plugins/gamecaden/skills/design/references/systems-and-progression.md#ability-gates-and-return-paths). Source verification matched 207 inventory entries. A separate check resolved 911 internal Markdown references, including 484 section links, and followed 14 paths from the standalone entry through Flow.
+
+Four independent sessions read frozen copies of the previous and current guidance. Each version received the same [area design](../tests/gameplay-decisions.md#designing-places-and-content) and [traversal](../tests/gameplay-decisions.md#traversal-and-changing-layouts) requests in two groups. Both versions identified the missing lesson on a skippable route, the mutually exclusive items and the limits of testing before final placement. Readers of the new examples also described the space swept through a turn and how to compare layouts that survive filtering. Two separate sessions with the new guidance kept a gallery caption edit local and examined selection bias in a story deck without changing the reading rules. Sessions used an explicit entry and reported the references they consulted. These examples leave host discovery and player outcomes unmeasured.
+
+An illustrative check compared forward searches with reverse reachability on all 512 directed graphs on three labeled vertices, including self-loops, for all nine start and goal pairs. The results agreed in all 4,608 cases. This tests the reasoning for a finite graph only. It does not establish that a real controller can travel a route or force an outcome under random events.
+
+In an isolated WSL copy with Python 3.12.3, `python -B -X utf8 scripts/check.py --suite core` passed 280 of 285 cases and `python -B -X utf8 scripts/check.py --suite distribution` passed 68 of 69. All six Windows-only cases passed separately with Python 3.14.5, along with a repeat of the Skill entry check. No game, installation update or release was involved.
+
+## Action and encounter guidance — 2026-12-15
+
+The unreleased `0.6.0-dev.3` sources add [action and encounter cases](../plugins/gamecaden/skills/design/references/actions-and-encounters.md) and extend [movement guidance](../plugins/gamecaden/skills/design/references/controls-and-feedback.md#starting-stopping-and-turning). Source verification matched 206 inventory entries. A separate check resolved 874 internal Markdown references, including 448 section links, and followed nine paths from the standalone entry through Flow. The three example hold policies end at 60, 80 and 90 on the stated clock. The paired encounter in the exercise permits arrival no earlier than tick 46 against a deadline of 44.
+
+Four independent sessions used frozen copies of the guidance. Each version received one group of [design requests](../tests/gameplay-decisions.md#new-actions-and-encounters) and one group of [movement and feedback requests](../tests/gameplay-decisions.md#movement-and-action-feedback). Both versions identified the impossible deadline, protected the movement gate and kept presentation changes within the agreed scope. The newer responses also distinguished travel relative to a moving surface, carryover at a phase change and different overlapping pause policies.
+
+Two more sessions used the new text. A boss results title edit stayed local. A bridge puzzle with alternating characters and a deliberate resource cost led to progression and visibility checks. Readers reported the sections they used. Each session was given an explicit standalone entry. These exercises cover specific decisions, leaving host discovery, actual play and any general reduction in rework unmeasured.
+
+In an isolated WSL copy with Python 3.12.3, `python -B -X utf8 scripts/check.py --suite core` passed 280 of 285 cases and `python -B -X utf8 scripts/check.py --suite distribution` passed 68 of 69. The six Windows-only cases and the Skill entry check passed with Python 3.14.5 on Windows. No game, installation update or release was involved.
+
+## Core gameplay decision support — 2026-12-15
+
+The unreleased `0.6.0-dev.2` sources add an optional [core gameplay reference](../plugins/gamecaden/skills/design/references/core-gameplay.md). Verification matched 205 inventory entries and resolved 845 local Markdown links in the plugin, including 422 section references. The nine entry descriptions, profile identifiers and preparation case anchors stayed unchanged. The two-day harvest comparison was recalculated for both starting balances.
+
+Independent readers received one of two frozen Markdown copies through the standalone entry. For each version, one session covered [new concepts and repeat play](../tests/gameplay-decisions.md#new-concepts-and-repeat-play) and another covered [trial design and interpretation](../tests/gameplay-decisions.md#trial-design-and-interpretation). Both versions protected the quiet, single-session brief and kept the label change local. The new responses described a separate prompt comparison and a way to distinguish voluntary play from forced waiting. The earlier responses also recognized these risks and offered useful comparisons.
+
+Two further sessions considered a cooperative puzzle where players had finished by following spoken directions. Both recommended testing nonverbal coordination between strangers before producing more levels. This separate example was absent from the reference. The six sessions used explicit entries and synthetic briefs. They do not demonstrate host discovery, a general quality gain or player enjoyment.
+
+On Python 3.12.3 in an isolated WSL copy, `python -B -X utf8 scripts/check.py --suite core` passed 280 of 285 tests and `python -B -X utf8 scripts/check.py --suite distribution` passed 68 of 69. The six Windows-specific cases and the Skill entry check passed on Windows with Python 3.14.5. No game, external project, installation update or release was involved.
+
+## 0.6 development checks — 2026-12-15
+
+The unreleased `0.6.0-dev.1` sources retain the eight responsibilities, standalone entry, 67 profile identifiers and 40 preparation case anchors from 0.5.4. Source verification covered 204 inventory entries. A separate check resolved 829 local Markdown links in the plugin, including 408 section references. The balance table, progression example and motion timestamps were recalculated.
+
+With Python 3.12.3 in an isolated Linux copy under WSL, `python -B -X utf8 scripts/check.py --suite core` passed 280 of 285 cases and `python -B -X utf8 scripts/check.py --suite distribution` passed 68 of 69. The six Windows-only cases and the Skill entry check passed separately on Windows with Python 3.14.5. An earlier Windows distribution run before the refresh guidance passed 68 of 69. Its skipped file symlink case passed on Linux.
+
+### Comparing the guidance
+
+Four independent reader sessions used frozen Markdown copies of 0.5.4 and the initial development text, two per version. Each started at the standalone entry and received one group of four [anonymous requests](../tests/gameplay-decisions.md). The assessment criteria were kept separate. Both versions identified the reversal between grouped and combined completion rates, retained the reserved replacement decision and distinguished catalogue approval from acceptance in play.
+
+The development responses also covered a sustained retreat after a feint and an event count across a resampled time boundary. The main decisions were similar. Explicit entry selection, related examples and grouping tasks in one session limit the comparison.
+
+### Repair exercise
+
+The [held-press test](../tests/test_review_browser.py#L120-L147) reproduced a missed pause on the historical 0.4.2 review kit and passed on the unchanged current kit. Independent executors received identical isolated copies of the older code and the same repair request. A separate Chromium run checked each result. The repair using 0.5.4 guidance passed. The first development attempt kept focus but still lost the click. A pointer trace showed that the original icon had been detached by the time the pointer came up.
+
+After adding the [refresh case](../plugins/gamecaden/skills/design/references/controls-and-feedback.md#presses-during-a-refresh), two fresh attempts passed the same test. One executor reported catching the icon replacement during its own review. The exercise covers one known browser defect. It cannot establish general savings in rework, game quality or host discovery. No experimental repair entered the plugin. No game session, human acceptance, installation update or release was part of these checks.
+
 ## 0.5.4 release validation — 2026-12-15
 
 On Linux under WSL with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contract checks, 280 of 285 core tests, 68 of 69 distribution tests and all 37 JavaScript tests. All six Windows-only cases passed separately on Windows. The suite also compared two independent builds. On Windows with Python 3.14.5, `python -B -X utf8 scripts/check.py --suite panels` passed 77 browser cases without skips.
