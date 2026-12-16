@@ -473,6 +473,8 @@ class OverviewHomeBrowser(unittest.TestCase):
                 expect(page.locator("main")).to_contain_text("Follow the updated lantern.")
                 self.assertEqual(page.url, delivery_url)
                 page.locator("nav").get_by_role("button", name="Overview").click()
+                # Returning to Overview can start a new read. Finish it before removing the fixture.
+                image.evaluate("(img) => img.decode()")
                 (report.parent / "round.png").unlink()
                 with page.expect_response(lambda res: res.url.endswith("/api/refresh")) as refreshed:
                     page.get_by_role("button", name="Refresh snapshot").click()
