@@ -6,7 +6,7 @@ Program checks, host discovery, model behavior, game runtime, user acceptance, a
 <a id="仓库检查"></a>
 ## Repository checks
 
-Run from the repository root using Python 3.12+ and Node.js. For I/O and governance dependencies, prepare the isolated environment under [local tool readiness](../plugins/gamecaden/shared/local-io.md#1-environment-and-invocation), then run with its interpreter:
+Run from the repository root using Python 3.12+ and Node.js with global Web Crypto available to the test processes. [CI](../.github/workflows/ci.yml) selects Node.js 22. For I/O and governance dependencies, prepare the isolated environment under [local tool readiness](../plugins/gamecaden/shared/local-io.md#1-environment-and-invocation), then use its interpreter for the checks below.
 
 ```sh
 python scripts/check.py --suite all
@@ -34,6 +34,44 @@ python -B -X utf8 scripts/check.py --suite panels
 The suite opens prepared pages with isolated browser storage. It fails on skipped cases or an empty run. The Panel interactions CI workflow runs it for changes to either panel, their entry helpers or the browser tests. The package integrity and distribution checks run separately. Game projects need these browser dependencies only if they run the toolkit maintenance tests.
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
+
+## 0.6.2 release validation — 2026-12-20
+
+In an isolated Linux copy with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed contract checks, 303 of 309 core tests, 69 of 70 distribution tests, all 37 JavaScript tests and the independent build comparison. The seven Windows-specific tests passed on Windows with Python 3.14.5. The Windows browser run with `--suite panels` passed all 77 tests without skips.
+
+All 24 [inventory tests](../tests/test_workflow_asset_inventory.py) passed on Windows. On a case-sensitive Linux volume and a case-insensitive Windows volume accessed through WSL, the same tests passed apart from the Windows-only long-path case. Where the mount could not create a FIFO, the link tests still ran. The native Linux volume covered FIFO exclusion.
+
+On the mounted volume, two spellings of one directory originally reported 300 bytes for 150 bytes of working files. The release rejected overlapping spellings, nested selections in either order and two spellings of one file before content comparison. Separate hard links retained their path totals. On the case-sensitive volume, two distinct directories differing only by case remained selectable together. These checks used temporary fixtures and did not exercise a native macOS volume.
+
+## Reuse and comparison cost — 2026-12-19
+
+The unreleased `0.6.2-dev.2` sources add [measurement reuse](../plugins/gamecaden/skills/assets/references/storage-decisions.md#reusing-a-measurement), a metadata estimate and an optional content-read limit. The 22 [inventory tests](../tests/test_workflow_asset_inventory.py) passed on Windows with Python 3.14.5. They include a count of directory enumerations and candidate reads, overlapping file identities across disjoint scopes, a budget of zero and a file that grows during a bounded read.
+
+An isolated Linux run of `python -B -X utf8 scripts/check.py --suite all` with Python 3.12.3 and Node.js 24.16.0 passed the contract checks, 301 of 307 core tests, 69 of 70 distribution tests, all 37 JavaScript tests and the independent build comparison. The same seven tests skipped on Linux passed on Windows.
+
+On the same 1,221-path fixture, metadata predicted 259 candidates and 6,324,099 bytes. A limit one byte lower returned a partial report without starting the comparison. The exact limit covered all 129 expected groups. Across 127 selections of seven directories, standalone and combined estimates agreed with independently counted file sizes and identities. Existing measures and matching groups agreed with the preceding development version on the unchanged fixture.
+
+Two independent sessions each used one version for the same [four follow-up requests](../tests/asset-storage-decisions.md#follow-up-requests-about-repeat-checks). Both reused known changes for planning and required separate evidence for a replacement in a delivery. Only the new version supplied a single invocation enforcing the combined read budget. These were directed consultations. They do not measure persistent reuse across hosts or projects.
+
+## Working-file inventory — 2026-12-19
+
+The unreleased `0.6.2-dev.1` sources include the [optional inventory](../plugins/gamecaden/skills/assets/references/storage-decisions.md#measuring-working-files). All 16 [inventory tests](../tests/test_workflow_asset_inventory.py) passed on Windows with Python 3.14.5. Cases include metadata-only reads, non-overlapping scopes, hard links, junctions, long paths, inaccessible directories and files replaced or edited during comparison. All nine Skill entries are byte-identical to the preceding development sources.
+
+In an isolated Linux copy with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 295 of 301 core tests, 69 of 70 distribution tests, all 37 JavaScript tests and the independent build comparison. The seven skipped tests passed on Windows. The first run with Node.js 18.19.1 lacked global Web Crypto in the test processes. The same seven JavaScript failures reproduced on the previous development sources and cleared under Node.js 24.16.0.
+
+A temporary build ran with Python isolated from site packages. The fixture contained 1,221 paths for 1,157 file identities. The content comparison hashed 259 distinct files with size peers and found the expected 129 matching groups. Two large files matched and a third differed only in its last byte. Paths, file digests and modification times matched the pre-scan observations. In a separate fixture, direct file identity and whole-content comparisons confirmed the totals for all 127 nonempty selections of seven directories.
+
+One directed session kept a small recoloring request local, measured two selected directories without hashing, then compared contents on request. A 120-byte duplicate did not establish that either path could be removed. This exercises the supplied entry and synthetic inputs. Host discovery, live project use, disk reclamation and game acceptance remain untested.
+
+## Asset storage decisions — 2026-12-18
+
+The unreleased `0.6.1-dev.1` sources add [storage examples](../plugins/gamecaden/skills/assets/references/storage-decisions.md). An isolated Linux copy with Python 3.12.3 passed 280 of 285 core tests and 69 of 70 distribution tests using `python -B -X utf8 scripts/check.py --suite core` and `--suite distribution`. The six skipped tests passed on Windows with Python 3.14.5. Source verification matched 210 inventory entries. A separate check resolved 984 local Markdown links, including 554 section links, and followed 12 paths to storage guidance. All nine entry descriptions stayed unchanged.
+
+Four independent sessions answered the same [13 anonymous requests](../tests/asset-storage-decisions.md) in two groups per version, each session using only one frozen copy. Both versions kept small changes local and distinguished local availability from recovery elsewhere. With 850 MiB available, the proposed two groups of three would peak at 960 MiB. The `0.6.0` response proposed three pairs at a peak of 780 MiB. The development response proposed groups of three, two and one at 750 MiB. Both keep all six sets if checked scratch can be released after each group.
+
+Two further sessions used fresh cases. One entered through Assets for a read-only cleanup preview and preserved the reports' dependencies. The other found that retaining all intermediate files together defeats the space saving. Separate calculations checked the examples. A disposable offline repository with Git LFS 3.7.1 confirmed that staging new attributes left a previously staged ordinary blob intact. It also covered path selection, ignored and tracked files, empty files and local object identity.
+
+These checks cover selected decisions and local behavior. They do not establish automatic host discovery, a general quality gain, actual space reclaimed, remote recovery, game acceptance or release readiness.
 
 ## 0.6.0 release validation — 2026-12-17
 

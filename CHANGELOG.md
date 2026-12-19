@@ -2,6 +2,16 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.6.2 — 2026-12-20
+
+- Add an optional read-only [working-file inventory](plugins/gamecaden/skills/assets/references/storage-decisions.md#measuring-working-files) for selected files and directories. Report logical sizes by path and file identity, large paths, folder and extension totals, skipped entries and incomplete reads.
+- Compare content on request. Hash only distinct nonempty files with a size peer. Report repeated content separately from any cleanup decision.
+- Reuse applicable observations before measuring again. Estimate comparison reads from metadata and support an optional `--max-hash-bytes` limit. A comparison that would exceed the limit returns a partial report without opening any candidates.
+- Reject overlapping selections even when different spellings point to the same directory. Count distinct hard link entries separately from file content.
+- Route storage questions to the relevant decision. Reuse established arrangements for routine changes and keep assessment requests read-only.
+- Compare Git, scoped Git LFS and existing stores by actual use and change patterns. Distinguish staged rules, recorded pointers, accessible files and independent recovery.
+- Estimate peak space for overlapping work and check which evidence readers still need before proposing cleanup.
+
 ## v0.6.0 — 2026-12-17
 
 - Add optional decision examples to the existing workflow. Projects can keep their records, receipt formats, installed panel customizations and acceptance criteria.

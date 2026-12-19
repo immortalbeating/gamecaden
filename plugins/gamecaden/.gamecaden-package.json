@@ -1,8 +1,8 @@
 {
-  "digest": "01194ea4ff1487c93bbc2d05a860ccd086dd543d7cd095272ac0f9734af20fe8",
+  "digest": "902e65e73d52876ee9e37502b5075e58fc015d57e2e7be74d5c9bce94ae7c83c",
   "files": {
     ".claude-plugin/plugin.json": {
-      "sha256": "31820166bbef441c45b242715035a80540dc400e2aa8256e6071dcd7d56242d6",
+      "sha256": "9871866f821ec409bceae074a6740e2d564eea2f20a4cd777fa481a89fbaf61a",
       "size": 328
     },
     ".codex-plugin/assets/gamecaden-icon.png": {
@@ -10,12 +10,12 @@
       "size": 1392298
     },
     ".codex-plugin/plugin.json": {
-      "sha256": "4f48f0f09eda3599dcfa870a98feddbf69dd3fa46a677e0ebeb39a6f4e431899",
+      "sha256": "eb6111f7e93708dace6b0f29d294ea572ea117e6ef531d2a640604f03ab1c484",
       "size": 542
     },
     "INSTALL.md": {
-      "sha256": "868a777527c7f10ab1688db79bff143f8f7f3da1507728907dab2bd4b3024c25",
-      "size": 10653
+      "sha256": "498a1a67ec9b1bf39c2c8a717399c6f3056539fe5409be2ac4a9cf8023d10924",
+      "size": 10777
     },
     "LICENSE": {
       "sha256": "487a41972c5305e2a9c34cc0f70f706c50269952b80c2a05e88b58892eed22df",
@@ -370,7 +370,7 @@
       "size": 23207
     },
     "plugin.json": {
-      "sha256": "e2d8007149c8433a61e923c216fd21c8605bc1e5aaf7024e139e61fe08f8850a",
+      "sha256": "05cc5457d6874abe200796004aa10ffb3c4b7f21548c58c13cab3d329ed2658a",
       "size": 340
     },
     "profiles/README.md": {
@@ -444,6 +444,10 @@
     "schemas/workflow-v1.schema.json": {
       "sha256": "fb04fc415ac526e1f4cf3646227af48b68e305cdee648021da778d5994dab008",
       "size": 62363
+    },
+    "scripts/asset_inventory.py": {
+      "sha256": "5cadd8b636fb28876e4d19d332eec603a091123d8ee4a459ba46da6e27cf02de",
+      "size": 16218
     },
     "scripts/check_codex_discovery.py": {
       "sha256": "c069715532a9a045d5be8797d8566265982e9e3d56704679248a54de5182daaa",
@@ -538,8 +542,8 @@
       "size": 10673
     },
     "shared/asset-storage.md": {
-      "sha256": "4aa8d28e58b8a4ba0e30122078898c1154f43bd539349f29c0b8767470186687",
-      "size": 14306
+      "sha256": "1d23b0eab821eaead38fa18cfdd5402ed1f041357e4f69cf5fa727d3b6391521",
+      "size": 16637
     },
     "shared/delivery.md": {
       "sha256": "afcaa8fde8ad53ef59c31a1408280895cac89a1c0aac07e7c88c1a44457a22c1",
@@ -558,8 +562,8 @@
       "size": 21866
     },
     "shared/git-policy.md": {
-      "sha256": "30340f6b9ac7bee57980609f3d0fe799940c12ceb97ad828bf04f22c800a1c20",
-      "size": 8910
+      "sha256": "2429cc481c86eaedd8b9f359e2de0babdd26b8bcd256572b4eec8977a111770a",
+      "size": 9071
     },
     "shared/governance.md": {
       "sha256": "fdfc5d9d1245d5476e1b9198215d9ee9ed36b6d1818d394baba254e7d475ca76",
@@ -570,8 +574,8 @@
       "size": 24513
     },
     "shared/local-io.md": {
-      "sha256": "15d32fb0d808867f1953ce109e99067c711904166243a76335ec030cdb438205",
-      "size": 27815
+      "sha256": "625fcccb5675573f405638e28cdad62dedc1e1f9f0c4182ac9efb4ffb61021af",
+      "size": 28074
     },
     "shared/material-requirements.md": {
       "sha256": "17096457787d661bb3744dd2fd572d06f29705fd2e2aa16128486e3999747111",
@@ -614,12 +618,16 @@
       "size": 21342
     },
     "skills/assets/SKILL.md": {
-      "sha256": "83431c0830fe3ad45baf7d1da9ba406683634997b280cc666f5e4e7a3b6efb2d",
-      "size": 9927
+      "sha256": "bae9120eed47e9da4e5a19fa4d408d0986bf144790a349dd722cb2b44650c143",
+      "size": 10089
     },
     "skills/assets/references/production-and-review.md": {
       "sha256": "c398f0d6e44a27a3c26f109a2a3c6f0ad8f68fef6949d48b266aff62f81789b3",
       "size": 12783
+    },
+    "skills/assets/references/storage-decisions.md": {
+      "sha256": "7582b92630b718849b445025435b61bd50504f0a42ab8c8b1ff8bbbecaf581c6",
+      "size": 13086
     },
     "skills/brainstorm/SKILL.md": {
       "sha256": "11287c074bb604a410e3048e635f83a7037c26d0809893c0d0dc9940e4919844",
@@ -710,8 +718,8 @@
       "size": 6715
     },
     "skills/flow/SKILL.md": {
-      "sha256": "7bdf8921bb53b4b90ac7d8cd1002166cc178503c501eb980f8c9ab115aedd3ad",
-      "size": 10254
+      "sha256": "cd79916f37f0c3dc8a1edc84ae388a5d17ea0f84b4818fdcde71025f3af1fd3b",
+      "size": 10471
     },
     "skills/flow/references/change-work.md": {
       "sha256": "78a4cb6ca11f06e0f14ed28163924da05a6ca23358f83adcb62371045e4ac0cf",
@@ -734,8 +742,8 @@
       "size": 8092
     },
     "skills/verify/references/game-checks.md": {
-      "sha256": "2afd3c523bf39e4177260e73bda67a33042b847c6b7b680744495d4f113897db",
-      "size": 14619
+      "sha256": "75edaaf610d4e3aee004afb92c67c7e717c0949f0ef60983288bfd4b26775e5f",
+      "size": 15269
     },
     "templates/asset-ledger.yaml.tpl": {
       "sha256": "4ec146fcbc9804d75f10897f2b78197265605c8283c1465e02f4a3de436ed35a",
@@ -840,5 +848,5 @@
   },
   "format_version": 1,
   "name": "gamecaden",
-  "version": "0.6.0"
+  "version": "0.6.2"
 }

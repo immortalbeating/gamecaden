@@ -4,7 +4,11 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.6.0**. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.6.2**. The former address remains a GitHub compatibility redirect.
+
+**Working-file inventory in 0.6.2.** For space and duplicate questions, [reuse applicable observations and known changes](plugins/gamecaden/skills/assets/references/storage-decisions.md#reusing-a-measurement) first. The optional [working-file inventory](plugins/gamecaden/skills/assets/references/storage-decisions.md#measuring-working-files) estimates the cost of comparison from metadata alone. An explicit comparison can use a read budget. If the estimate exceeds it, the tool returns the measurements without reading file contents. Python 3.12+ is sufficient.
+
+**Asset storage decisions in 0.6.2.** Ask which assets need version history, whether Git LFS would help or how much space the next batch needs. [Storage decisions](plugins/gamecaden/skills/assets/references/storage-decisions.md) gives worked examples. [Scope the check](plugins/gamecaden/shared/asset-storage.md#scope-a-storage-question) to the affected work. Routine changes reuse existing arrangements. No background scan or automatic migration runs.
 
 **Design decisions in 0.6.0.** Start with the [intended experience](plugins/gamecaden/skills/design/references/core-gameplay.md) and compare a few approaches. For a new area, [levels and routes](plugins/gamecaden/skills/design/references/levels-and-routes.md) covers finding the way, traversing a space and returning after a change. Check [what varies in play](plugins/gamecaden/skills/design/references/content-planning.md#variety-in-play) before expanding a set.
 

@@ -2,7 +2,11 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.6.0**。原账号地址保留 GitHub 兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.6.2**。原账号地址保留 GitHub 兼容跳转。
+
+**0.6.2 的只读资产盘点** 询问目录占用或录屏查重时，优先[复用已有统计和已知变更](plugins/gamecaden/skills/assets/references/storage-decisions.md#reusing-a-measurement)。需要实测时，[只读盘点工具](plugins/gamecaden/skills/assets/references/storage-decisions.md#measuring-working-files)默认仅读取元数据，同时估算查重要读取多少内容。明确查重时可指定本次读取上限，超限就保留统计结果，跳过全部内容读取。工具只需 Python 3.12 或更高版本，无需安装数据库。
+
+**0.6.2 的资产存储建议** 可以直接询问哪些资产要保留版本、是否值得接入 Git LFS，或下一批制作需要预留多少空间。参见[资产存储案例](plugins/gamecaden/skills/assets/references/storage-decisions.md)。日常小改沿用现有安排，新增生产目录、批量规模变化或专项评估时才[按需检查](plugins/gamecaden/shared/asset-storage.md#scope-a-storage-question)。没有后台扫描或自动迁移。
 
 **0.6.0 的设计案例** 从[预期的玩家体验](plugins/gamecaden/skills/design/references/core-gameplay.md)出发，比较不同的实现思路。设计新区域时，[关卡与路线案例](plugins/gamecaden/skills/design/references/levels-and-routes.md)讨论玩家怎样认路、通过障碍，以及环境变化后怎样返回。扩充内容之前，可以先比较[玩家实际遇到的变化](plugins/gamecaden/skills/design/references/content-planning.md#variety-in-play)。
 

@@ -1,6 +1,12 @@
 # Asset storage and retention
 
-Use this when establishing storage for formal asset production, arranging repeated generation/capture/build batches, or changing uses and retained payloads. Existing project rules, actual consumers, original commitments, and current authorization determine the scope. Small repairs with sufficient existing arrangements reuse them directly.
+Use the relevant section for a storage question, a new production area, repeated output or a change to retained uses. Existing project rules, consumers, commitments and authorization determine the scope.
+
+## Scope a storage question
+
+- **Routine work.** Reuse a working arrangement for a local replacement or another comparable run. Check the affected version and consumer. A text fix, ordinary tuning or a small swap gives no reason to scan history or reconsider the storage provider.
+- **A decision during production.** For a new area or file category, [choose what needs history](#versioning-storage-and-recovery). If scale, concurrency or retention changes, [estimate the batch](#bound-a-batch-without-capping-the-goal) from the affected outputs. Flag a concrete risk while the plan can still change. At handoff, [settle those outputs](#review-retention-at-actual-boundaries).
+- **Requested assessment.** [Selecting LFS](../skills/assets/references/storage-decisions.md#deciding-about-git-lfs), [explaining disk use](#measure-the-scope-honestly) and [proving recovery](#hosting-and-backups) call for different evidence. Reuse applicable results across tasks. Measure only what remains unknown and matters to the decision. Widen to other revisions, stores or projects only within the requested scope. Keep cleanup previews read-only.
 
 ## Establish the current arrangement
 
@@ -10,7 +16,7 @@ The arrangement identifies storage/versioning destinations, which real bytes mus
 
 ## Versioning, storage, and recovery
 
-For a Git project without an adequate binary policy, recommend **Git, with Git LFS where needed**. First select what needs version history, then choose ordinary Git or LFS by size, change frequency and established path/type rules. Preserve a suitable existing policy or alternative system, such as Perforce. Concept discussion and work without Git do not require repository creation. [Git action permissions](git-policy.md) still govern staging, commits, history changes and remote delivery.
+For a Git project without an adequate binary policy, recommend **Git, with Git LFS where needed**. First [decide what needs version history](../skills/assets/references/storage-decisions.md#choosing-what-to-version). Compare file size, how much changes together, revision frequency and transfer or restore needs. Honor actual host limits and project path rules. Preserve a suitable existing policy or alternative system, such as Perforce. Concept discussion and work without Git do not require repository creation. [Git action permissions](git-policy.md) still govern staging, commits, history changes and remote delivery.
 
 | Material | Default arrangement, adapted to actual consumers |
 |---|---|
@@ -22,9 +28,9 @@ For a Git project without an adequate binary policy, recommend **Git, with Git L
 
 Classify by purpose: temporary scripts and generated JSON do not become maintained sources through their extensions; AI outputs and hand-edited masters may be unique despite being described as generated. Pending review and production needs can justify retention before runtime adoption. Keeping bytes available does not itself require putting every attempt in Git/LFS.
 
-Before the first output in a new production, test or build area, configure actual destinations and ignore/LFS rules under the project layout. `.gitignore` controls exclusion; `.gitattributes` selects storage for included paths. Apply LFS to the intended asset areas/types, keeping trial and cache areas excluded. Check representative intended and excluded paths; reuse sufficient existing arrangements for ordinary changes.
+Before first output in a new production, test or build area, establish destinations under the project layout. In Git projects, check applicable ignore and attribute rules within authorized setup. Use `.gitignore` for excluded outputs and `.gitattributes` for LFS where selected. Compare representative included and excluded paths, especially when sketches, production files and scratch share an extension.
 
-For affected LFS files, verify real pointer OID/size, required local objects and agreement with asset bytes/digests; installing the CLI or writing `.gitattributes` alone is insufficient. Keep a known restore route before treating another copy as dispensable. A pointer alone does not prove payload availability, and objects held only in the working repository/cache may be the only confirmed copy.
+For affected LFS files, [distinguish path rules, recorded pointers and available bytes](../skills/assets/references/storage-decisions.md#deciding-about-git-lfs). Verify the pointer OID and size, required local objects and agreement with asset bytes and digests. Keep a known restore route before treating another copy as dispensable. An object in the local cache may be the only confirmed copy.
 
 Git ignore, engine import exclusions and physical retention have different effects. Ignore rules leave existing tracked files and history in place; deleting a working file does not reclaim historical or remote objects. LFS versions still consume storage. Local cache pruning, history migration and remote-object reclamation remain separate operations under existing authorization. Catalogue/preview interfaces are optional; retain one authoritative ledger and version system.
 
@@ -44,7 +50,7 @@ Track three different quantities:
 - **Attempts and returned outputs:** actual jobs, retries, and files. A call may return several candidates or no file; failures are recorded by their real outcomes.
 - **Resources:** retained file bytes, temporary/copy/archive costs, and confirmed charges. Failed or unselected files occupy storage while retained; a failed job is not assumed free.
 
-Estimate the next batch from existing same-route samples: planned output count times observed file size, plus necessary processing, captures, copies, and restoration costs. State uncertainty rather than inventing a success rate or universal retry allowance. Without measurements, produce a small batch of currently needed work and update the estimate from its results. Use real project constraints; an estimate is not a new approval gate or a fixed allowance for the complete asset goal.
+Estimate retained bytes and [peak simultaneous use](../skills/assets/references/storage-decisions.md#estimating-peak-space) from comparable samples, including processing, captures, copies and restoration costs. State uncertainty about retries, file sizes and charges. Without measurements, use a small batch of needed work when production is authorized. For advice alone, state assumptions or propose the sample. An estimate adds no approval step or fixed allowance.
 
 Give repeated capture, extraction, and build jobs finite output/termination conditions tied to their question and required coverage. Use the producer's supported count/byte/duration controls; add a missing bound in the responsible producer when that implementation is in scope. Record what was actually enforced. A finite job does not bound accumulated history: apply the retention review below when a batch finishes or its uses change. The workflow itself is not a disk monitor or generation quota service. Check batch totals at meaningful boundaries rather than repeatedly scanning the entire repository per image.
 
@@ -83,5 +89,11 @@ Before expanding a sealed dependency closure, check what later readers actually 
 Native candidate bindings remain unchanged. Archive references aid navigation but are not an automatic native restore operation: restore needed original bytes at the supported binding, then revalidate. Historical unavailable-payload diagnostics do not become passes; current selection and actual integration still require their own files and checks under [asset handoff](asset-handoff.md#candidate-snapshots-and-legacy-recovery).
 
 ## Measure the scope honestly
+
+Check the question against existing producer lists, measurements and known changes. Match the paths, version, units, coverage and exclusions. [Reuse or update an estimate](../skills/assets/references/storage-decisions.md#reusing-a-measurement) when those facts suffice. A new task, session or batch alone calls for no rescan. Preserve required delivery and recovery checks.
+
+For a remaining gap, use the [optional working-file inventory](../skills/assets/references/storage-decisions.md#measuring-working-files) on the smallest sufficient selection. Use metadata for size questions. Compare content only when needed and in scope. For a potentially expensive comparison, use the estimated read volume or an existing read budget to choose the approach. Avoid a separate preview when it cannot change the decision.
+
+For a space or cleanup assessment, separate working files, outputs outside Git, ordinary Git history, LFS objects and archives as applicable. If [evidence dominates](../skills/assets/references/storage-decisions.md#when-evidence-dominates), check what the reports and replay tools actually read. For a proposed cleanup, identify protected uses, eligible scratch and unresolved dependencies before estimating what could be released.
 
 Report the measured roots, time/baseline, skipped links, and whether Git/LFS, other worktrees, and external archives are included. Separate path-size totals, unique file content where hard links exist, archive/recovery costs, and observed volume-space changes. Moving bytes to another directory on the same disk does not free that disk; removing a branch or working copy does not imply equivalent object reclamation. Estimates, planned removals, and actual reclaimed bytes retain separate conclusions.

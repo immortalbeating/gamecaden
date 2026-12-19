@@ -22,7 +22,7 @@ Prioritize existing project rules and the user's current explicit instructions. 
 
 Even while long-term policy is undecided, currently authorized Git actions with clear targets may proceed; keep this round's arrangements in the original work record. Design, implementation, and verification continue within original scope. First establish permissions or targets actually needed and missing for the current Git action; clarify only what existing authorization cannot determine. Existing protection conditions still apply. Ordinary local work does not require rerunning init because complete project-adoption files are missing.
 
-For binary assets or a missing inclusion/storage policy, use [Asset storage](asset-storage.md#versioning-storage-and-recovery) to decide what belongs in version history and when LFS is needed. Its [hosting rules](asset-storage.md#hosting-and-backups) govern Git/LFS destinations and recovery; a storage choice does not expand Git-action permissions or migrate existing history.
+Reuse established binary rules for ordinary changes. For a new asset area or an inadequate policy, use [asset storage](asset-storage.md#versioning-storage-and-recovery) to decide what belongs in version history and when LFS is useful. For an unexpected staged file, compare [the rule with the recorded content](../skills/assets/references/storage-decisions.md#deciding-about-git-lfs). Follow [hosting and backup rules](asset-storage.md#hosting-and-backups) for delivery and recovery. A storage choice grants no additional Git permissions.
 
 <a id="2-需要长期策略时提供方案"></a>
 ## 2. Provide Options When Long-term Policy Is Needed

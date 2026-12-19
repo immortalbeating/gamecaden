@@ -2,7 +2,9 @@
 
 # General Installation Compatibility and Validation Scope
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.6.0. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.6.2. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+
+Version 0.6.2 adds [asset storage examples and an optional read-only inventory](../plugins/gamecaden/skills/assets/references/storage-decisions.md). Projects using 0.6.0 retain their records, receipt formats, panels and storage choices. Refresh the host package and any explicit version or digest pins. The inventory uses standard-library Python 3.12+ and runs only when invoked. No Git LFS installation or asset migration is required.
 
 Version 0.6.0 expands the optional design references and their links from the existing responsibilities. Projects using 0.5.4 retain the same record, receipt and panel formats. Refresh the host package and any version or digest pins. Existing game content and review decisions stay in place.
 

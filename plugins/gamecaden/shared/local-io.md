@@ -10,6 +10,8 @@ Derived reading of materials, conditions, and relationships is provided separate
 
 This section governs tool readiness and invocation. Reading Skill prose, read-only consultation, or init's on-site inspect does not require preparing Python dependencies. Before actually adopting the workflow for a project or performing the first local I/O, confirm the actual installed bundle root and check the tool environment. If inspect itself invokes local tools, follow this section as well, without automatically installing or writing project guidance as a consequence.
 
+The optional [working-file inventory](../skills/assets/references/storage-decisions.md#measuring-working-files) runs directly with standard-library Python 3.12+. It reads selected paths independently of the project record tools and needs no runtime setup.
+
 [gamecaden_runtime.py](../scripts/gamecaden_runtime.py) is a standard-library launcher requiring an existing system Python 3.12+. It prepares an isolated environment for [requirements.txt](../scripts/requirements.txt), without modifying global Python or placing a venv in plugin caches or game projects. Missing/outdated Python first requires the host to prepare Python 3.12+. Retain explicit errors for network, download-source, or directory-permission failures; do not promise unconditional success.
 
 ```powershell

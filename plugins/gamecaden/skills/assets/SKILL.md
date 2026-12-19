@@ -7,6 +7,8 @@ description: Use only when the user explicitly requests Gamecaden for this work,
 
 Apply the [workflow applicability boundary](../../shared/workspace.md#workflow-applicability) before using this responsibility.
 
+For storage advice, a space assessment or a cleanup preview, [scope the question](../../shared/asset-storage.md#scope-a-storage-question) and answer read-only. Continue into production or changes only when authorized.
+
 Deliver actually usable, traceable content for this use. Reuse specialized production capabilities; this Skill owns production arrangements, record ownership and engineering handoff, without reimplementing every generation tool.
 
 Resolve links from this Skill's directory; ../../shared/ is the package's shared/ directory.
@@ -29,7 +31,7 @@ For requests to complete a set or fill gaps, [match the agreed uses to existing 
 
 Check whether existing materials, sources, variants and production methods meet the presentation requirements for the intended use. Choose reuse, purchase/introduction, manual editing, procedural generation, AI generation or mixed processing on that basis. Read matching specialized Skills for the user-specified channels and project conventions, and confirm the required tools are available in the current host. Explore alternatives with small samples suited to the question. Before scaling up formal production, [check representative samples](references/production-and-review.md#3-batch-production) under intended conditions against the adopted requirements. Expand only within the scope those checks support.
 
-For the first production area or pipeline, or when its destinations or rules change, follow the [project layout](../../profiles/project-structure.md#project-layout-agreement) to configure and check actual source, candidate and temporary-output destinations and ignore rules before generation. For a new batch in an established pipeline, reuse its actual destinations, ignore rules and storage arrangement. When establishing storage, adding output categories or reviewing retained payloads, apply [Asset storage](../../shared/asset-storage.md) for inclusion, versioning and retention.
+For a new pipeline, output category, destination or inclusion rule, use the [project layout](../../profiles/project-structure.md#project-layout-agreement) and [storage rules](../../shared/asset-storage.md#versioning-storage-and-recovery) to arrange source, candidate and temporary paths and check inclusion before generation. Reuse established arrangements for comparable work. When scale, concurrency or retention changes, [estimate the affected batch](../../shared/asset-storage.md#bound-a-batch-without-capping-the-goal).
 
 Assign 2D characters/maps, action videos, 3D models, audio and engine-native resources to suitable capabilities, retaining their parameters/interfaces and consumer conventions. Do not reproduce preservable outputs.
 

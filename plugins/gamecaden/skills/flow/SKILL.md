@@ -57,6 +57,7 @@ Use changed objects, actual consumers and delivery stage to select effective gro
 
 | Request and materials | Current action |
 |---|---|
+| Assess asset storage, Git LFS suitability, space use or recoverability | [Scope the assessment](../../shared/asset-storage.md#scope-a-storage-question) to the request. Keep advice and cleanup previews read-only. |
 | Only asking about or reviewing current state | Read relevant facts and answer/review |
 | The user needs to explore or choose a direction | Read [brainstorm](../brainstorm/SKILL.md), resolve relevant differences and save to the corresponding location |
 | A decision needs hands-on evidence and the user has authorized a trial | Use [develop](../develop/SKILL.md) or [assets](../assets/SKILL.md) within the agreed question and scope. Use [design](../design/references/architecture-and-readiness.md#4-organize-implementation-and-experiments) only for missing arrangements. Record observations and limits in the original work. Keep the adoption decision separate. |

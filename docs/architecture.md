@@ -16,6 +16,8 @@ Installed package copies and project records are different objects. Upgrades do 
 
 The standard-library `scripts/gamecaden_runtime.py` launcher checks/prepares an isolated cached environment, then forwards I/O, governance, and contract tools. Resource installation and tool readiness are checked separately under [local I/O](../plugins/gamecaden/shared/local-io.md#1-environment-and-invocation).
 
+The standalone [asset inventory](../plugins/gamecaden/scripts/asset_inventory.py) reports logical file sizes to stdout for [explicitly selected working paths](../plugins/gamecaden/skills/assets/references/storage-decisions.md#measuring-working-files). One metadata traversal supplies the combined comparison estimate and individual scope estimates. Optional hashing checks any caller-supplied budget against the combined selection before reading candidate content. The tool opens no project store, maintains no index and adds no record operation, panel refresh or Git invocation. The authoritative asset ledger and actual consumers still determine use and retention.
+
 ## English development, user-language materials
 
 English is the canonical maintenance language of interfaces, schemas, workflow rules, references, and templates. English and Chinese usage guides describe one package. Complete Chinese rule comparisons stay in ignored local review material rather than a second public rule set.
