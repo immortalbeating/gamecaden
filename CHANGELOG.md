@@ -2,6 +2,12 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## Unreleased — 0.7.1
+
+- Link a revised or extended review to its earlier item. Keep submitted baselines intact and distinguish a handled opinion from a new acceptance.
+- Cancel a local selection without losing notes, resubmitting an unchanged note or implying that a prior submission was withdrawn.
+- Dispatch pinned project tools from one binding, verify prepared client versions and refresh stock panel files independently of frozen content.
+
 ## v0.7.0 — 2026-12-23
 
 - Organize decisions, play checks, rechecks, delegated outcomes and references in the existing queue. Expand topics or asset sets without replacing the active viewer. Keep old catalogs browsable.

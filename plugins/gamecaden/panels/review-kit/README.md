@@ -60,6 +60,23 @@ The existing left queue expands in place. Use `topic` for sibling questions, `gr
 
 `batch` is an optional, specific description of the authorized action on a decision topic. It enables a draft preview for matching items of the same type, group, set, topic, batch identity and scope on a prepared round. Use it only when the listed versions, uses and aspects can be decided together. A common filename, set or topic grants no authority. The list excludes hidden items, previously submitted opinions, existing drafts, deferred answers, positionless questions and unverified evidence. Media also require one candidate, a passing bound check and a versioned source. Inspect the named members, uncheck exceptions and confirm to write the remaining drafts. Undo affects local drafts only. Submission rechecks individual items and reports withheld feedback. A deferral is an observation, never an approval. A group action that conflicts with another reviewer needs a fresh review.
 
+## Follow-up reviews
+
+A new delivery can reuse the same subject with a different question. On an unchanged baseline, submit only the additional opinion. For revised content, prepare a new round and keep the original report, frozen manifest and receipt intact. A repair does not by itself require another human decision. See [when to open another round](../../shared/delivery.md#when-to-open-another-round).
+
+Optionally add a single-line cycle marker for one item above the six-column table, alongside the request marker. In a direct manifest, put the object without `item` on that item's `reviewCycle`. Use stable local subject names. Localize what the reviewer reads.
+
+```md
+<!-- gamecaden:review:cycle {"item":"Q2","subject":"marker","type":"revision","previousRound":"r1","previousItem":"Q1","feedback":"Hard to find in the dark.","change":"Raised the edge contrast.","focus":"Is the entrance visible at play size?"} -->
+```
+
+- `initial` and `consolidated` need only a subject and type, plus an optional focus. Use `consolidated` when bringing together previously held matters.
+- `revision` revisits an earlier result. `extension` presents a new decision after a prior direction. Supply the previous round and item, a faithful short feedback summary, what changed and the specific focus. Verify the summary against the source opinion. Never copy approval into the new draft.
+- Prepare linked entries as numbered siblings, for example `entries/scene/r1` and `entries/scene/r2`. Preparation checks scope, ordering, previous item and subject when present, and binds the prior manifest digest. The panel can open the precise prior item when both rounds are registered. The link does not grant authority to edit the earlier delivery.
+- A project adapter can attach navigation to an already frozen entry through `reviewGuide` in `review-entry.json`. Bind the guide to `manifestSha256` and map `items` by existing item ID to cycle objects. Include `previousManifestSha256` on a prior link. These annotations never replace native cycle data, change review identity, infer acceptance or rewrite receipts. Changing a reviewed question, criterion or material requires another delivery.
+
+**Cancel this selection** clears the current local answer and retains the note. A deferral explicitly records a pending judgment. A submitted opinion remains in history. To change it, submit an explicit correction against that same round and update the owning source after readback. Cancelling a local answer is not a withdrawal. An unchanged note alone adds no duplicate submission.
+
 ## Reading question materials
 
 The center pane presents the question, rationale, effect and available local evidence. Inspect the first supported file, select another, or compare two. The reader handles bounded local images, simple Markdown, text, passive HTML including embedded images, and supported browser audio/video without autoplay. It does not run document scripts or retrieve remote resources. Unsupported material keeps its original link. Keep playable experiences and full project-specific pages available through the separate link.

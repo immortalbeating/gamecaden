@@ -193,7 +193,6 @@ class ReviewQuestionsBrowser(ReviewBrowserFixture):
         self.assertIn('primary', self.page.locator('[data-act=submit-round]').get_attribute('class'))
         self.page.locator('[data-act=question-option]').select_option('1')
         self.page.locator('[data-act=note]').fill('Comment')
-        self.page.screenshot(path=str(__import__('pathlib').Path(__import__('tempfile').gettempdir()) / 'gamecaden-question-review.png'))
         self.page.locator('[data-act=submit-round]').click()
         self.page.wait_for_function("document.querySelector('.round-status').textContent.includes('Submission failed')")
         self.page.locator('[data-act=submit-round]').click()

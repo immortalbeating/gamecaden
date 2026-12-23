@@ -24,6 +24,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
+import gamecaden_project as project_tools
 from overview_actions import (ActionError, CURRENT_PLATFORM, NO_WINDOW, OverviewActions, bounded_bytes,
                               checked, loopback_port_available, project_path, read_targets, report_path)
 from overview_sources import OverviewSources, SourceError
@@ -74,6 +75,11 @@ class PreparedEntry:
                 and self.platform == CURRENT_PLATFORM, "Prepare this entry for the current platform and language.")
         self.declaration = project_path(self.root, config["targets"]) if config["targets"] else None
         self.declaration_revision = config["targets_revision"]
+        self.toolkit = config.get("toolkit")
+        binding = project_tools.bound_package(self.root, PANEL.parents[1])
+        self.pinned = bool(binding)
+        if binding:
+            project_tools.check_stamp(config, project_tools.identity(binding[1]))
         self.config_revision = revision(raw)
         self.key = entry_key(self.root, config["entry"])
         self.identity = hashlib.sha256(str(self.path).encode() + b"\0" + raw).hexdigest()
@@ -100,7 +106,7 @@ class PreparedEntry:
 
 
 def launcher_text(platform, script):
-    python = str(Path(sys.executable).resolve())
+    python = os.path.abspath(sys.executable)  # Preserve the selected virtual environment on POSIX.
     if platform == "windows":
         def cmd_path(path):
             return '"' + str(path).replace("%", "%%") + '"'
@@ -120,17 +126,25 @@ def prepare(args):
     entry = project_path(root, entry_rel)
     checked(entry != root, "Choose a dedicated project entry directory.")
     package = PANEL.parents[1]
+    stamp = project_tools.prepare_identity(root, package, "overview")
     checked(not entry.is_relative_to(package), "Prepare the launcher in the adopted project, outside the toolkit package.")
     checked(all((PANEL / file).is_file() for file, _ in STATIC.values()), "The installed package is missing the overview UI.")
     sources = OverviewSources(project_path(root, workspace_rel), project_path(root, delivery_rel))
     checked(sources.root == root, "The workspace belongs to another project.")
     target_rel = relative_path(root, args.targets) if args.targets else None
     raw = bounded_bytes(project_path(root, target_rel)) if target_rel else None
-    read_targets(raw, root)
+    targets = read_targets(raw, root)
+    if project_tools.pin(root):
+        package_data = project_tools.inventory(package)
+        for path in dict.fromkeys(row["entry"] for row in targets.get("review", [])):
+            project_tools.check_entry(root, package, package_data, path, "review")
     config = {"schema": ENTRY_SCHEMA, "root": str(root), "entry": entry_rel, "workspace": workspace_rel,
               "delivery_root": delivery_rel, "targets": target_rel,
               "targets_revision": revision(raw) if raw is not None else None,
               "language": args.language, "platform": args.platform}
+    if stamp:
+        config["toolkit"] = stamp
+        config["launcherScript"] = str(Path(__file__).resolve())
     key = int(entry_key(root, entry_rel)[:8], 16)
     config["port"] = args.port or (35000 + key % 20000)
     checked(1024 <= config["port"] <= 65535, "Choose a local port in the range 1024–65535.")
@@ -154,7 +168,7 @@ def prepare(args):
         if args.platform != "windows":
             path.chmod(0o755)
     atomic_write(config_file, encode(config), config_rev, guard)
-    return {"entry": str(entry), "launcher": str(path), "port": config["port"]}
+    return {"entry": str(entry), "launcher": str(path), "port": config["port"], "toolkit": stamp}
 
 
 class OverviewSession:
@@ -165,6 +179,8 @@ class OverviewSession:
         self.sources = OverviewSources(entry.mapping, entry.delivery_root, targets.get("reports", ()), self.media_secret)
         checked(self.sources.root == entry.root, "The workspace belongs to another project.")
         self.actions = OverviewActions(entry.root, targets)
+        if entry.pinned:
+            self.actions.expected_toolkit = entry.toolkit
         self.token = secrets.token_urlsafe(32)
         self.lock = RLock()
         self.snapshot = None
@@ -208,7 +224,7 @@ class OverviewSession:
         if reviews:
             row, source_revision = reviews[0]
             round_info = {"scope": row["group"], "round": row["meta"]["round"], "revision": source_revision}
-        return {"status": status, "report": report, "round": round_info, "diagnostics": diagnostics,
+        return {"status": status, "toolkit": self.entry.toolkit, "report": report, "round": round_info, "diagnostics": diagnostics,
                 "checks": checks, "graphRequired": require_graph, "tools": tools}
 
     def refresh(self):
@@ -224,7 +240,7 @@ class OverviewSession:
             if target["status"] != "unavailable":
                 target["playtestKey"] = hashlib.sha256(encode([project["key"], target["fingerprint"]])).hexdigest()
         snapshot = {**model, "project": project, "language": self.entry.language,
-                    "token": self.token, "entryKey": self.entry.key, "tools": tools,
+                    "token": self.token, "entryKey": self.entry.key, "toolkit": self.entry.toolkit, "tools": tools,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         self.entry.check_revision()
         self.sources = sources
@@ -325,7 +341,7 @@ class OverviewHandler(BaseHTTPRequestHandler):
                 except (ActionError, OSError):
                     self.server.retiring = True
                 return self.json({"identity": session.entry.identity, "entry_key": session.entry.key,
-                                  "retiring": self.server.retiring, "idleSeconds": self.server.idle_seconds}, 409 if self.server.retiring else 200)
+                                  "retiring": self.server.retiring, "idleSeconds": self.server.idle_seconds, "toolkit": session.entry.toolkit}, 409 if self.server.retiring else 200)
             with session.lock:
                 if parsed.path == "/api/overview" and not parsed.query:
                     return self.json(session.overview())

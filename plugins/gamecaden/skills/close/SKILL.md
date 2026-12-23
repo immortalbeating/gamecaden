@@ -35,7 +35,7 @@ Include a consolidated review when this work reaches its selected [AR scope's de
 
 For explicit scope/acceptance adjustments, save original requirements, adjustment grounds and later ownership before judging new conditions; unverified remains unverified and original failures remain. General “close out” does not waive every missing condition automatically.
 
-For missing human acceptance, first reuse or prepare reviewable current objects, versions and specific aspects, then request corresponding decisions. Complete missing materials first, rather than asking users to approve uninspectable results.
+Resolving a feedback item can close its handling while the [changed result still needs review](../../shared/delivery.md#when-to-open-another-round). For missing human acceptance, first reuse or prepare reviewable current objects, versions and specific aspects, then request corresponding decisions. Complete missing materials first, rather than asking users to approve uninspectable results.
 
 <a id="3-处理遗留与整体结果"></a>
 ## 3. Handle remaining work and overall results

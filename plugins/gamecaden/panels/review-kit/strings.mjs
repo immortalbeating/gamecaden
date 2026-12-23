@@ -3,7 +3,10 @@ const tables = {
   'zh-CN': {
     roundsLabel: '审阅轮次', roundHere: '当前页', roundCurrent: '本轮', roundOpen: '打开', roundSingle: '仅登记了一个审阅轮次', roundOpening: '正在打开…', roundFailed: '无法打开审阅轮次，请重试。', roundBlocked: '新标签未打开，请使用链接：', roundLink: '打开所选轮次',
     filterReference: '资料', referenceNotice: '资料条目仅供查阅，不计入审阅或反馈。', sourceWarning: '候选来源路径或 SHA-256 缺失或格式无效；反馈无法通过来源预检。可继续预览和导出草稿。',
-    noEligible: '没有可提交的新反馈', withheld: '未提交的草稿', questionImpact: '影响', questionKeep: '同意此方案', questionRevise: '请求修改', questionChoose: '选择方案', questionChoosePlaceholder: '请选择', questionNote: '条目意见', submitRound: '提交本轮反馈', submitted: '已提交', submittedFeedback: '已提交的意见', handled: '已处理', alreadySubmitted: '当前反馈已提交', submitFailed: '提交失败，可重试',
+    cycleTypes: { initial: '首次审核', revision: '返修复审', extension: '延伸审核', consolidated: '集中补审' },
+    priorOpinion: '上次意见摘要', cycleChange: '本次变化', cycleFocus: '这次请看', priorItem: '原条目', viewPrevious: '查看原条目',
+    draftChanged: '检查期间草稿发生变化，请核对后重新提交。',
+    emptyFeedback: '草稿中没有可提交的反馈', noNewFeedback: '没有新的反馈可提交；已提交的历史不变', cancelSelection: '取消本次选择', questionDefer: '暂缓判断', questionDraftHint: '选择和取消只影响当前草稿，已提交的历史不变。', noEligible: '没有可提交的新反馈', withheld: '未提交的草稿', questionImpact: '影响', questionKeep: '同意此方案', questionRevise: '请求修改', questionChoose: '选择方案', questionChoosePlaceholder: '请选择', questionNote: '条目意见', submitRound: '提交本轮反馈', submitted: '已提交', submittedFeedback: '已提交的意见', handled: '已处理', alreadySubmitted: '当前反馈已提交', submitFailed: '提交失败，可重试',
     loading: '正在载入审阅清单…',
     loadFailed: '审阅清单载入失败',
     draftOnly: '草稿只存在本浏览器',
@@ -89,7 +92,10 @@ const tables = {
   en: {
     roundsLabel: 'Review round', roundHere: 'This page', roundCurrent: 'Current round', roundOpen: 'Open', roundSingle: 'Only one review round is registered', roundOpening: 'Opening…', roundFailed: 'Could not open the review round. Try again.', roundBlocked: 'The new tab did not open. Use this link:', roundLink: 'Open selected round',
     filterReference: 'References', referenceNotice: 'Reference item: read-only and excluded from review feedback.', sourceWarning: 'Candidate source path or SHA-256 is missing or malformed; feedback cannot pass source preflight. Preview and draft export remain available.',
-    noEligible: 'No new eligible feedback', withheld: 'Drafts withheld', questionImpact: 'Impact', questionKeep: 'Agree with this approach', questionRevise: 'Request revision', questionChoose: 'Choose an option', questionChoosePlaceholder: 'Select an option', questionNote: 'Item note', submitRound: 'Submit round feedback', submitted: 'Submitted', submittedFeedback: 'Submitted feedback', handled: 'Handled', alreadySubmitted: 'Current feedback already submitted', submitFailed: 'Submission failed; retry',
+    cycleTypes: { initial: 'First review', revision: 'Review a revision', extension: 'Follow-up decision', consolidated: 'Consolidated review' },
+    priorOpinion: 'Prior feedback summary', cycleChange: 'What changed', cycleFocus: 'Check this time', priorItem: 'Prior item', viewPrevious: 'View prior item',
+    draftChanged: 'The draft changed during verification. Check it before submitting again.',
+    emptyFeedback: 'There is no feedback in the draft to submit', noNewFeedback: 'There is no new feedback to submit; submitted history remains unchanged', cancelSelection: 'Cancel this selection', questionDefer: 'Defer judgment', questionDraftHint: 'Selections and cancellation affect only this draft; submitted history remains unchanged.', noEligible: 'No new eligible feedback', withheld: 'Drafts withheld', questionImpact: 'Impact', questionKeep: 'Agree with this approach', questionRevise: 'Request revision', questionChoose: 'Choose an option', questionChoosePlaceholder: 'Select an option', questionNote: 'Item note', submitRound: 'Submit round feedback', submitted: 'Submitted', submittedFeedback: 'Submitted feedback', handled: 'Handled', alreadySubmitted: 'Current feedback already submitted', submitFailed: 'Submission failed; retry',
     loading: 'Loading review manifest…',
     loadFailed: 'Could not load the review manifest',
     draftOnly: 'Draft kept in this browser only',

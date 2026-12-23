@@ -22,7 +22,7 @@ Prepared: {{actual_time_and_timezone}}
 ### Known issues and coverage <!-- gamecaden:playtest:limits -->
 - {{known_issue_or_unchecked_scope}}
 
-<!-- Add applicable request markers above the heading as described in shared/delivery.md. Keep only independent questions in the table. -->
+<!-- Use the request and cycle markers from shared/delivery.md when applicable. Keep independent answers separate. Separate actual choices with <br> and keep instructions out of the choices. -->
 ## Review items <!-- gamecaden:review:items -->
 
 | Item | Question | AI position and reason | Other options | Source and evidence | Effect of a change |

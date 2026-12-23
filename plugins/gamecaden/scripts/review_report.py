@@ -12,6 +12,7 @@ ITEMS_HEADING = re.compile(r"^ {0,3}#{2,6}[ \t]+.+?[ \t]+<!-- gamecaden:review:i
 TABLE_CELL = re.compile(r"((?:\\.|[^|\\])*)\|")
 OPTION_BREAK = re.compile(r"<br\s*/?>", re.I)
 LINK = re.compile(r"\[([^\]\n]+)\]\((?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))\)")
+CYCLE = re.compile(r"^ {0,3}<!-- gamecaden:review:cycle (.+) -->[ \t]*$")
 REQUEST = re.compile(r"^ {0,3}<!-- gamecaden:review:request (.+) -->[ \t]*$")
 MAX_REPORT_BYTES = 2 * 1024 * 1024
 
@@ -96,8 +97,16 @@ def read_review_items(root: Path, report: Path, data: bytes | None = None):
         raise ValueError("Review report exceeds 2 MiB.")
     data.decode("utf-8-sig")
     visible = list(source_lines(data))
-    requests = {}
+    requests, cycles = {}, {}
     for line in visible:
+        if line.lstrip().startswith("<!-- gamecaden:review:cycle"):
+            marker = CYCLE.fullmatch(line)
+            cycle = json.loads(marker[1]) if marker else None
+            item = cycle.pop("item", None) if isinstance(cycle, dict) else None
+            if not isinstance(item, str) or not item.strip() or item in cycles:
+                raise ValueError("A review cycle needs one distinct item label.")
+            cycles[item] = cycle
+            continue
         if not line.lstrip().startswith("<!-- gamecaden:review:request"):
             continue
         marker = REQUEST.fullmatch(line)
@@ -146,7 +155,11 @@ def read_review_items(root: Path, report: Path, data: bytes | None = None):
                                        "options": options, "impact": "" if impact in {"—", "-"} else impact}})
     if requests.keys() - labels:
         raise ValueError("Review request references an unknown item.")
+    if cycles.keys() - labels:
+        raise ValueError("Review cycle references an unknown item.")
     for item in items:
+        if item["id"] in cycles:
+            item["reviewCycle"] = cycles[item["id"]]
         if item["id"] in requests:
             request = requests[item["id"]]
             if request.get("kind") == "reference":

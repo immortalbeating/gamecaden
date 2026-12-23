@@ -4,6 +4,19 @@ export function requestKind(item) {
   return item.reviewPolicy === 'reference' ? 'reference' : item.reviewRequest?.kind || 'catalog';
 }
 export function validateRequest(item) {
+  if (Object.hasOwn(item, 'reviewCycle')) {
+    const cycle = item.reviewCycle;
+    const linked = ['revision', 'extension'].includes(cycle?.type);
+    const required = linked ? ['subject', 'previousItem', 'previousRound', 'feedback', 'change', 'focus'] : ['subject'];
+    const allowed = linked ? [...required, 'type', 'previousManifestSha256'] : ['type', 'subject', 'focus'];
+    if (!(linked || ['initial', 'consolidated'].includes(cycle?.type)) ||
+        !required.every(key => Object.hasOwn(cycle, key)) ||
+        Object.entries(cycle).some(([k, v]) => !allowed.includes(k) || typeof v !== 'string' || !v.trim() || [...v].length > 2048) ||
+        (linked && !/^r[1-9][0-9]{0,8}$/.test(cycle.previousRound)) ||
+        (cycle.previousManifestSha256 && !/^[a-f0-9]{64}$/.test(cycle.previousManifestSha256))) {
+      throw Error(`Invalid review cycle: ${item.id}`);
+    }
+  }
   if (!Object.hasOwn(item, 'reviewRequest')) return;
   const request = item.reviewRequest;
   if (!request || !kinds.includes(request.kind) || request.kind === 'catalog' ||

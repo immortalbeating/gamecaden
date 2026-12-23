@@ -46,6 +46,80 @@ def read_manifest(path):
 EVIDENCE_LIMIT = 8 * 1024 * 1024
 
 
+def round_number(value):
+    match = re.fullmatch(r'r?([1-9][0-9]{0,8})', str(value))
+    if not match:
+        raise ValueError('Linked reviews require numbered rounds.')
+    return int(match[1])
+
+
+def validate_cycle(cycle, review):
+    """Navigation and context are separate from decisions and acceptance."""
+    basic = {'subject', 'type', 'focus'}
+    history = {'previousRound', 'previousItem', 'feedback', 'change'}
+    if (not isinstance(cycle, dict) or not {'subject', 'type'} <= cycle.keys()
+            or any(not isinstance(value, str) or not value.strip() or len(value) > 2048 for value in cycle.values())):
+        raise ValueError('Invalid review cycle.')
+    if cycle['type'] in ('initial', 'consolidated') and cycle.keys() <= basic:
+        return
+    if (cycle['type'] not in ('revision', 'extension') or not history <= cycle.keys() or 'focus' not in cycle
+            or cycle.keys() - basic - history - {'previousManifestSha256'}
+            or not re.fullmatch(r'r[1-9][0-9]{0,8}', cycle['previousRound'])
+            or round_number(cycle['previousRound']) >= round_number(review.get('round'))
+            or ('previousManifestSha256' in cycle and not re.fullmatch('[a-f0-9]{64}', cycle['previousManifestSha256']))):
+        raise ValueError('Invalid or incomplete review cycle. Link one earlier round and item.')
+
+
+def previous_item(cycle, review, previous):
+    if (previous['review']['id'] != review['id'] or
+            round_number(previous['review'].get('round')) != round_number(cycle['previousRound'])):
+        raise ValueError('The previous review scope or round differs.')
+    item = next((row for row in previous['items'] if row['id'] == cycle['previousItem']), None)
+    if not item or item.get('reviewCycle', {}).get('subject', cycle['subject']) != cycle['subject']:
+        raise ValueError('The previous review item or stable subject differs.')
+    return item
+
+
+def bind_cycles(root, entry, manifest):
+    """Read each explicitly referenced sibling once, never traverse the historical catalog."""
+    loaded = {}
+    for item in manifest['items']:
+        cycle = item.get('reviewCycle')
+        if not cycle or 'previousRound' not in cycle:
+            continue
+        name = cycle['previousRound']
+        if name not in loaded:
+            sibling = entry.parent / name
+            raw = bounded_project_file(root, sibling / MANIFEST, 8 * 1024 * 1024)
+            cfg = json.loads(bounded_project_file(root, sibling / CONFIG, 65536))
+            if Path(cfg['entry']) != sibling or Path(cfg['root']) != root:
+                raise ValueError('The previous review belongs to another location.')
+            if cfg.get('roundFeedback'):
+                binding = cfg['roundFeedback']
+                if (binding['manifestSha256'] != digest(raw) or binding['reportSha256'] !=
+                        digest(bounded_project_file(root, registered_path(root, binding['report']), 2 * 1024 * 1024))):
+                    raise ValueError('The previous review changed.')
+            loaded[name] = digest(raw), validate_manifest(json.loads(raw))
+        sha, previous = loaded[name]
+        previous_item(cycle, manifest['review'], previous)
+        if cycle.get('previousManifestSha256', sha) != sha:
+            raise ValueError('The previous review manifest changed.')
+        cycle['previousManifestSha256'] = sha
+
+
+def review_cycles(manifest, config, manifest_sha):
+    """A local guide can annotate a frozen round without changing its reviewed bytes."""
+    cycles = {item['id']: item['reviewCycle'] for item in manifest['items'] if 'reviewCycle' in item}
+    guide = config.get('reviewGuide')
+    if guide and isinstance(guide, dict) and guide.get('manifestSha256') == manifest_sha:
+        labels = {item['id'] for item in manifest['items']}
+        for key, cycle in guide['items'].items():
+            if key in labels and key not in cycles:
+                validate_cycle(cycle, manifest['review'])
+                cycles[key] = cycle
+    return cycles
+
+
 def validate_request(item):
     """Only explicit, scoped requests describe work owed by a reviewer."""
     if 'reviewRequest' not in item:
@@ -74,6 +148,8 @@ def validate_manifest(data, defer_entry=False):
         if 'reviewPolicy' in item and item['reviewPolicy'] != 'reference':
             raise ValueError('invalid review policy: ' + item['id'])
         validate_request(item)
+        if 'reviewCycle' in item:
+            validate_cycle(item['reviewCycle'], data['review'])
         refs = item.get('refs', [])
         if not isinstance(refs, list) or any(not isinstance(ref, dict) for ref in refs):
             raise ValueError('invalid item references: ' + item['id'])
@@ -230,6 +306,16 @@ def prepare(args):
         if not hasattr(args, name): setattr(args, name, None)
     root = Path(args.root).resolve(strict=True)
     entry = inside(root, root / args.entry)
+    if entry == root or entry != Path(os.path.abspath(root / args.entry)):
+        raise ValueError('Choose a dedicated, physical review entry directory.')
+    package = Path(__file__).resolve().parents[1]
+    stamp = None
+    if (package / 'scripts/gamecaden_project.py').is_file():
+        from gamecaden_project import prepare_identity
+        stamp = prepare_identity(root, package, 'review')
+    elif (package / '.gamecaden-package.json').exists() or any(
+            (root / 'tools' / name).exists() for name in ('gamecaden_runtime.json', 'gamecaden-runtime.json')):
+        raise ValueError('Missing project binding helper. Restore the installed package.')
     if not args.manifest and not args.report:
         raise ValueError('prepare requires --manifest or --report')
     manifest_arg = Path(args.manifest) if args.manifest else None
@@ -280,42 +366,103 @@ def prepare(args):
                     evidence[path] = digest(bounded_project_file(root, path, EVIDENCE_LIMIT)) if path.stat().st_size <= EVIDENCE_LIMIT else None
                 if evidence[path]:
                     ref['sha256'] = evidence[path]
+    bind_cycles(root, entry, manifest_data)
+    if not report and manifest == entry / MANIFEST and manifest_data != json.loads(source_manifest_bytes):
+        raise ValueError('Use a separate source manifest so the previous review can be bound.')
     kit = Path(__file__).resolve().parent.parent / 'panels' / 'review-kit'
     if not kit.is_dir():
         raise ValueError('prepare must run from the installed Gamecaden package')
     kit = kit.resolve()
     if entry == kit or entry.is_relative_to(kit) or kit.is_relative_to(entry) or (entry / HELPER).resolve() == Path(__file__).resolve():
         raise ValueError('entry must not overlap the package kit or helper')
-    entry.mkdir(parents=True, exist_ok=True)
-    for child in kit.iterdir():
-        if child.name == 'README.md':
-            continue
-        target = inside(root, entry / child.name)
-        if child.is_dir():
-            for source in child.rglob('*'):
-                inside(root, target / source.relative_to(child))
-            shutil.copytree(child, target, dirs_exist_ok=True)
-        else:
-            shutil.copy2(child, target)
+    # Decline unsafe destination collisions before copying the first resource.
+    if entry.exists() and not (entry / CONFIG).exists():
+        for name in (HELPER, 'open-review.cmd', 'open-review.command', 'index.html', 'app.mjs'):
+            if (entry / name).exists():
+                raise ValueError('The destination contains an unregistered client or launcher.')
+    # A submitted baseline is immutable even when a later author reuses its entry path.
+    prepared = None
     if report or manifest != entry / MANIFEST:
         rebased = manifest_data if report else rebase_urls(manifest_data, manifest.parent, entry, root)
-        (entry / MANIFEST).write_text(json.dumps(rebased, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    shutil.copy2(__file__, entry / HELPER)
-    identity = digest((str(root) + '\n' + str(entry)).encode())
-    port = args.port or (20000 + int(identity[:8], 16) % 30000)
-    config = {'version': 1, 'root': str(root), 'entry': str(entry), 'python': sys.executable, 'port': port, 'idleSeconds': args.idle_seconds, 'kitFiles': [p.relative_to(kit).as_posix() for p in kit.rglob('*') if p.is_file() and p.name != 'README.md']}
-    if report:
-        config['roundFeedback'] = {'report': report.relative_to(root).as_posix(), 'reportSha256': digest(report_bytes), 'manifestSource': manifest.relative_to(root).as_posix() if manifest else None, 'manifestSourceSha256': digest(source_manifest_bytes) if manifest else None, 'manifestSha256': digest((entry / MANIFEST).read_bytes()), 'review': manifest_data['review']}
-    config['identity'] = digest(json.dumps({'root': str(root), 'entry': str(entry), 'port': port}, sort_keys=True).encode())
-    (entry / CONFIG).write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
-    if args.platform == 'windows':
-        (entry / 'open-review.cmd').write_bytes(windows_launcher(sys.executable))
-    else:
+        prepared = (json.dumps(rebased, ensure_ascii=False, indent=2) + '\n').replace('\n', os.linesep).encode('utf-8')
+    # Serialize replacement against the first reply to the old round. Recheck
+    # under the same lock used by submit_feedback, before copying any files.
+    snapshot = (entry / CONFIG).read_bytes() if (entry / CONFIG).is_file() else None
+    paths = set()
+    if snapshot is not None:
+        active = json.loads(snapshot).get('roundFeedback')
+        if active:
+            paths.add(report_receipt_path(root, registered_path(root, active['report'])))
+    if report and (snapshot is not None or report_receipt_path(root, report).exists()):
+        paths.add(report_receipt_path(root, report))
+    with contextlib.ExitStack() as locks:
+        for path in sorted(paths):
+            locks.enter_context(receipt_lock(path, root))
+        if ((entry / CONFIG).read_bytes() if (entry / CONFIG).is_file() else None) != snapshot:
+            raise ValueError('The review entry changed during preparation.')
+        if report and digest(bounded_project_file(root, report, 8 * 1024 * 1024)) != digest(report_bytes):
+            raise ValueError('The report changed during preparation.')
+        if manifest and bounded_project_file(root, manifest, 8 * 1024 * 1024) != source_manifest_bytes:
+            raise ValueError('The source manifest changed during preparation.')
+        if snapshot is not None:
+            prior, prior_root = load_config(entry)
+            if prior_root != root or Path(prior['entry']) != entry:
+                raise ValueError('A different project owns this review entry.')
+            previous = prior.get('roundFeedback')
+            if previous and report_receipt_path(root, registered_path(root, previous['report'])).exists():
+                if (not report or previous['report'] != report.relative_to(root).as_posix()
+                        or previous['reportSha256'] != digest(report_bytes)
+                        or previous['manifestSha256'] != digest(prepared)
+                        or previous.get('manifestSource') != (manifest.relative_to(root).as_posix() if manifest else None)
+                        or previous.get('manifestSourceSha256') != (digest(source_manifest_bytes) if manifest else None)):
+                    raise ValueError('This review has submitted feedback. Prepare changed content in a new round.')
+                read_receipt(entry, root, previous)
+        if report and report_receipt_path(root, report).exists():
+            read_receipt(entry, root, {'report': report.relative_to(root).as_posix(), 'reportSha256': digest(report_bytes),
+                                       'manifestSha256': digest(prepared), 'review': manifest_data['review']})
         import shlex
-        launcher = entry / 'open-review.command'
-        launcher.write_text('#!/bin/sh\nexec ' + shlex.quote(sys.executable) + ' "$(dirname "$0")/review_entry.py" open --entry "$(dirname "$0")"\n', encoding='utf-8')
-        launcher.chmod(0o755)
-    print(json.dumps({'entry': str(entry), 'port': port}))
+        if args.platform == 'windows':
+            launcher = entry / 'open-review.cmd'
+            launch = windows_launcher(sys.executable)
+        else:
+            launcher = entry / 'open-review.command'
+            launch = ('#!/bin/sh\nexec ' + shlex.quote(sys.executable) +
+                      ' "$(dirname "$0")/review_entry.py" open --entry "$(dirname "$0")"\n').encode()
+        if launcher.is_symlink() or launcher.is_junction():
+            raise ValueError('Linked review launcher.')
+        if launcher.exists() and launcher.read_bytes() != launch:
+            raise ValueError('Preserve the existing custom launcher. Use refresh-client or another directory.')
+        entry.mkdir(parents=True, exist_ok=True)
+        for child in kit.iterdir():
+            if child.name == 'README.md':
+                continue
+            target = inside(root, entry / child.name)
+            if child.is_dir():
+                for source in child.rglob('*'):
+                    inside(root, target / source.relative_to(child))
+                shutil.copytree(child, target, dirs_exist_ok=True)
+            else:
+                shutil.copy2(child, target)
+        if prepared is not None:
+            (entry / MANIFEST).write_bytes(prepared)
+        shutil.copy2(__file__, entry / HELPER)
+        identity = digest((str(root) + '\n' + str(entry)).encode())
+        port = args.port or (20000 + int(identity[:8], 16) % 30000)
+        config = {'version': 1, 'root': str(root), 'entry': str(entry), 'python': sys.executable, 'port': port, 'idleSeconds': args.idle_seconds, 'kitFiles': [p.relative_to(kit).as_posix() for p in kit.rglob('*') if p.is_file() and p.name != 'README.md']}
+        if stamp:
+            config['toolkit'] = stamp
+        if (snapshot is not None and isinstance(prior.get('reviewGuide'), dict)
+                and prior['reviewGuide'].get('manifestSha256') == digest((entry / MANIFEST).read_bytes())):
+            config['reviewGuide'] = prior['reviewGuide']
+        if report:
+            config['roundFeedback'] = {'report': report.relative_to(root).as_posix(), 'reportSha256': digest(report_bytes), 'manifestSource': manifest.relative_to(root).as_posix() if manifest else None, 'manifestSourceSha256': digest(source_manifest_bytes) if manifest else None, 'manifestSha256': digest((entry / MANIFEST).read_bytes()), 'review': manifest_data['review']}
+        config['identity'] = digest(json.dumps({'root': str(root), 'entry': str(entry), 'port': port}, sort_keys=True).encode())
+        (entry / CONFIG).write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
+        if not launcher.exists():
+            launcher.write_bytes(launch)
+        if args.platform != 'windows':
+            launcher.chmod(0o755)
+        print(json.dumps({'entry': str(entry), 'port': port, 'toolkit': stamp}))
 
 
 def allowed(root, entry, config=None):
@@ -646,8 +793,33 @@ def resolve_feedback(entry, submission, item, result, work, expected):
             raise ValueError('review round binding changed')
     return resolve_path(root, root / binding['report'], submission, item, result, work, expected, check_binding)
 
+def check_client(root, entry, config):
+    # This helper is also copied into standalone entries. Read the small pin at
+    # service boundaries without importing modules from the project.
+    pins = [root / 'tools' / name for name in ('gamecaden_runtime.json', 'gamecaden-runtime.json')
+            if os.path.lexists(root / 'tools' / name)]
+    if not pins:
+        return
+    if len(pins) != 1:
+        raise ValueError('Ambiguous project runtime binding.')
+    pin = json.loads(bounded_project_file(root, pins[0], 65536))
+    toolkit = {'version': pin['package_version'], 'digest': pin['package_digest']}
+    if config.get('toolkit') != toolkit:
+        raise ValueError('Review client does not match the project binding. Refresh the frozen client.')
+    package = Path(pin.get('plugin_root') or pin.get('package_root') or '')
+    if not package.is_absolute() or (package / '.orphaned_at').exists():
+        raise ValueError('Missing or retired review package.')
+    manifest = json.loads(bounded_project_file(package, package / '.gamecaden-package.json', 1024 * 1024))
+    expected = manifest['files']['scripts/review_entry.py']['sha256']
+    if (not all(manifest.get(k) == v for k, v in toolkit.items()) or
+            digest(bounded_project_file(root, entry / HELPER, 1024 * 1024)) != expected or
+            digest(Path(__file__).read_bytes()) != expected):
+        raise ValueError('Review helper does not match the project binding.')
+
+
 def serve(entry, expected=None):
     config, root, _ = read_config(entry, expected)
+    check_client(root, entry, config)
     allowed_cache = AllowedCache(root, entry)
     token = secrets.token_urlsafe(32)
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -668,7 +840,7 @@ def serve(entry, expected=None):
                 self.send_error(403); return
             try:
                 current, current_root, _ = read_config(entry)
-                if current_root != root or any(current[k] != config[k] for k in ('entry', 'port', 'identity')):
+                if current_root != root or current.get('toolkit') != config.get('toolkit') or any(current[k] != config[k] for k in ('entry', 'port', 'identity')):
                     raise ValueError('review service binding changed')
                 size = int(self.headers.get('Content-Length', '0'))
                 if size < 1 or size > 1024 * 1024: raise ValueError('invalid content length')
@@ -704,7 +876,7 @@ def serve(entry, expected=None):
             self.server.last = time.monotonic()
             try:
                 current, current_root, config_sha = read_config(entry)
-                if current_root != root or any(current[key] != config[key] for key in ('entry', 'port', 'identity')):
+                if current_root != root or current.get('toolkit') != config.get('toolkit') or any(current[key] != config[key] for key in ('entry', 'port', 'identity')):
                     raise ValueError('review service binding changed')
                 parsed = urllib.parse.urlsplit(self.path)
                 if parsed.path == '/api/review-rounds':
@@ -720,7 +892,7 @@ def serve(entry, expected=None):
                 if self.path == '/favicon.ico':
                     self.send_response(204); self.end_headers(); return
                 if self.path == '/__review_health__':
-                    payload = json.dumps({'identity': config['identity'], 'configSha256': config_sha, 'idleSeconds': config['idleSeconds'], 'expectedRevision': True}).encode()
+                    payload = json.dumps({'identity': config['identity'], 'configSha256': config_sha, 'idleSeconds': config['idleSeconds'], 'expectedRevision': True, 'toolkit': config.get('toolkit')}).encode()
                     self.send_response(200); self.end_headers(); self.wfile.write(payload); return
                 decoded = urllib.parse.unquote(parsed.path)
                 if '\\' in decoded or '\x00' in decoded:
@@ -777,6 +949,7 @@ def health(config, config_sha=None):
         response = conn.getresponse()
         data = json.loads(response.read(4096)) if response.status == 200 else None
         return (isinstance(data, dict) and data.get('identity') == config['identity'] and
+                data.get('toolkit') == config.get('toolkit') and
                 (config_sha is None or data.get('configSha256') == config_sha))
     except (OSError, ValueError, http.client.HTTPException):
         return False
@@ -861,8 +1034,24 @@ def registered_rounds(root, entry, manifest_sha):
         choices = [{'id': row['id'], 'title': row['title'], 'current': row.get('current', False)}
                    for row in grouped.values()]
         rows = {row['id']: row for row in grouped.values()}
-        revision = digest(config + b'\0' + raw + b'\0' + source)
-        return {'selected': selected['id'], 'revision': revision, 'rounds': choices}, rows, prepared, declaration
+        current_config = bounded_project_file(root, entry / CONFIG, 65536)
+        current = json.loads(current_config)
+        if current.get('toolkit') and prepared.get('toolkit') and current['toolkit'] != prepared['toolkit']:
+            raise ValueError('The overview and review were prepared by different toolkits.')
+        cycles = review_cycles(json.loads(source), current, manifest_sha)
+        revision = digest(config + b'\0' + raw + b'\0' + source + b'\0' + current_config)
+        view = {'selected': selected['id'], 'revision': revision, 'rounds': choices}
+        if cycles:
+            # Use exact registered siblings. A similarly named target is not sufficient.
+            view['history'] = []
+            for key, cycle in cycles.items():
+                link = {'item': key, 'cycle': cycle}
+                if 'previousRound' in cycle:
+                    prior = grouped.get((entry.parent / cycle['previousRound'], cycle.get('previousManifestSha256')))
+                    if prior:
+                        link['target'] = prior['id']
+                view['history'].append(link)
+        return view, rows, prepared, declaration
     raise ValueError('no registered overview')
 
 
@@ -906,7 +1095,8 @@ def check_registered_report(root, prepared, declaration, row, binding):
 
 def open_registered_round(root, entry, request):
     """Only the server may resolve a registered ID to a local entry or executable."""
-    if not isinstance(request, dict) or set(request) != {'id', 'manifestSha256', 'revision'}:
+    if (not isinstance(request, dict) or set(request) - {'previousOf'} != {'id', 'manifestSha256', 'revision'}
+            or ('previousOf' in request and not isinstance(request['previousOf'], str))):
         raise ValueError('invalid round request')
     view, rows, prepared, declaration = registered_rounds(root, entry, request['manifestSha256'])
     if view['revision'] != request['revision'] or view['selected'] == request['id']:
@@ -918,6 +1108,7 @@ def open_registered_round(root, entry, request):
     if (not isinstance(config, dict) or Path(config['root']) != root or Path(config['entry']) != target
             or type(config['port']) is not int or not 1024 <= config['port'] <= 65535):
         raise ValueError('wrong review binding')
+    check_client(root, target, config)
     protocol = json.loads(bounded_project_file(root, target / 'link-protocol.json', 1024))
     if not isinstance(protocol, dict) or protocol.get('schema') != 'gamecaden.review-link.v1':
         raise ValueError('incompatible review entry')
@@ -927,6 +1118,13 @@ def open_registered_round(root, entry, request):
     manifest = validate_manifest(json.loads(raw))
     check_registered_report(root, prepared, declaration, row, config.get('roundFeedback'))
     fragment = {key: row[key] for key in ('item', 'candidate') if key in row}
+    if 'previousOf' in request:
+        link = next((v for v in view.get('history', []) if v['item'] == request['previousOf']), None)
+        if not link or link.get('target') != row['id']:
+            raise ValueError('The requested prior item is not registered for this review.')
+        current = json.loads(bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024))
+        previous = previous_item(link['cycle'], current['review'], manifest)
+        fragment = {'item': previous['id']}
     if fragment:
         item = next((item for item in manifest['items'] if item['id'] == fragment.get('item')), None)
         if not item or ('candidate' in fragment and not any(
@@ -1011,6 +1209,7 @@ def open_entry(entry, no_browser):
 def ensure_entry(entry, python=None, expected_config=None):
     """Start or reuse a prepared review service without opening a browser."""
     config, root, config_sha = read_config(entry, expected_config)
+    check_client(root, entry, config)
     read_manifest(entry / MANIFEST)
     reused = health(config, config_sha)
     if not reused:
@@ -1022,7 +1221,7 @@ def ensure_entry(entry, python=None, expected_config=None):
                 break
             time.sleep(.1)
         else:
-            raise ValueError('port unavailable or review service failed; no foreign process was stopped')
+            raise ValueError('port unavailable or review service failed; no foreign process was stopped. Check for an older service and restart only the matching entry.')
     url = 'http://127.0.0.1:%d/%s/index.html' % (config['port'], urllib.parse.quote(entry.relative_to(root).as_posix(), safe='/'))
     return {'url': url, 'reused': reused}
 
@@ -1235,7 +1434,7 @@ def diagnose(entry):
               'baselineRefIssues': sum(ref['status'] != 'match' for ref in refs)}
     if (entry / MANIFEST).read_bytes() != raw or load_config(entry) != (config, root):
         raise ValueError('review entry changed during diagnosis')
-    return {'readOnly': True, 'manifestSha256': digest(raw), 'baseline': baseline, 'baselineRefs': refs,
+    return {'readOnly': True, 'toolkit': config.get('toolkit'), 'manifestSha256': digest(raw), 'baseline': baseline, 'baselineRefs': refs,
             'counts': counts, 'items': rows}
 
 
@@ -1246,9 +1445,103 @@ def preflight(entry, feedback_path):
     return bool(output['problems'])
 
 
+def refresh_client(args):
+    """Replace only a verified stock client, preserving the complete review binding."""
+    import gamecaden as gc
+    import gamecaden_project as project
+    root = Path(args.root).resolve(strict=True)
+    package = Path(__file__).resolve().parents[1]
+    entry = project.project_path(root, args.entry)
+    stamp = project.prepare_identity(root, package, 'review')
+    previous = Path(args.from_package).resolve(strict=True)
+    if (entry.is_relative_to(package) or package.is_relative_to(entry)
+            or entry.is_relative_to(previous) or previous.is_relative_to(entry)):
+        raise ValueError('Keep installed packages and prepared entries separate.')
+    old, new = project.inventory(previous), project.inventory(package)
+    before = bounded_project_file(root, entry / CONFIG, 65536)
+    config = json.loads(before)
+    if Path(config['root']) != root or Path(config['entry']) != entry:
+        raise ValueError('The prepared entry does not belong to this project.')
+    if 'toolkit' in config:
+        project.check_stamp(config, project.identity(old))
+    raw = bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024)
+    validate_manifest(json.loads(raw))
+    def resources(data):
+        result = {HELPER: 'scripts/' + HELPER}
+        for key in data['files']:
+            if not key.startswith('panels/review-kit/') or key == 'panels/review-kit/README.md':
+                continue
+            name = key.removeprefix('panels/review-kit/')
+            if ('\\' in name or ':' in name or name in {HELPER, MANIFEST, CONFIG, 'open-review.cmd', 'open-review.command'}
+                    or any(part in ('', '.', '..') for part in name.split('/'))):
+                raise ValueError('Invalid kit resource.')
+            result[name] = key
+        return result
+    prior, next_files = resources(old), resources(new)
+    if (set(config['kitFiles']) != prior.keys() - {HELPER} or not prior.keys() <= next_files.keys()):
+        raise ValueError('The previous kit is custom or needs a manual migration. Preserve the adapter.')
+    changes = []
+    for name, key in next_files.items():
+        target = project.project_path(root, entry / name)
+        source = project.project_path(package, key)
+        project.check_file(source, new['files'][key])
+        if name in prior:
+            project.check_file(target, old['files'][prior[name]])
+        elif os.path.lexists(target):
+            raise ValueError(f'Preserve the existing custom file: {name}')
+        data = source.read_bytes()
+        original = target.read_bytes() if name in prior else None
+        if original != data:
+            changes.append((target, original, data))
+    binding = config.get('roundFeedback')
+    def check_frozen():
+        if bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024) != raw:
+            raise ValueError('Prepared manifest changed during client refresh.')
+        if binding:
+            _, _, actual, _ = round_state(entry, allow_retired_manifest=True)
+            if binding != actual:
+                raise ValueError('Review changed during client refresh.')
+            read_receipt(entry, root, binding)
+    check_frozen()
+    config['toolkit'] = stamp
+    config['kitFiles'] += sorted(next_files.keys() - prior.keys())
+    if config != json.loads(before):
+        changes.append((entry / CONFIG, before, (json.dumps(config, indent=2) + '\n').encode()))
+    if args.apply and changes:
+        guard = receipt_lock(receipt_path(entry, root), root) if binding else contextlib.nullcontext()
+        with guard:
+            if before != bounded_project_file(root, entry / CONFIG, 65536):
+                raise ValueError('Configuration changed during client refresh.')
+            check_frozen()
+            written = []
+            try:
+                for target, original, data in changes:
+                    gc.atomic(target, data, expected=original)
+                    written.append((target, original, data))
+                check_frozen()
+                project.check_entry(root, package, new, entry, 'review', deep=True)
+            except BaseException:
+                for target, original, data in reversed(written):
+                    if target.resolve() != target or target.read_bytes() != data:
+                        continue
+                    if original is None:
+                        target.unlink()
+                    else:
+                        gc.atomic(target, original, expected=data)
+                raise
+    print(json.dumps({'entry': str(entry), 'from': project.identity(old), 'toolkit': stamp,
+                      'manifestSha256': digest(raw), 'applied': bool(args.apply and changes),
+                      'changes': [f.relative_to(entry).as_posix() for f, _, _ in changes]}))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     subs = p.add_subparsers(dest='command', required=True)
+    refresh = subs.add_parser('refresh-client', help='Preview or apply a stock client update without rebuilding the round')
+    refresh.add_argument('--root', required=True)
+    refresh.add_argument('--entry', required=True)
+    refresh.add_argument('--from-package', required=True)
+    refresh.add_argument('--apply', action='store_true')
     prep = subs.add_parser('prepare')
     prep.add_argument('--root', required=True); prep.add_argument('--entry', default='deliveries/entries/review'); prep.add_argument('--manifest'); prep.add_argument('--report'); prep.add_argument('--scope'); prep.add_argument('--round'); prep.add_argument('--baseline'); prep.add_argument('--language')
     prep.add_argument('--platform', choices=['windows', 'posix'], default='windows' if os.name == 'nt' else 'posix')
@@ -1275,6 +1568,12 @@ def main():
         if args.command == 'prepare':
             if args.port is not None and not 1 <= args.port <= 65535 or args.idle_seconds < 1: raise ValueError('invalid port or idle timeout')
             prepare(args)
+        elif args.command == 'refresh-client':
+            import gamecaden as gc
+            try:
+                refresh_client(args)
+            except gc.DistributionError as exc:
+                raise ValueError(str(exc)) from exc
         elif args.command == 'open': open_entry(Path(args.entry).resolve(), args.no_browser)
         elif args.command == 'serve': serve(Path(args.entry).resolve(), args.config_sha256)
         elif args.command == 'preflight': return int(preflight(Path(args.entry).resolve(), Path(args.feedback)))

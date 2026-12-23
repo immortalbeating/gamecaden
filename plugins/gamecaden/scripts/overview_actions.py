@@ -225,6 +225,7 @@ class OverviewActions:
         self.root = root
         self.targets = {tool: targets.get(tool, []) for tool in TOOL_KEYS}
         self.processes = {}
+        self.expected_toolkit = None
 
     def describe(self, reports, *, verify=False, report=None):
         result = {}
@@ -398,6 +399,9 @@ class OverviewActions:
         checked(isinstance(protocol_data, dict) and protocol_data.get("schema") == "gamecaden.review-link.v1",
                 "The review entry does not support version-bound links.", "review_incompatible")
         config, root, config_sha = review_entry.read_config(entry)
+        if self.expected_toolkit:
+            checked(config.get("toolkit") == self.expected_toolkit,
+                    "The prepared review uses a different toolkit. Refresh its client using the project binding.", "review_incompatible")
         checked(root == self.root and Path(config["entry"]).resolve() == entry, "The review entry belongs to another project.")
         checked(type(config.get("port")) is int and 1024 <= config["port"] <= 65535,
                 "The prepared review port is invalid.")

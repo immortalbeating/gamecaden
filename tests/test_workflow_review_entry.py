@@ -345,7 +345,14 @@ class ReviewEntryTest(unittest.TestCase):
             manifest_file = root / 'manifest.json'
             manifest_file.write_text(json.dumps(manifest))
             entry = root / 'deliveries/entries/review'
-            self.run_cli('prepare', '--root', root, '--manifest', manifest_file, '--port', port, '--idle-seconds', 3, '--platform', 'posix')
+            # Exercise hot reload inside the same standalone installation.
+            # Switching from a versioned package to an unversioned one is a restart.
+            package = root / 'package'
+            (package / 'scripts').mkdir(parents=True)
+            shutil.copy2(SCRIPT, package / 'scripts/review_entry.py')
+            shutil.copytree(SCRIPT.parent.parent / 'panels/review-kit', package / 'panels/review-kit')
+            command = [sys.executable, str(package / 'scripts/review_entry.py'), 'prepare', '--root', str(root), '--manifest', str(manifest_file), '--port', str(port), '--idle-seconds', '3', '--platform', 'posix']
+            subprocess.run(command, check=True, capture_output=True, text=True)
             self.assertTrue((entry / 'open-review.command').exists())
             self.assertFalse((entry / 'open-review.cmd').exists())
             prepared = json.loads((entry / 'review-manifest.json').read_text(encoding='utf-8'))
@@ -353,15 +360,21 @@ class ReviewEntryTest(unittest.TestCase):
             first = json.loads(self.run_cli('open', '--entry', entry, '--no-browser').stdout)
             second = json.loads(self.run_cli('open', '--entry', entry, '--no-browser').stdout)
             self.assertFalse(first['reused']); self.assertTrue(second['reused'])
-            package = root / 'package'
-            (package / 'scripts').mkdir(parents=True)
-            shutil.copy2(SCRIPT, package / 'scripts/review_entry.py')
-            shutil.copytree(SCRIPT.parent.parent / 'panels/review-kit', package / 'panels/review-kit')
             (package / 'panels/review-kit/new-kit-file.txt').write_text('updated kit')
-            command = [sys.executable, str(package / 'scripts/review_entry.py'), 'prepare', '--root', str(root), '--manifest', str(manifest_file), '--port', str(port), '--idle-seconds', '3', '--platform', 'posix']
             subprocess.run(command, check=True, capture_output=True, text=True)
             self.assertTrue(json.loads(self.run_cli('open', '--entry', entry, '--no-browser').stdout)['reused'])
             base = f'http://127.0.0.1:{port}'
+            self.assertEqual(urllib.request.urlopen(base + '/deliveries/entries/review/new-kit-file.txt').read(), b'updated kit')
+            config = entry / 'review-entry.json'
+            active = config.read_bytes()
+            try:
+                config.write_text(json.dumps({**json.loads(active), 'toolkit': {'version': '1.0.0', 'digest': '1' * 64}}))
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    urllib.request.urlopen(base + '/__review_health__')
+                self.assertEqual(error.exception.code, 404)
+                error.exception.close()
+            finally:
+                config.write_bytes(active)
             self.assertEqual(urllib.request.urlopen(base + '/favicon.ico').status, 204)
             self.assertEqual(urllib.request.urlopen(base + '/a.png').read(), b'first')
             self.assertEqual(urllib.request.urlopen(base + '/a.png?v=one').read(), b'first')

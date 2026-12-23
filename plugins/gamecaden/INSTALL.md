@@ -106,3 +106,21 @@ Update active package bindings and copied helpers together. Keep the project's o
 1. Compare the project copy against its known earlier release. Back up affected files and preserve project customizations. Update `review_entry.py` and the contents of `panels/review-kit/` except its README. Include `question-materials.mjs`, `question-materials.css`, `review-queue.mjs` and `review-batch.mjs` in the copied files and `review-entry.json`'s `kitFiles` list. Keep the allowlist limited to the actual static client files.
 2. Rebind versioned overview launchers and update the matching launcher revision. Where a project freezes a front end, prepare and verify a new generation before switching. Keep target revisions bound to the actual declaration.
 3. Reopen the affected services and reload the page. Verify the correct project, round, history and local draft before submitting new feedback. Use [the sample](examples/v1/review-entry/README.md#try-grouped-questions) for a disposable write test. For a new round, use the normal prepare command with the updated helper.
+
+## Pinned project entry
+
+For an already trusted, pinned project, copy [gamecaden_project.py](scripts/gamecaden_project.py) beside its binding under `tools/`. The binding must identify one absolute `plugin_root` or `package_root`, `package_version`, `package_digest` and a ready `python_executable`. Use exactly one of `tools/gamecaden_runtime.json` and `tools/gamecaden-runtime.json`. Keep using a project's existing I/O, writing and adapter controls. A project without a pin can use the ordinary installed tools.
+
+```sh
+python -B tools/gamecaden_project.py check
+python -B tools/gamecaden_project.py review prepare --report deliveries/reviews/scene/r2/review.md --entry deliveries/entries/scene/r2
+python -B tools/gamecaden_project.py overview prepare --targets deliveries/targets.json
+python -B tools/gamecaden_project.py check --overview deliveries/entries/overview --deep
+python -B tools/gamecaden_project.py review feedback --report deliveries/reviews/scene/r2/review.md --pending
+```
+
+Run from the trusted project. Use its actual paths, language and platform. Register every retained target before refreshing the overview. The helper dispatches `review`, `overview`, `io` or `governance` with the configured Python. It does not select a version by scanning caches or install a runtime. Use `check --review <entry>` or `check --overview <entry>` to check specific clients and registered targets. Add `--deep` at installation or maintenance for a stock client file comparison. It does not hash game assets. Verify intentional adapter changes with the adapter's own checks.
+
+During an upgrade, keep the prior release available for comparison and recovery. After rebinding, preview a frozen stock client refresh with `python -B tools/gamecaden_project.py review refresh-client --entry <entry> --from-package <previous-bundle>`. Review the file list and repeat with `--apply` to replace the client and version stamp. This preserves the port, launchers, source references, feedback and exact manifest bytes, including historical receipts with a retired source manifest. Resolve differing or customized files through their owner. Refresh all affected clients before preparing the overview and check each published target. Restart only the matching outdated service. Old tools invoked outside the project entry cannot enforce these checks.
+
+Treat cleanup separately. Check active bindings, generated launchers, running sessions and intended rollback copies before retiring any cached version. Use the host's supported maintenance mechanism only with authorization. If a consumer or recovery dependency is unclear, retain it. Ordinary preparation and checks never delete a cached package.

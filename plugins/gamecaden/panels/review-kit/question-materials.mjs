@@ -125,6 +125,9 @@ export function renderQuestion(host, item, t, language) {
   const makeURL = blob => { const url = URL.createObjectURL(blob); urls.add(url); return url; };
   const view = el('div','data-view question-view'); host.replaceChildren(view);
   view.append(el('h2','',item.title || item.id), el('div','mono',item.id));
+  const trail = el('section', 'cycle-context');
+  trail.hidden = true;
+  view.append(trail);
   const refs = Array.isArray(item.refs) ? item.refs : [];
   const links = el('div','tags qm-links');
   for (const ref of refs) { const href = typeof ref.url === 'string' && linkURL(ref.url); if (!href) continue; const a = el('a','',ref.label || ref.url); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; links.append(a); }

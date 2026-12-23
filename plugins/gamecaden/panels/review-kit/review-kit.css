@@ -277,3 +277,15 @@ input, textarea { caret-color: var(--accent); }
 .batch-list input { accent-color: var(--accent); }
 .batch-list label > span > span:not(.block-mark) { color: var(--text-2); white-space: pre-wrap; }
 .receipt-mark { font-size: 11px; color: var(--info); }
+
+.question-secondary-actions { justify-content: flex-start; }
+.question-draft-hint { color: var(--text-2); font-size: 0.85em; }
+.cycle-context { display: grid; min-width: 0; gap: 7px; padding: 10px 12px; background: var(--raised); border-left: 2px solid var(--accent); overflow-wrap: anywhere; }
+.cycle-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; color: var(--accent); }
+.cycle-heading .mono { font-size: 11px; color: var(--text-3); }
+.cycle-heading .link-btn { margin-left: auto; }
+.cycle-detail { display: grid; grid-template-columns: minmax(6em, 9em) minmax(0, 1fr); gap: 2px 12px; align-items: baseline; }
+.cycle-detail strong { font-weight: 500; color: var(--text-2); }
+.cycle-detail span { white-space: pre-wrap; }
+.inspector .cycle-detail { grid-template-columns: 1fr; }
+@container (max-width: 520px) { .cycle-detail { grid-template-columns: 1fr; } }

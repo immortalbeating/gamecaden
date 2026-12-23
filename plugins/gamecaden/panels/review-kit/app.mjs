@@ -149,7 +149,7 @@ function boot(message, error = false) {
 // Start with interpretation/context identity; actual file observations are added when checks finish.
 function identityContext(model, item, candidate = item.candidates[0]) {
   return { itemId: item.id, title: item.title, group: item.group, set: item.set, description: item.description,
-    reviewRequest: item.reviewRequest, meta: item.meta, refs: item.refs, baseline: model.review.baseline, notes: model.review.notes, context: model.review.context,
+    reviewRequest: item.reviewRequest, reviewCycle: item.reviewCycle, meta: item.meta, refs: item.refs, baseline: model.review.baseline, notes: model.review.notes, context: model.review.context,
     aspects: model.aspects[item.group] || model.aspects[candidate?.media.kind]
       || stringsFor(model.review.language).defaultAspects[candidate?.media.kind] };
 }
@@ -229,7 +229,7 @@ function syncChildren(parent, next) {
       if (old.defaultValue !== fresh.defaultValue) old.defaultValue = fresh.defaultValue;
       if (old.value !== fresh.value) old.value = fresh.value;
     } else if (!old.hasAttribute('data-readout')) {
-      const selected = old.localName === 'select' && fresh.querySelector('[selected]') ? fresh.value : null;
+      const selected = old.localName === 'select' && (fresh.dataset.act === 'question-option' || fresh.querySelector('[selected]')) ? fresh.value : null;
       syncChildren(old, fresh);
       if (old.localName === 'input' && old.value !== fresh.value) old.value = fresh.value;
       if (selected !== null && old.value !== selected) old.value = selected;
@@ -273,7 +273,8 @@ function startApp(model, t, manifestSha, boundLink) {
   };
 
   let receiver = null, pendingSubmission = null;
-  const receiptMarks = new Map();
+  const receiptMarks = new Map(), roundHistory = new Map();
+  let visitPrevious = null;
   const app = $('#app');
   app.innerHTML = `
     <header class="topbar">
@@ -765,6 +766,23 @@ function startApp(model, t, manifestSha, boundLink) {
     return entry && !isReference(item) && !item.question && !stale && entry.candidateId === candidateOf(item)?.id ? entry.annotations : [];
   }
 
+  function renderCycle(item) {
+    const element = item.question ? $('.question-view .cycle-context', host) : $('.cycle-context', inspector);
+    if (!element) return;
+    const link = roundHistory.get(item.id);
+    const cycle = item.reviewCycle || link?.cycle;
+    element.hidden = !cycle;
+    if (!cycle) return;
+    const title = t.cycleTypes[cycle.type];
+    const previous = cycle.previousRound ? `${cycle.previousRound} · ${cycle.previousItem}` : '';
+    const fields = [[t.priorOpinion, cycle.feedback], [t.cycleChange, cycle.change], [t.cycleFocus, cycle.focus]];
+    updateSurface(element, `<div class="cycle-heading"><strong>${esc(title)}</strong>
+      <span class="mono">${esc(cycle.subject)}</span>${previous ? (link?.target
+        ? `<button type="button" class="link-btn" data-act="previous">${esc(t.viewPrevious)} · ${esc(previous)} ↗</button>`
+        : `<span>${esc(t.priorItem)} · ${esc(previous)}</span>`) : ''}</div>
+      ${fields.filter(([, value]) => value).map(([name, value]) => `<div class="cycle-detail"><strong>${esc(name)}</strong><span>${esc(value)}</span></div>`).join('')}`, item);
+  }
+
   let disposeQuestion = null;
   function renderStage() {
     disposeQuestion?.();
@@ -775,6 +793,7 @@ function startApp(model, t, manifestSha, boundLink) {
       readout.hidden = badge.hidden = message.hidden = true; $('.comparison-labels', stage).hidden = true;
       host.hidden = false;
       disposeQuestion = renderQuestion(host, item, t, document.documentElement.lang);
+      renderCycle(item);
       viewbar.hidden = timeline.hidden = versions.hidden = true; return;
     }
     const media = candidate.media;
@@ -1066,8 +1085,9 @@ function startApp(model, t, manifestSha, boundLink) {
     const defer = entry?.deferred && !stale;
     const latest = ui.undo.at(-1);
     const batchUndo = latest?.batch && sameBatch(item, latest.subject);
-    return `<div class="secondary-actions">
-      <button type="button" class="link-btn" data-act="defer" ${disabled} ${pressed(Boolean(defer))}>${esc(defer ? t.deferred : t.defer)}</button>
+    return `<div class="secondary-actions${item.question ? ' question-secondary-actions' : ''}">
+      <button type="button" class="link-btn" data-act="defer" ${disabled} ${pressed(Boolean(defer))}>${esc(defer ? t.deferred : item.question ? t.questionDefer : t.defer)}</button>
+      ${item.question && entry?.answer && !stale ? `<button type="button" class="link-btn" data-answer="clear" ${disabled}>${esc(t.cancelSelection)}</button>` : ''}
       ${item.reviewRequest?.batch ? `<button type="button" class="link-btn" data-act="batch" ${matches(item) ? '' : 'disabled'}>${esc(t.batchAction)}</button>` : ''}
       ${batchUndo ? `<button type="button" class="link-btn" data-act="undo-batch">${esc(t.batchUndo)}</button>` : ''}
     </div>`;
@@ -1086,9 +1106,9 @@ function startApp(model, t, manifestSha, boundLink) {
         <div class="decisions question-decisions">
           ${item.question.position.trim() ? `<button type="button" class="decision accept" data-answer="keep" ${disabled} ${pressed(answer?.kind === 'keep')}>${esc(t.questionKeep)}</button>` : ''}
           <button type="button" class="decision revise" data-answer="revise" ${disabled} ${pressed(answer?.kind === 'revise')}>${esc(t.questionRevise)}</button>
-          <button type="button" class="decision" data-answer="clear" ${disabled}>${esc(t.clear)}</button>
         </div>
         ${secondaryActions(item, disabled)}
+        <p class="question-draft-hint">${esc(t.questionDraftHint)}</p>
         ${options ? `<label>${esc(t.questionChoose)}<select class="field" data-act="question-option" ${disabled}>
           <option value="">${esc(t.questionChoosePlaceholder)}</option>${options}</select></label>` : ''}
         <label>${esc(t.questionNote)}<textarea data-act="note" ${disabled}>${esc(entry?.note || '')}</textarea></label>
@@ -1122,6 +1142,7 @@ function startApp(model, t, manifestSha, boundLink) {
     updateSurface(inspector, `
       <section class="section" data-section="item">
         <div><h2 class="item-title">${esc(item.title || item.id)}</h2><div class="item-sub mono">${esc(item.id)}${candidate.label ? ` · ${esc(candidate.label)}` : ''}</div></div>
+        <div class="cycle-context" hidden></div>
         ${item.tags?.length ? `<div class="tags">${item.tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
         ${item.reviewRequest?.blocks ? `<div class="notice">${esc(t.blocks)} · ${esc(item.reviewRequest.blocks)}</div>` : ''}
         ${item.description ? `<div class="muted">${esc(item.description)}</div>` : ''}
@@ -1164,6 +1185,7 @@ function startApp(model, t, manifestSha, boundLink) {
         <h3>${esc(t.generalNote)}</h3>
         <textarea data-act="general" placeholder="${esc(t.generalPlaceholder)}">\n${esc(draft.general)}</textarea>
       </section>`, candidate);
+    renderCycle(item);
     const result = cachedResult(checkKey(item, candidate));
     if (result) renderChecks(result);
   }
@@ -1378,6 +1400,7 @@ function startApp(model, t, manifestSha, boundLink) {
     const refs = review.baseline?.refs || [];
     dialog.innerHTML = `<div class="dialog-head"><h2>${esc(t.context)}</h2><button type="button" class="icon-btn" data-close>${icon('reject')}</button></div>
       <div class="dialog-body">
+        ${serviceBinding?.toolkit?.version ? `<div class="muted mono" title="${esc(serviceBinding.toolkit.digest)}">Gamecaden ${esc(serviceBinding.toolkit.version)}</div>` : ''}
         ${(review.notes || []).map(n => `<div class="muted">${esc(n)}</div>`).join('')}
         ${review.context.length ? `<dl class="kv" style="grid-template-columns:200px 1fr">${review.context.map(c => `<dt>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}</a>` : esc(c.label)}</dt><dd>${esc(c.status || '')}</dd>`).join('')}</dl>` : ''}
         ${refs.length ? `<h3 class="faint" style="margin:8px 0 0;font-size:12px">${esc(t.baseline)}</h3><dl class="kv" style="grid-template-columns:200px 1fr">${refs.map(r => `<dt>${esc(r.label || r.path)}</dt><dd>${esc(r.path || '')}${r.sha256 ? `<br>${esc(r.sha256)}` : ''}</dd>`).join('')}</dl>` : ''}
@@ -1435,6 +1458,7 @@ function startApp(model, t, manifestSha, boundLink) {
       return changeFilter();
     }
     if (!item) return;
+    if (d.act === 'previous') return void visitPrevious?.(item);
     if (d.act === 'batch') return void openBatch(item);
     if (d.act === 'undo-batch' && ui.undo.at(-1)?.batch) return undo();
     if (d.act === 'defer') {
@@ -1738,7 +1762,7 @@ function startApp(model, t, manifestSha, boundLink) {
         if (typeof value.identity !== 'string' || typeof value.configSha256 !== 'string') throw Error('identity');
         const key = JSON.stringify([value.identity, value.configSha256]);
         if (serviceBinding && serviceBinding.key !== key) throw Error('binding');
-        serviceBinding = {key, idle: Number(value.idleSeconds) || 900, expectedRevision: value.expectedRevision === true};
+        serviceBinding = {key, toolkit: value.toolkit, idle: Number(value.idleSeconds) || 900, expectedRevision: value.expectedRevision === true};
         serviceLost = false;
         return true;
       } catch {
@@ -1791,12 +1815,16 @@ function startApp(model, t, manifestSha, boundLink) {
     const status = $('.round-status', app);
     button.disabled = true;
     try {
+      const retry = pendingSubmission;
       if (!await refreshReceiver() || receiver.readOnly) throw Error(t.exportRetry);
+      const confirmedRetry = retry && !pendingSubmission;
       const submissionReceiver = receiver, submissionBinding = serviceBinding;
       clearTimeout(ui.saveTimer);
       persistDraft();
       if (!storageOk || storageConflict) throw Error(t.draftConflict);
+      const beforeCheck = JSON.stringify(draft);
       const data = await verifiedSnapshot(() => true, text => { status.textContent = text; });
+      if (beforeCheck !== JSON.stringify(draft)) throw Error(t.draftChanged);
       data.review = { id: review.id, round: review.round ?? null, baseline: review.baseline || null };
 
       const withheld = [];
@@ -1819,6 +1847,10 @@ function startApp(model, t, manifestSha, boundLink) {
       });
       if (!preflight.ok) throw Error(`${t.submitFailed}: HTTP ${preflight.status}`);
       const check = await preflight.json();
+      // A user may cancel, edit or undo while verification is awaiting the local service.
+      if (beforeCheck !== JSON.stringify(draft) || JSON.stringify(readDraft()) !== JSON.stringify(savedDraft)) {
+        throw Error(t.draftChanged);
+      }
       const eligible = new Set([...check.eligible, ...check.observations].map(row => row.itemId));
       withheld.push(...check.problems.map(row => `${row.itemId}: ${row.problems.join(', ')}`));
       data.entries = data.entries.filter(entry => eligible.has(entry.itemId));
@@ -1835,11 +1867,15 @@ function startApp(model, t, manifestSha, boundLink) {
         delete copy.updatedAt;
         return JSON.stringify(copy);
       };
-      data.entries = data.entries.filter(entry => comparable(entry) !== comparable(previous.get(entry.itemId) || {}));
+      data.entries = data.entries.filter(entry => {
+        const prior = previous.get(entry.itemId);
+        if (prior && entry.answer === null && !entry.deferred && entry.note === prior.note) return false;
+        return comparable(entry) !== comparable(prior || {});
+      });
       if (data.general === previousGeneral) data.general = '';
       const withheldText = withheld.length ? `${t.withheld}: ${withheld.join('; ')}` : '';
       if (!data.entries.length && !data.general.trim()) {
-        status.textContent = [withheld.length ? t.noEligible : t.alreadySubmitted, withheldText].filter(Boolean).join(' · ');
+        status.textContent = [withheld.length ? t.noEligible : (confirmedRetry ? t.alreadySubmitted : submissionReceiver.submissions?.length ? t.noNewFeedback : t.emptyFeedback), withheldText].filter(Boolean).join(' · ');
         return;
       }
       const content = JSON.stringify({ general: data.general, entries: data.entries });
@@ -1889,6 +1925,8 @@ function startApp(model, t, manifestSha, boundLink) {
         select.append(option);
       }
       select.value = value.selected;
+      for (const link of value.history || []) roundHistory.set(link.item, link);
+      if (ui.current) renderCycle(ui.current);
       section.hidden = false;
       app.classList.add('has-rounds');
       if (rounds.length === 1) {
@@ -1899,8 +1937,10 @@ function startApp(model, t, manifestSha, boundLink) {
       const updateButton = () => { button.disabled = select.value === value.selected; };
       updateButton();
       select.addEventListener('change', () => { status.replaceChildren(); updateButton(); });
-      button.addEventListener('click', async () => {
-        if (button.disabled || select.value === value.selected || !rounds.some(row => row.id === select.value)) return;
+      button.addEventListener('click', () => void openRound(select.value));
+      visitPrevious = item => openRound(roundHistory.get(item.id)?.target, item.id);
+      async function openRound(id, previousOf) {
+        if (select.disabled || id === value.selected || !rounds.some(row => row.id === id)) return;
         clearTimeout(ui.saveTimer);
         persistDraft();
         button.disabled = select.disabled = true;
@@ -1910,10 +1950,11 @@ function startApp(model, t, manifestSha, boundLink) {
           const currentResponse = await fetch(`/api/review-rounds?manifestSha256=${encodeURIComponent(manifestSha)}`, {cache:'no-store'});
           if (!currentResponse.ok) throw Error('rounds unavailable');
           const current = await currentResponse.json();
-          if (current.selected !== value.selected || !Array.isArray(current.rounds) || !current.rounds.some(row => row.id === select.value)) throw Error('round changed');
+          if (current.selected !== value.selected || !Array.isArray(current.rounds) || !current.rounds.some(row => row.id === id) ||
+              (previousOf && current.revision !== value.revision)) throw Error('round changed');
           const opened = await fetch('/api/open-review-round', {
             method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Gamecaden-Token': current.token },
-            body: JSON.stringify({ id: select.value, revision: current.revision, manifestSha256: manifestSha })
+            body: JSON.stringify({ id, previousOf, revision: current.revision, manifestSha256: manifestSha })
           });
           if (!opened.ok) throw Error('request failed');
           const result = await opened.json();
@@ -1929,7 +1970,7 @@ function startApp(model, t, manifestSha, boundLink) {
           }
         } catch { status.textContent = t.roundFailed; }
         finally { select.disabled = false; updateButton(); }
-      });
+      }
     } catch { /* Static kits have no round registry. */ }
   }
 

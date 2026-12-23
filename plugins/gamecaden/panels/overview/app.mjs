@@ -1127,7 +1127,8 @@ function renderChrome() {
   $('#revision').textContent = report?.title || '';
   $('#revision').hidden = !report;
   $('#snapshot').textContent = snapshotTime ? `${t('snapshot')} · ${snapshotTime}` : t('snapshot');
-  $('#snapshot').title = display(data.revision);
+  if (data.toolkit?.version) $('#snapshot').textContent += ` · Gamecaden ${data.toolkit.version}`;
+  $('#snapshot').title = [display(data.revision), data.toolkit?.digest].filter(Boolean).join(' · ');
   $('#refresh').textContent = t(connectionIssue ? 'reconnect' : 'refresh'); document.documentElement.lang = lang;
   $('#nav').setAttribute('aria-label', lang === 'zh-CN' ? '项目页面' : 'Project pages');
 }
