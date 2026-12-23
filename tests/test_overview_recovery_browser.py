@@ -641,36 +641,33 @@ class OverviewRecoveryBrowser(unittest.TestCase):
             context.close()
             browser.close()
 
-    def test_long_idle_checks_connection_only_on_next_tool_gesture(self):
-        from playwright.sync_api import Error, expect, sync_playwright
+    def test_visible_heartbeat_checks_health_without_launching_a_tool(self):
+        from playwright.sync_api import expect, sync_playwright
         with sync_playwright() as playwright:
-            try:
-                browser = playwright.chromium.launch(headless=True)
-            except Error as exc:
-                self.skipTest('Optional Chromium unavailable: ' + str(exc))
+            browser = playwright.chromium.launch(headless=True)
             context = browser.new_context()
             page = context.new_page()
             page.clock.install()
             requests = []
             page.on('request', lambda req: requests.append((req.method, req.url))
-                    if '/api/' in req.url else None)
+                    if '/api/' in req.url or '/__overview_health__' in req.url else None)
             page.goto(f'http://127.0.0.1:{self.port}/')
             play = page.get_by_role('button', name='Play · Build A')
             expect(play).to_be_visible()
             requests.clear()
             page.clock.fast_forward('01:00')
-            page.evaluate("window.dispatchEvent(new Event('focus'))")
             page.wait_for_timeout(100)
-            self.assertEqual(requests, [], 'short focus must not poll')
+            self.assertEqual([(method, url.rsplit('/', 1)[-1]) for method, url in requests],
+                             [('GET', '__overview_health__')])
+            requests.clear()
             self.stop_server()
-            page.clock.fast_forward('16:00')
-            self.assertEqual(requests, [], 'idle alone must not poll')
+            page.clock.fast_forward('01:00')
+            expect(page.locator('#refresh')).to_have_text('Reconnect overview')
             play.click()
             feedback = page.locator('[data-tool-feedback="play"][data-target-id="a"]')
             expect(feedback).to_have_attribute('data-state', 'error')
-            self.assertEqual([(method, url.rsplit('/', 1)[-1]) for method, url in requests],
-                             [('GET', 'overview')])
-            self.assertEqual(len(context.pages), 1, 'idle check must not open a popup')
+            self.assertFalse(any('/api/' in url for _, url in requests))
+            self.assertEqual(len(context.pages), 1, 'a disconnected tab must not open a popup')
             self.start_server()
             feedback.locator('button').click()
             expect(feedback).to_have_count(0)

@@ -16,6 +16,7 @@ import tempfile
 import threading
 import unittest
 import zlib
+from test_workflow_overview_entry import free_port
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -62,7 +63,7 @@ class ReviewBrowserFixture(unittest.TestCase):
         self.image = png((30, 120, 200, 255))
         (self.root / 'image.png').write_bytes(self.image)
         (self.root / 'preview.html').write_text('<!doctype html><title>Live sample</title><p>Live sample</p>', encoding='utf-8')
-        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(self.root)))
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', free_port()), partial(Handler, directory=str(self.root)))
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.origin = 'http://127.0.0.1:%s' % self.server.server_port

@@ -2,6 +2,14 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.7.0 — 2026-12-23
+
+- Organize decisions, play checks, rechecks, delegated outcomes and references in the existing queue. Expand topics or asset sets without replacing the active viewer. Keep old catalogs browsable.
+- Read local question evidence in place, compare two materials and retain direct links. Support passive HTML, common images, text, audio and video with bounded loading.
+- Preview a specifically authorized group draft. Keep individual exceptions, preserve deferrals as observations and check receipt revisions before writing. Retain historical receipts for retired source manifests.
+- Keep visible overview and review pages connected with lightweight health checks. Recover a matching session without replaying a user action.
+- Include the 0.6.4 maintenance checkpoint below. It had no separate public release.
+
 ## 0.6.4 — internal checkpoint
 
 - Separate reserved decisions, experience checks and changed evidence from delegated choices and reference material. Keep independent exceptions visible across deliveries.

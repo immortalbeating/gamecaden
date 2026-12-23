@@ -1,7 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
-import socket
+from test_workflow_overview_entry import free_port
 import subprocess
 import sys
 import urllib.error
@@ -24,9 +24,7 @@ class ReviewQuestionsBrowser(ReviewBrowserFixture):
                               '| --- | --- | --- | --- | --- | --- |\n'
                               f'| q | Question {number} | Proposal | A<br>B | - | Test |\n', encoding='utf-8')
             entry = root / f'workspace/deliveries/entries/demo/{number}'
-            with socket.socket() as sock:
-                sock.bind(('127.0.0.1', 0))
-                port = sock.getsockname()[1]
+            port = free_port()
             self.assertNotIn(port, ports)
             ports.append(port)
             subprocess.run([sys.executable, '-B', str(script), 'prepare', '--root', str(root),

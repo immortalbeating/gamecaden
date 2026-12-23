@@ -1,9 +1,9 @@
 <a id="安装升级与回滚"></a>
 # Installation, Upgrades, and Rollback
 
-The stable release is 0.6.3. The [optional working-file inventory](skills/assets/references/storage-decisions.md#measuring-working-files) runs directly with Python 3.12+ and requires no project setup, dependencies or Git installation.
+The stable release is 0.7.0. The [optional working-file inventory](skills/assets/references/storage-decisions.md#measuring-working-files) runs directly with Python 3.12+ and requires no project setup, dependencies or Git installation.
 
-For the 0.6.3 [round selector](panels/review-kit/README.md#round-review), update copied review helpers and client files together. Refresh generated Windows launchers and preserve any custom browser or platform behavior. Keep the original manifests, addresses and receipts. After upgrading, restart affected local services and reload their pages.
+For the [round selector](panels/review-kit/README.md#round-review), update copied review helpers and client files together. Refresh generated Windows launchers and preserve any custom browser or platform behavior. Keep the original manifests, addresses and receipts. After upgrading, restart affected local services and reload their pages.
 
 Update prepared review hosts and pages together before using reference-only items. Preview local adaptations first and preserve project-owned launchers, drafts, ports and content versions. Update all readers before relocating a store or adding [historical build bindings](panels/overview/README.md#register-retained-reports) to a target declaration. See [operation store relocation](shared/local-io.md#relocate-an-operation-store) before moving a project. Restart the project overview after updating to serve the new [playtest entry and build checks](panels/overview/README.md#bind-the-play-build). Existing records and review snapshots keep their original formats. Update any launchers pinned to the previous installation and verify affected project actions at their existing browser origins. Retain frozen review manifests and baselines. For a project-owned I/O pin, follow [binding repair](skills/init/references/adoption.md#project-rebind). The overview, review and delivery entries introduced in 0.4.0 remain available. The former live panel, HTTP host and bridge are retired; migrate their launchers to the corresponding prepared entries. Upgrade all workspace readers before adopting collection `exclude`. First-party code and documentation are provided under [MIT](LICENSE); see [notices](THIRD_PARTY_NOTICES.md) for third-party licenses. The plugin provides eight responsibilities: flow / init / brainstorm / design / develop / assets / verify / close. The standalone Skill reads these through the package-root [gamecaden entry point](SKILL.md). Read actual names back from the host. Workflow records retain adopted projects' own identities and locations, defaulting to `game-workflow/`, schema v1.
 
@@ -21,7 +21,7 @@ codex plugin add "gamecaden@gamecaden" --json
 
 Ordinary installation tracks the repository's default main branch. To update, run `codex plugin marketplace upgrade gamecaden`, then `codex plugin add gamecaden@gamecaden --json`; no new version number is needed, and this does not mean background automatic updates.
 
-Optionally use `--ref v0.6.3` to pin a version; updates to a pinned tag still read that tag. To switch an existing pinned source to the default branch, explicitly remove the old gamecaden marketplace registration before adding it with the commands above; handle other local trial sources separately. See [public installation instructions](https://github.com/immortalbeating/gamecaden/blob/main/docs/installation.md) for complete steps.
+Optionally use `--ref v0.7.0` to pin a version; updates to a pinned tag still read that tag. To switch an existing pinned source to the default branch, explicitly remove the old gamecaden marketplace registration before adding it with the commands above; handle other local trial sources separately. See [public installation instructions](https://github.com/immortalbeating/gamecaden/blob/main/docs/installation.md) for complete steps.
 
 <a id="claude-code插件"></a>
 ## Claude Code Plugin
@@ -98,3 +98,11 @@ rollback switches to the previous package; rolling back the first deployment ret
 OS locks coordinate this tool's processes; external editors do not participate. Tools check observable revision changes, but a race window remains between the final comparison and file replacement; no multi-file transaction guarantees are made for network drives, power loss, or arbitrary noncooperating editors.
 
 `.gamecaden-install/` stores installation locks, history, and recovery receipts, not game progress. Public package upgrades do not rewrite project designs, records, adopted rules, acceptance states, or saves. Handle project adoption and legacy-workflow migration within [init](skills/init/SKILL.md)'s separate scope.
+
+## Upgrading prepared panels
+
+Update active package bindings and copied helpers together. Keep the project's own launchers, service arguments, target declarations and earlier receipts. For a frozen round, keep the original origin, report, prepared manifest, review identity and source bindings. Regenerating a report or manifest can change what an earlier decision means.
+
+1. Compare the project copy against its known earlier release. Back up affected files and preserve project customizations. Update `review_entry.py` and the contents of `panels/review-kit/` except its README. Include `question-materials.mjs`, `question-materials.css`, `review-queue.mjs` and `review-batch.mjs` in the copied files and `review-entry.json`'s `kitFiles` list. Keep the allowlist limited to the actual static client files.
+2. Rebind versioned overview launchers and update the matching launcher revision. Where a project freezes a front end, prepare and verify a new generation before switching. Keep target revisions bound to the actual declaration.
+3. Reopen the affected services and reload the page. Verify the correct project, round, history and local draft before submitting new feedback. Use [the sample](examples/v1/review-entry/README.md#try-grouped-questions) for a disposable write test. For a new round, use the normal prepare command with the updated helper.

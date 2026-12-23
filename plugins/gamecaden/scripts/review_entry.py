@@ -43,6 +43,24 @@ def read_manifest(path):
     return validate_manifest(json.loads(path.read_text(encoding='utf-8')))
 
 
+EVIDENCE_LIMIT = 8 * 1024 * 1024
+
+
+def validate_request(item):
+    """Only explicit, scoped requests describe work owed by a reviewer."""
+    if 'reviewRequest' not in item:
+        return
+    request = item['reviewRequest']
+    if (not isinstance(request, dict) or request.keys() - {'kind', 'topic', 'blocks', 'batch', 'batchId'}
+            or request.get('kind') not in ('decision', 'experience', 'recheck', 'delegated', 'reference')
+            or any(not isinstance(v, str) or not v.strip() for v in request.values())
+            or (request['kind'] == 'reference') != (item.get('reviewPolicy') == 'reference')
+            or ('blocks' in request and request['kind'] in ('delegated', 'reference'))
+            or ('batch' in request) != ('batchId' in request)
+            or ('batch' in request and (request['kind'] != 'decision' or 'topic' not in request))):
+        raise ValueError('invalid review request: ' + item['id'])
+
+
 def validate_manifest(data, defer_entry=False):
     if not isinstance(data, dict) or data.get('schema') != 'gamecaden.review-manifest.v1' or not isinstance(data.get('items'), list):
         raise ValueError('invalid manifest schema or items')
@@ -55,6 +73,7 @@ def validate_manifest(data, defer_entry=False):
         ids.add(item['id'])
         if 'reviewPolicy' in item and item['reviewPolicy'] != 'reference':
             raise ValueError('invalid review policy: ' + item['id'])
+        validate_request(item)
         refs = item.get('refs', [])
         if not isinstance(refs, list) or any(not isinstance(ref, dict) for ref in refs):
             raise ValueError('invalid item references: ' + item['id'])
@@ -76,6 +95,11 @@ def validate_manifest(data, defer_entry=False):
                 raise ValueError('invalid primary reference URL: ' + item['id'])
         question = item.get('question')
         if question is not None:
+            for ref in refs:
+                if 'sha256' in ref and 'url' in ref and (not isinstance(ref['sha256'], str)
+                                        or not re.fullmatch(r'[0-9a-fA-F]{64}', ref['sha256'])
+                                        or not isinstance(ref.get('url'), str) or not ref['url']):
+                    raise ValueError('invalid question evidence binding: ' + item['id'])
             if not isinstance(question, dict) or not isinstance(question.get('position'), str) or not isinstance(question.get('impact'), str) or not isinstance(question.get('options'), list) or any(not isinstance(o, str) or not o for o in question['options']) or len(set(question['options'])) != len(question['options']):
                 raise ValueError('invalid question: ' + item['id'])
             if item.get('candidates'):
@@ -241,6 +265,21 @@ def prepare(args):
         manifest_data = rebase_urls(manifest_data, manifest.parent if manifest else report.parent, entry, root)
         manifest_data['items'] = rebase_urls(report_items, report.parent, entry, root) + manifest_data['items']
         validate_manifest(manifest_data)
+        # Only new, explicitly scoped report questions opt into local evidence binding.
+        # A repair of navigation or the opening of an old round never hashes the catalog.
+        evidence = {}
+        for item in manifest_data['items'][:len(report_items)]:
+            if item.get('reviewRequest', {}).get('kind') not in ('decision', 'experience', 'recheck'):
+                continue
+            for ref in item.get('refs', []):
+                url = ref['url']
+                if urllib.parse.urlsplit(url).scheme:
+                    continue
+                path = url_path(url, root, entry)
+                if path not in evidence:
+                    evidence[path] = digest(bounded_project_file(root, path, EVIDENCE_LIMIT)) if path.stat().st_size <= EVIDENCE_LIMIT else None
+                if evidence[path]:
+                    ref['sha256'] = evidence[path]
     kit = Path(__file__).resolve().parent.parent / 'panels' / 'review-kit'
     if not kit.is_dir():
         raise ValueError('prepare must run from the installed Gamecaden package')
@@ -340,9 +379,10 @@ class AllowedCache:
 
 
 
-def round_state(entry):
+def round_state(entry, allow_retired_manifest=False):
     config, root = load_config(entry)
     binding = config.get('roundFeedback')
+    source_status = 'current'
     if not isinstance(binding, dict):
         raise ValueError('round feedback is not enabled')
     for path_key, sha_key in (('report', 'reportSha256'), ('manifestSource', 'manifestSourceSha256')):
@@ -351,7 +391,17 @@ def round_state(entry):
             continue
         if not isinstance(name, str) or Path(name).is_absolute() or '..' in Path(name).parts:
             raise ValueError('invalid round source path')
-        if digest(bounded_project_file(root, root / name, 8 * 1024 * 1024)) != binding.get(sha_key):
+        try:
+            source = bounded_project_file(root, root / name, 8 * 1024 * 1024)
+        except FileNotFoundError:
+            if path_key == 'manifestSource' and allow_retired_manifest:
+                source_status = 'missing'
+                continue
+            raise
+        if digest(source) != binding.get(sha_key):
+            if path_key == 'manifestSource' and allow_retired_manifest:
+                source_status = 'changed'
+                continue
             raise ValueError('round source changed: ' + path_key)
     raw = bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024)
     if digest(raw) != binding.get('manifestSha256'):
@@ -360,6 +410,8 @@ def round_state(entry):
     review = manifest['review']
     if any(review.get(k) != binding['review'].get(k) for k in ('id', 'round', 'baseline')):
         raise ValueError('round identity changed')
+    if allow_retired_manifest:
+        config = {**config, '_manifestSourceStatus': source_status}
     return config, root, binding, manifest
 
 
@@ -483,9 +535,12 @@ def receipt_view(data, revision, pending=False):
 
 
 def feedback_view(entry, pending=False):
-    _, root, binding, _ = round_state(entry)
+    config, root, binding, _ = round_state(entry, allow_retired_manifest=True)
     data, revision = read_receipt(entry, root, binding)
-    return receipt_view(data, revision, pending)
+    view = receipt_view(data, revision, pending)
+    view['manifestSourceStatus'] = config['_manifestSourceStatus']
+    view['readOnly'] = view['manifestSourceStatus'] != 'current'
+    return view
 
 
 def direct_feedback(root, report, pending=False):
@@ -514,6 +569,10 @@ def submit_feedback(entry, feedback):
     _, root, binding, manifest = round_state(entry)
     if not isinstance(feedback, dict):
         raise ValueError('invalid feedback envelope')
+    feedback = dict(feedback)
+    expected_revision = feedback.pop('expectedRevision', ...)
+    if expected_revision is not ... and expected_revision is not None and not isinstance(expected_revision, str):
+        raise ValueError('invalid expectedRevision')
     sid = feedback.get('submissionId')
     if not isinstance(sid, str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}', sid):
         raise ValueError('invalid submissionId')
@@ -539,6 +598,15 @@ def submit_feedback(entry, feedback):
             if existing['feedback'] != feedback:
                 raise ValueError('submissionId already used for different feedback')
         else:
+            rows = feedback.get('entries', [])
+            if any('batch' in row or row.get('deferred') is True for row in rows) and expected_revision is ...:
+                raise ValueError('batch or deferred feedback requires expectedRevision')
+            if expected_revision is not ... and revision != expected_revision:
+                raise ValueError('feedback receipt changed; refresh revision')
+            prior = {row['itemId'] for submission in data['submissions']
+                     for row in submission['feedback'].get('entries', [])}
+            if any('batch' in row and row['itemId'] in prior for row in rows):
+                raise ValueError('batch item already has submitted feedback')
             data['submissions'].append({'submissionId': sid, 'feedback': feedback, 'handling': {}})
             write_receipt_path(path, root, data, revision, check_binding)
     return feedback_view(entry)
@@ -652,7 +720,7 @@ def serve(entry, expected=None):
                 if self.path == '/favicon.ico':
                     self.send_response(204); self.end_headers(); return
                 if self.path == '/__review_health__':
-                    payload = json.dumps({'identity': config['identity'], 'configSha256': config_sha}).encode()
+                    payload = json.dumps({'identity': config['identity'], 'configSha256': config_sha, 'idleSeconds': config['idleSeconds'], 'expectedRevision': True}).encode()
                     self.send_response(200); self.end_headers(); self.wfile.write(payload); return
                 decoded = urllib.parse.unquote(parsed.path)
                 if '\\' in decoded or '\x00' in decoded:
@@ -670,14 +738,26 @@ def serve(entry, expected=None):
                         raise ValueError('feedback receipt is private')
                 if not allowed_cache.contains(target, current) or not target.is_file():
                     raise ValueError('not available')
-                payload = target.read_bytes()
-                self.send_response(200)
-                # Windows file associations can label module scripts as plain text.
-                content_type = CONTENT_TYPES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0]
-                self.send_header('Content-Type', content_type or 'application/octet-stream')
-                self.send_header('Cache-Control', 'no-store')
-                self.send_header('X-Content-Type-Options', 'nosniff')
-                self.end_headers(); self.wfile.write(payload)
+                with target.open('rb') as stream:
+                    size = os.fstat(stream.fileno()).st_size
+                    self.send_response(200)
+                    # Windows file associations can label module scripts as plain text.
+                    content_type = CONTENT_TYPES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0]
+                    self.send_header('Content-Type', content_type or 'application/octet-stream')
+                    self.send_header('Content-Length', str(size))
+                    self.send_header('Cache-Control', 'no-store')
+                    self.send_header('X-Content-Type-Options', 'nosniff')
+                    try:
+                        self.end_headers()
+                        remaining = size
+                        while remaining:
+                            chunk = stream.read(min(1024 * 1024, remaining))
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                            remaining -= len(chunk)
+                    except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                        self.close_connection = True
             except (ValueError, OSError, KeyError, TypeError):
                 self.send_error(404)
     class Server(http.server.ThreadingHTTPServer):
@@ -975,12 +1055,13 @@ def validate_feedback(entry, feedback):
     if feedback.get('manifestSha256') != baseline:
         output['problems'].append({'itemId': None, 'problems': ['manifest baseline changed']})
     seen = set()
+    evidence = {}
     for row in feedback['entries']:
         problems = []
         if not isinstance(row, dict):
             output['problems'].append({'itemId': None, 'problems': ['invalid row']}); continue
         item_id = row.get('itemId')
-        item = items.get(item_id)
+        item = items.get(item_id) if isinstance(item_id, str) else None
         if not isinstance(item_id, str) or item_id in seen:
             output['problems'].append({'itemId': item_id, 'problems': ['invalid or duplicate item']})
             continue
@@ -988,22 +1069,47 @@ def validate_feedback(entry, feedback):
         if item and item.get('reviewPolicy') == 'reference':
             output['problems'].append({'itemId': item_id, 'problems': ['reference item is read-only']})
             continue
+        deferred = row.get('deferred') is True
+        if 'deferred' in row and (not deferred or row.get('answer') is not None or row.get('decision') is not None):
+            problems.append('invalid deferral')
+        if 'batch' in row or 'batchId' in row:
+            request = item.get('reviewRequest', {}) if item else {}
+            if (not request.get('batch') or request['batch'] != row.get('batch') or request['batchId'] != row.get('batchId') or deferred
+                    or (item.get('question') and row.get('answer') != {'kind': 'keep'})
+                    or (not item.get('question') and (row.get('decision') != 'accept'
+                        or len(item['candidates']) != 1 or row.get('checks') != 'pass'))):
+                problems.append('invalid batch scope or action')
         if item and 'question' in item:
             answer = row.get('answer')
             note = row.get('note')
             if feedback.get('manifestSha256') != baseline:
                 problems.append('manifest baseline changed')
-            if set(row) - {'itemId', 'answer', 'note'} or not isinstance(note, str):
+            if set(row) - {'itemId', 'answer', 'note', 'deferred', 'batch', 'batchId'} or not isinstance(note, str):
                 problems.append('invalid question feedback')
             if answer is not None:
                 if not isinstance(answer, dict) or answer.get('kind') not in ('keep', 'choose', 'revise'):
                     problems.append('invalid question answer')
+                elif answer['kind'] == 'keep' and not item['question']['position'].strip():
+                    problems.append('no position to agree with')
                 elif answer['kind'] == 'choose':
                     if set(answer) != {'kind', 'option'} or answer.get('option') not in item['question']['options']:
                         problems.append('question option unavailable')
                 elif set(answer) != {'kind'}:
                     problems.append('invalid question answer')
-            if answer is None and (not isinstance(note, str) or not note.strip()):
+                for ref in item.get('refs', []):
+                    if not ref.get('sha256') or not ref.get('url'):
+                        if 'batch' in row:
+                            problems.append('unbound batch evidence')
+                        continue
+                    try:
+                        path = url_path(ref['url'], root, entry)
+                        if path not in evidence:
+                            evidence[path] = digest(bounded_project_file(root, path, EVIDENCE_LIMIT))
+                        if evidence[path] != ref['sha256'].lower():
+                            problems.append('question evidence changed')
+                    except (OSError, ValueError):
+                        problems.append('question evidence unavailable')
+            if answer is None and not deferred and (not isinstance(note, str) or not note.strip()):
                 problems.append('empty question feedback')
             target = {'itemId': item_id}
             if problems:
@@ -1015,7 +1121,7 @@ def validate_feedback(entry, feedback):
         if feedback.get('manifestSha256') != baseline or row.get('decisionManifestSha256') != baseline: problems.append('manifest baseline changed')
         if not candidate: problems.append('candidate identity missing or changed')
         if row.get('stale') is not False: problems.append('stale or missing stale state')
-        observation = 'decision' in row and row['decision'] is None and has_observation(row)
+        observation = 'decision' in row and row['decision'] is None and (deferred or has_observation(row))
         if row.get('decision') not in ('accept', 'revise', 'reject') and not observation: problems.append('missing decision')
         if not isinstance(row.get('reviewDigest'), str) or not re.fullmatch(r'review:[0-9a-f]{64}', row['reviewDigest']) or row.get('digest') != row.get('reviewDigest'): problems.append('invalid review identity')
         if candidate:

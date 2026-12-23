@@ -2,7 +2,9 @@
 
 # General Installation Compatibility and Validation Scope
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.6.3. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.7.0. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+
+Version 0.7.0 adds optional [review requests](../plugins/gamecaden/panels/review-kit/README.md#review-requests-and-topics) to v1 items, preserving old flat catalogs, report columns, item labels, addresses and receipts. Older pages cannot interpret scoped group drafts or deferrals. Update the helper and the entire client together, including new modules, styles and the prepared configuration's `kitFiles` allowlist. Retain frozen report and manifest bytes, round bindings, custom launchers, and origin. Rebind pinned callers and any frozen overview front end. Restart the relevant service for the new receipt checks. Older services can supply legacy feedback but lack the new concurrency guarantees. See [upgrading panels](../plugins/gamecaden/INSTALL.md#upgrading-prepared-panels).
 
 Version 0.6.3 preserves the v1 record protocol, review manifests, receipts and existing target declarations. Update pinned callers, copied review scripts and kit files, and rebind any frozen overview front end as a new generation. Keep existing addresses, custom launchers, review versions and feedback. The round switcher needs both the new local review helper and its page. Restart affected services when convenient. Normal pagination and on-demand graph indexing remain available.
 

@@ -92,8 +92,32 @@
     "item": {
       "type": "object",
       "required": ["id"],
+      "allOf": [
+        { "if": { "required": ["reviewRequest"] },
+          "then": { "if": { "required": ["reviewPolicy"] },
+            "then": { "properties": { "reviewRequest": { "properties": { "kind": { "const": "reference" } } } } },
+            "else": { "properties": { "reviewRequest": { "properties": { "kind": { "not": { "const": "reference" } } } } } }
+          }
+        }
+      ],
       "oneOf": [{ "required": ["candidates"], "not": { "required": ["question"] } }, { "required": ["question"], "not": { "required": ["candidates"] } }],
       "properties": {
+        "reviewRequest": {
+          "type": "object", "required": ["kind"], "additionalProperties": false,
+          "description": "An explicit reviewer action. A topic groups independent items. Batch names the exact scope of an optional draft action.",
+          "properties": {
+            "kind": { "enum": ["decision", "experience", "recheck", "delegated", "reference"] },
+            "topic": { "type": "string", "pattern": "\\S" },
+            "blocks": { "type": "string", "pattern": "\\S" },
+            "batchId": { "type": "string", "pattern": "\\S" },
+            "batch": { "type": "string", "pattern": "\\S" }
+          },
+          "allOf": [
+            { "if": { "required": ["batch"] }, "then": { "required": ["topic", "batchId"], "properties": { "kind": { "const": "decision" } } } },
+            { "if": { "required": ["batchId"] }, "then": { "required": ["batch"] } },
+            { "if": { "required": ["blocks"] }, "then": { "properties": { "kind": { "enum": ["decision", "experience", "recheck"] } } } }
+          ]
+        },
         "reviewPolicy": { "const": "reference", "description": "Read-only reference excluded from review decisions and feedback." },
         "id": { "type": "string", "minLength": 1 },
         "group": { "type": "string" },

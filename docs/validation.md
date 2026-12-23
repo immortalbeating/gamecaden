@@ -35,6 +35,14 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## 0.7.0 release validation — 2026-12-23
+
+The internal 0.6.4 checkpoint passed `python -B -X utf8 scripts/check.py --suite all` in an isolated Linux copy and the Windows-specific cases separately. The [review decision exercises](../tests/review-decisions.md) describe expected triage for model or human walkthroughs.
+
+For 0.7.0 the same Linux command passed the contracts, 321 of 328 core tests, 69 of 70 distribution tests, all 37 JavaScript tests and the independent build comparison with Python 3.12.3 and Node.js 24.16.0. All eight platform-specific cases passed on Windows with Python 3.14.5, along with three graph checks. The Windows Chromium run of `python -B -X utf8 scripts/check.py --suite panels` passed all 92 cases without skips. An isolated installation upgraded from 0.6.3, repeated without change and rolled back to the starting digest.
+
+The tests exercised a large unclassified catalog, group exceptions, conflicting drafts, changed evidence, partial feedback, cancellation, read-only history and real receipt writes. Browser checks used a short server timeout, including a simulated visibility change with a real service timeout. They covered inline document and image handling, navigation, a lost submission response and recovery at the same address. These results do not establish model behavior, gameplay quality or human acceptance.
+
 ## 0.6.3 release validation — 2026-12-23
 
 In an isolated Linux checkout with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 310 of 317 core tests, 69 of 70 distribution tests, all 37 JavaScript tests and the independent build comparison. The eight Windows-specific cases passed on Windows with Python 3.14.5, including a real launcher cold start and reuse. All 81 Windows browser tests passed with `--suite panels`.

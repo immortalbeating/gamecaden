@@ -44,7 +44,7 @@ After passes, expand/repeat only for new changes, failures or specific uncovered
 
 For a [physical project move](../init/references/adoption.md#physical-project-moves), verify affected callers separately from the operation store. A passing history check alone cannot establish project readiness.
 
-When verifying a review entry or exported feedback, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
+When verifying a review entry or exported feedback, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance). For grouped requests, compare the actual included versions, uses and exceptions with the authorized scope. A deferred answer, topic count or saved draft establishes no acceptance.
 
 For an adopted overview entry, verify the actual target and its corresponding source. Run delivery preflight for a linked round under [project overview maintenance](../../shared/delivery.md#project-overview-maintenance).
 

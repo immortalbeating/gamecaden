@@ -8,7 +8,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--out', default='manifest.json', help='Manifest path relative to the sample project root')
-out = (root / parser.parse_args().out).resolve()
+parser.add_argument('--questions', action='store_true', help='Start on the first question when preparing with review.md')
+args = parser.parse_args()
+out = (root / args.out).resolve()
 if not out.is_relative_to(root):
     raise ValueError('output must be within the sample project')
 
@@ -29,7 +31,7 @@ for row in ledger['items']:
 review = {
     'id': 'anonymous-sample',
     'title': 'Sample review',
-    'entry': {'item': items[0]['id']},
+    'entry': {'item': 'A' if args.questions else items[0]['id']},
     'baseline': {'label': ledger['version'], 'refs': [ledger_ref]},
 }
 if 'round' in ledger:

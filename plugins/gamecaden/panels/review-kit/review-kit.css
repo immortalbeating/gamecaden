@@ -247,3 +247,33 @@ input, textarea { caret-color: var(--accent); }
 .round-switch select { width: auto; min-width: 0; max-width: min(55vw, 24rem); }
 .round-switch-status { color: var(--text-2); overflow-wrap: anywhere; }
 .round-switch-status a { color: var(--accent); }
+
+/* The outline stays in the original queue. Its virtual rows never resize the viewer. */
+.queue-head { grid-template-columns: minmax(0, 1fr); }
+.queue-tools { flex-wrap: wrap; gap: 4px 9px; }
+.queue-tools [data-act=run-all] { margin-left: auto; }
+.queue-content .queue-branch {
+  display: flex; align-items: center; gap: 7px; width: 100%; height: 36px; padding: 0 12px 0 calc(12px + 10px * var(--depth));
+  background: var(--panel); border: 0; border-bottom: 1px solid var(--line); cursor: pointer;
+  color: var(--text-2); font-size: 12px; font-weight: 600; text-align: left;
+}
+.queue-branch .branch-label { flex: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.queue-branch .mono { color: var(--text-3); font-size: 11px; font-weight: 400; }
+.queue-branch[aria-expanded=true] { color: var(--text); background: var(--raised); }
+.queue-branch:hover { background: var(--hover); }
+.queue-branch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.queue-branch .fold-arrow { width: 11px; color: var(--accent); }
+.block-mark { color: var(--warn); font-size: 11px; }
+.queue-list .row { padding-left: calc(12px + 8px * var(--depth, 0)); grid-template-columns: 40px minmax(0, 1fr) auto; }
+@media (max-width: 900px) {
+  .queue-open .queue-content { height: min(480px, 74vh); }
+  .queue-head { padding: 8px 12px; gap: 5px; overflow-y: auto; max-height: 65%; }
+}
+
+.secondary-actions { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.secondary-actions [aria-pressed=true] { color: var(--warn); }
+.batch-list label { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.batch-list label span { display: grid; gap: 4px; line-height: 1.55; overflow-wrap: anywhere; }
+.batch-list input { accent-color: var(--accent); }
+.batch-list label > span > span:not(.block-mark) { color: var(--text-2); white-space: pre-wrap; }
+.receipt-mark { font-size: 11px; color: var(--info); }

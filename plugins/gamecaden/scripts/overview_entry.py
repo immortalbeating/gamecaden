@@ -224,7 +224,7 @@ class OverviewSession:
             if target["status"] != "unavailable":
                 target["playtestKey"] = hashlib.sha256(encode([project["key"], target["fingerprint"]])).hexdigest()
         snapshot = {**model, "project": project, "language": self.entry.language,
-                    "token": self.token, "tools": tools,
+                    "token": self.token, "entryKey": self.entry.key, "tools": tools,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         self.entry.check_revision()
         self.sources = sources
@@ -325,7 +325,7 @@ class OverviewHandler(BaseHTTPRequestHandler):
                 except (ActionError, OSError):
                     self.server.retiring = True
                 return self.json({"identity": session.entry.identity, "entry_key": session.entry.key,
-                                  "retiring": self.server.retiring}, 409 if self.server.retiring else 200)
+                                  "retiring": self.server.retiring, "idleSeconds": self.server.idle_seconds}, 409 if self.server.retiring else 200)
             with session.lock:
                 if parsed.path == "/api/overview" and not parsed.query:
                     return self.json(session.overview())
@@ -379,7 +379,8 @@ class OverviewServer(ThreadingHTTPServer):
     daemon_threads = True
     timeout = 1
 
-    def __init__(self, session):
+    def __init__(self, session, idle_seconds=900):
+        self.idle_seconds = idle_seconds
         self.session = session
         self.last = time.monotonic()
         self.retiring = False
@@ -456,6 +457,7 @@ def main():
     opener.add_argument("--no-browser", action="store_true")
     server = commands.add_parser("serve")
     server.add_argument("--entry", required=True)
+    server.add_argument("--idle-seconds", type=int, default=900)
     check = commands.add_parser("preflight")
     check.add_argument("--entry", required=True)
     check.add_argument("--require-graph", action="store_true",
@@ -473,9 +475,10 @@ def main():
             return 0 if result["status"] == "ready" else 2
         else:
             session = OverviewSession(PreparedEntry(args.entry))
-            with OverviewServer(session) as server:
+            checked(args.idle_seconds > 0, "Invalid idle timeout.")
+            with OverviewServer(session, args.idle_seconds) as server:
                 print(f"http://127.0.0.1:{server.server_port}/", flush=True)
-                while not server.retiring and time.monotonic() - server.last < 900:
+                while not server.retiring and time.monotonic() - server.last < server.idle_seconds:
                     server.handle_request()
     except ENTRY_ERRORS as exc:
         print(json.dumps({"error": getattr(exc, "code", "entry_error"), "message": str(exc)}), file=sys.stderr)

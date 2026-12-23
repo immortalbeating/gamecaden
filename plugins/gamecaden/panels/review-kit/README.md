@@ -7,6 +7,8 @@ When using your own static server, serve the kit's `.mjs` and `.js` files with `
 | File | Role |
 |---|---|
 | `index.html`, `review-kit.css`, `app.mjs` | Page shell, styles, queue/inspector/export logic |
+| `review-queue.mjs`, `review-batch.mjs` | Filterable outline, request types and scoped group draft preflight |
+| `question-materials.mjs`, `question-materials.css` | On-demand local reading, playback and side-by-side document comparison |
 | `viewer.mjs` | Canvas stage: integer zoom, pan, frames, onion skin, pivot/bounds/grid, alpha/semi-transparent/off-palette views, tile/half-offset/normal-lighting/nine-slice/target-size image views, side/wipe/diff/flicker comparison, region annotations, backdrops |
 | `audio-view.mjs` | Waveform or log-frequency spectrogram of the decoded file, playback, loop and burst test |
 | `video-view.mjs` | Video playback from the verified bytes, frame stepping at the declared rate, speed, actual-pixel zoom, timestamps into the note |
@@ -42,6 +44,31 @@ Keep previous review targets in the same declaration when adding a round. The se
 **Submit round feedback** sends selected answers, observations and the round note to the local project. A submission retains the reviewed version. Later submissions add new or changed opinions. The receipt for `review.md` is its sibling `feedback.json`; other report filenames use `<stem>.feedback.json`. The browser keeps its draft and export.
 
 On continuation use `feedback --root <project> --report <report> --pending`. After updating the owning work, use `resolve --root <project> --report <report> --submission <id> --item <id> --result <outcome> --revision <receipt-revision>`, with `--work <work-reference>` when applicable. Use `@general` for the round note. Both commands run through the same review helper.
+
+## Review requests and topics
+
+Keep the original six columns. For new reports, place one or more optional single-line comments above the marked table. Each listed label must occur in that table, in exactly one request. Keep the keys and machine values in English. Localize the topic, blocked step and batch scope.
+
+```md
+<!-- gamecaden:review:request {"items":["A","B"],"kind":"decision","topic":"Scene direction","blocks":"Next layout","batch":"Use the listed directions in the next layout only"} -->
+<!-- gamecaden:review:request {"items":["C"],"kind":"experience","topic":"Navigation"} -->
+```
+
+Reports derive a distinct `batchId` from the first stable label in each marked list. Do not supply it in report comments. For a batch in a direct manifest, provide a stable `batchId` shared only by the intended members. A media adapter puts the object without `items` on an item's `reviewRequest`. The only required field is `kind`. `decision`, `experience` and `recheck` count toward outstanding requests. `delegated` remains open for comments without demanding a reply. `reference` is read-only and requires `reviewPolicy: "reference"` on a manifest item. The report reader sets it for a reference marker. Only requested judgments can name a `blocks` step. An unmarked item remains part of the unclassified catalog. The progress bar measures the current browser's answers. Inspect the submitted history separately. Neither progress nor a receipt changes the authoritative project records.
+
+The existing left queue expands in place. Use `topic` for sibling questions, `group` for catalog sections and `set` for repeated assets such as one actor's motions. The header carries no decision. For a single shared judgment, create one question with its supporting links. Keep individually disputed members addressable. Search includes folded items. Filtering or folding never removes feedback from the round.
+
+`batch` is an optional, specific description of the authorized action on a decision topic. It enables a draft preview for matching items of the same type, group, set, topic, batch identity and scope on a prepared round. Use it only when the listed versions, uses and aspects can be decided together. A common filename, set or topic grants no authority. The list excludes hidden items, previously submitted opinions, existing drafts, deferred answers, positionless questions and unverified evidence. Media also require one candidate, a passing bound check and a versioned source. Inspect the named members, uncheck exceptions and confirm to write the remaining drafts. Undo affects local drafts only. Submission rechecks individual items and reports withheld feedback. A deferral is an observation, never an approval. A group action that conflicts with another reviewer needs a fresh review.
+
+## Reading question materials
+
+The center pane presents the question, rationale, effect and available local evidence. Inspect the first supported file, select another, or compare two. The reader handles bounded local images, simple Markdown, text, passive HTML including embedded images, and supported browser audio/video without autoplay. It does not run document scripts or retrieve remote resources. Unsupported material keeps its original link. Keep playable experiences and full project-specific pages available through the separate link.
+
+For explicitly requested questions prepared from a report, the helper binds local evidence of up to 8 MiB per file once per distinct path. The inline reader allows up to 2 MiB for text and 4 MiB for supported media. Complex documents can also reach line, nesting or element limits. New answered questions with bound evidence are checked again at preflight and submission. Larger or external files remain links and cannot enable batch agreement. A legacy link alone does not identify the linked bytes. Opening a catalog never measures the entire folder.
+
+## Connection and recovery
+
+A visible prepared page sends an inexpensive health request at intervals of at most one minute, adjusted for shorter idle periods. A background tab can expire. If the service stops, relaunch the same local entry and return to the original tab. Resume with the same project, address, configuration and manifest. A reconnection submits nothing and opens no other round. New clients send the receipt revision with their submission. A conflicting revision requires checking the latest history. Unchanged retries use the same submission identity. A retired source manifest can leave an existing frozen receipt readable while blocking new submissions. Static hosting still supports local drafts and export.
 
 ## Viewer controls
 

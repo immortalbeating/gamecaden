@@ -6,11 +6,14 @@ import { createVideoView } from './video-view.mjs';
 import { checkCandidate, cachedResult, loadImage, fileDigests } from './media.mjs';
 import { sha256Hex, parsePalette } from './analysis.mjs';
 import { reviewDigest, draftState } from './review-identity.mjs';
+import { renderQuestion } from './question-materials.mjs';
+import { batchChoices } from './review-batch.mjs';
+import { createQueue, validateRequest, requestKind, sameBatch } from './review-queue.mjs';
 
 const SCHEMA = 'gamecaden.review-manifest.v1';
 const BACKGROUND_COLORS = { neutral: '#6b6b6b', dark: '#1a1a1a', light: '#d8d8d8', checker: '#6b6b6b', image: '#6b6b6b' };
 const FEEDBACK_SCHEMA = 'gamecaden.review-feedback.v1';
-const ROW = 52, HEAD = 28;
+const ROW = 52, HEAD = 36;
 const ICONS = {
   fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
@@ -69,6 +72,7 @@ function normalize(manifest, base) {
     if (!raw.id || seen.has(raw.id)) throw new Error(`Missing or duplicate item id: ${raw.id}`);
     seen.add(raw.id);
     if (raw.reviewPolicy !== undefined && raw.reviewPolicy !== 'reference') throw new Error(`Invalid review policy: ${raw.id}`);
+    validateRequest(raw);
     const candidateIds = new Set();
     const candidates = (raw.candidates || []).map(c => {
       if (!c.id || candidateIds.has(c.id)) throw new Error(`Missing or duplicate candidate id: ${raw.id}/${c.id}`);
@@ -145,7 +149,7 @@ function boot(message, error = false) {
 // Start with interpretation/context identity; actual file observations are added when checks finish.
 function identityContext(model, item, candidate = item.candidates[0]) {
   return { itemId: item.id, title: item.title, group: item.group, set: item.set, description: item.description,
-    meta: item.meta, refs: item.refs, baseline: model.review.baseline, notes: model.review.notes, context: model.review.context,
+    reviewRequest: item.reviewRequest, meta: item.meta, refs: item.refs, baseline: model.review.baseline, notes: model.review.notes, context: model.review.context,
     aspects: model.aspects[item.group] || model.aspects[candidate?.media.kind]
       || stringsFor(model.review.language).defaultAspects[candidate?.media.kind] };
 }
@@ -236,6 +240,7 @@ function syncChildren(parent, next) {
 function startApp(model, t, manifestSha, boundLink) {
   const { review, items } = model;
   const groups = new Map(model.groups.map(g => [g.id, g]));
+  const queue = createQueue(items, groups, t.actions);
   const storageKey = `gamecaden.review-kit:${review.id || 'review'}:${review.round ?? ''}`;
   const toolbarStorageKey = `${storageKey}:toolbar`;
   let toolbarPreferences = {};
@@ -260,7 +265,7 @@ function startApp(model, t, manifestSha, boundLink) {
   const draftValue = (record, key) => key === generalField ? record.general : Object.hasOwn(record.entries, key) ? record.entries[key] : undefined;
 
   const ui = {
-    filter: { q: '', group: 'all', status: 'all' }, rows: [], current: null, candidate: new Map(),
+    filter: { q: '', group: 'all', kind: 'all', status: 'all' }, rows: [], current: null, candidate: new Map(),
     compare: 'off', compareWith: null, annotating: false, stageGeneration: 0, undo: [], running: false, exportMode: 'json', saveTimer: 0,
     textScale: 1, modelInfo: null, backdrops: new Map(), thumbs: new Map(),
     expandedAids: typeof toolbarPreferences.expandedAids === 'boolean' ? toolbarPreferences.expandedAids : !matchMedia('(max-width: 900px)').matches,
@@ -268,6 +273,7 @@ function startApp(model, t, manifestSha, boundLink) {
   };
 
   let receiver = null, pendingSubmission = null;
+  const receiptMarks = new Map();
   const app = $('#app');
   app.innerHTML = `
     <header class="topbar">
@@ -276,7 +282,7 @@ function startApp(model, t, manifestSha, boundLink) {
       ${review.baseline?.label ? `<span class="chip mono" title="${esc(t.baseline)}">${esc(review.baseline.label)}</span>` : ''}
       <a class="item-primary btn" target="_blank" rel="noopener noreferrer" hidden></a>
       <span class="spacer"></span>
-      <span class="progress"><span>${esc(t.progress)}</span><span class="bar"><span></span></span><span class="mono count"></span></span>
+      <span class="progress"><span>${esc(queue.scoped ? t.requestProgress : t.catalogProgress)}</span><span class="bar"><span></span></span><span class="mono count"></span></span>
       <span class="draft-state"><span class="dot"></span><span class="label"></span></span>
       <button type="button" class="icon-btn" data-act="context" title="${esc(t.contextButton)}">${icon('info')}</button>
       <button type="button" class="icon-btn mono" data-act="help" title="${esc(t.shortcuts)}">?</button>
@@ -295,9 +301,14 @@ function startApp(model, t, manifestSha, boundLink) {
         <div id="queue-content" class="queue-content">
         <div class="queue-head">
           <input class="field" type="search" data-act="search" autocomplete="off" aria-label="${esc(t.search)}" placeholder="${esc(t.search)}">
-          <select class="field" data-act="group" autocomplete="off" aria-label="${esc(t.allGroups)}"><option value="all">${esc(t.allGroups)}</option>${model.groups.map(g => `<option value="${esc(g.id)}">${esc(g.label || g.id)}</option>`).join('')}</select>
+          ${queue.scoped || items.length > 30 && queue.categories.length > 1 ? `<select class="field" data-act="kind" aria-label="${esc(t.actionsTitle)}">
+            <option value="all">${esc(t.actionsTitle)}</option>${queue.categories.map(kind => `<option value="${kind}">${esc(t.actions[kind])} · ${queue.counts.get(kind)}</option>`).join('')}
+          </select>` : ''}
+          <select class="field" ${!model.groups.length ? 'hidden' : ''} data-act="group" autocomplete="off" aria-label="${esc(t.allGroups)}"><option value="all">${esc(t.allGroups)}</option>${model.groups.map(g => `<option value="${esc(g.id)}">${esc(g.label || g.id)}</option>`).join('')}</select>
           <div class="seg" data-act="status">${['all', 'open', 'accept', 'revise', 'reject', 'issues', ...(items.some(i => i.reviewPolicy === 'reference') ? ['reference'] : [])].map(s => `<button type="button" data-value="${s}" ${pressed(s === 'all')}>${esc(t['filter' + s[0].toUpperCase() + s.slice(1)])}</button>`).join('')}</div>
-          <div class="queue-tools"><span class="mono queue-count"></span><button type="button" class="link-btn" data-act="run-all">${esc(t.runAllChecks)}</button></div>
+          <div class="queue-tools"><span class="mono queue-count"></span>
+            ${queue.nodes.length ? `<button type="button" class="link-btn" data-act="fold">${esc(t.fold)}</button>` : ''}
+            <button type="button" class="link-btn" data-act="run-all" ${items.some(i => !i.question) ? '' : 'hidden'}>${esc(t.runAllChecks)}</button></div>
         </div>
         <div class="queue-list" tabindex="-1"><div class="spacer-box"></div></div>
         </div>
@@ -319,6 +330,7 @@ function startApp(model, t, manifestSha, boundLink) {
         <details class="section" data-round-history hidden><summary>${esc(t.submittedFeedback)}</summary><ul></ul></details>
       </aside>
     </div>
+    <dialog data-dialog="batch"></dialog>
     <dialog data-dialog="export"></dialog>
     <dialog data-dialog="help"></dialog>
     <dialog data-dialog="context"></dialog>`;
@@ -410,7 +422,9 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function adoptSavedDraft(stored, externalChanges) {
     if (externalChanges) {
-      ui.undo = ui.undo.filter(step => edited.has(step.id) ||
+      ui.undo = ui.undo.filter(step => step.batch
+        ? step.batch.every(({ id, value }) => JSON.stringify(stored.entries[id]) === JSON.stringify(value))
+        : edited.has(step.id) ||
         JSON.stringify(draftValue(stored, step.id)) === JSON.stringify(draftValue(savedDraft, step.id)));
       if (ui.current) ui.candidate.set(ui.current.id, ui.current.candidates.indexOf(candidateOf(ui.current)));
     }
@@ -463,8 +477,9 @@ function startApp(model, t, manifestSha, boundLink) {
       const entry = entryState(item).stale && record
         ? { answer: null, note: existing?.note || '', manifestSha256: manifestSha }
         : (existing || { answer: null, note: '', manifestSha256: manifestSha });
+      if (record) { delete entry.deferred; delete entry.batch; delete entry.batchId; }
       change(entry);
-      if (!entry.answer && !entry.note) delete draft.entries[item.id]; else draft.entries[item.id] = entry;
+      if (!entry.answer && !entry.note && !entry.deferred) delete draft.entries[item.id]; else draft.entries[item.id] = entry;
       save(item.id); renderTopbar(); if (ui.filter.status !== 'all') buildRows(); else paintRows(); return;
     }
     if (record) { ui.undo.push({ id: item.id, before: clone(draft.entries[item.id]) }); if (ui.undo.length > 100) ui.undo.shift(); }
@@ -476,7 +491,7 @@ function startApp(model, t, manifestSha, boundLink) {
     }
     change(entry);
     entry.updatedAt = new Date().toISOString();
-    if (!entry.decision && !entry.note && !entry.aspects.length && !entry.annotations.length) delete draft.entries[item.id];
+    if (!entry.decision && !entry.deferred && !entry.note && !entry.aspects.length && !entry.annotations.length) delete draft.entries[item.id];
     else draft.entries[item.id] = entry;
     save(item.id);
     renderTopbar();
@@ -490,6 +505,18 @@ function startApp(model, t, manifestSha, boundLink) {
   function undo() {
     const step = ui.undo.at(-1);
     if (!step) return;
+    if (step.batch) {
+      if (!syncBatchDraft() || ui.undo.at(-1) !== step ||
+          step.batch.some(({ id, value }) => JSON.stringify(draft.entries[id]) !== JSON.stringify(value))) {
+        $('.round-status', app).textContent = t.batchChanged;
+        return;
+      }
+      ui.undo.pop();
+      for (const { id } of step.batch) { delete draft.entries[id]; edited.add(id); }
+      persistDraft();
+      buildRows();
+      return;
+    }
     const target = items.find(item => item.id === step.id);
     if (target && !matches(target)) return;
     ui.undo.pop();
@@ -506,6 +533,7 @@ function startApp(model, t, manifestSha, boundLink) {
   // ---------- queue ----------
   function matches(item) {
     const f = ui.filter;
+    if (f.kind !== 'all' && requestKind(item) !== f.kind) return false;
     if (f.group !== 'all' && item.group !== f.group) return false;
     if (f.q && !item.search.includes(f.q)) return false;
     if (f.status === 'all') return true;
@@ -529,26 +557,42 @@ function startApp(model, t, manifestSha, boundLink) {
     return Boolean(verification && verification.state !== 'failed' && matches(item));
   }
 
-  function buildRows() {
-    ui.rows = [];
-    let top = 0, lastGroup = null;
-    for (const item of items) {
-      if (!matches(item)) continue;
-      if (ui.filter.group === 'all' && item.group !== lastGroup) {
-        lastGroup = item.group;
-        ui.rows.push({ type: 'group', top, label: groups.get(item.group)?.label || item.group || '' });
-        top += HEAD;
-      }
-      ui.rows.push({ type: 'item', top, item });
-      top += ROW;
+  function buildRows(navigationOnly = false) {
+    const { visible, top, matched } = queue.rows(matches, ui.filter, ROW, HEAD);
+    ui.rows = visible;
+    const fold = $('[data-act="fold"]', app);
+    if (fold) {
+      fold.hidden = !visible.some(r => r.type === 'group');
+      fold.textContent = visible.some(r => r.type === 'group' && r.expanded) ? t.fold : t.unfold;
     }
     spacerBox.style.height = `${top}px`;
-    $('.queue-count', app).textContent = `${ui.rows.filter(r => r.type === 'item').length} / ${items.length}`;
+    $('.queue-count', app).textContent = `${matched.size} / ${items.length}`;
     paintRows();
-    if (ui.current && inspector.isConnected) {
+    if (!navigationOnly && ui.current && inspector.isConnected) {
       if (!matches(ui.current) && ui.annotating) setAnnotating(false);
       renderInspector(); renderViewbar();
     }
+  }
+
+  function changeFilter() {
+    queue.reset();
+    list.scrollTop = 0;
+    if (ui.current && matches(ui.current)) queue.expand(ui.current);
+    buildRows();
+  }
+
+  function heading(r) {
+    const { members, node, depth, top, expanded } = r;
+    const answered = members.reduce((n, item) => n + Boolean(decisionOf(item)), 0);
+    const count = members.some(i => i.reviewRequest && ['decision', 'experience', 'recheck'].includes(requestKind(i)))
+      ? `${answered}/${members.length}` : members.length;
+    const blocked = members.some(i => i.reviewRequest?.blocks && !decisionOf(i));
+    return `<button class="group-head queue-branch" type="button" data-branch="${node.index}" aria-expanded="${expanded}"
+        title="${esc(node.label)}" style="top:${top}px;--depth:${depth}">
+        <span class="fold-arrow" aria-hidden="true">${expanded ? '▾' : '▸'}</span>
+        <span class="branch-label">${esc(node.label)}</span>
+        ${blocked ? `<span class="block-mark" title="${esc(t.blocks)}">${esc(t.blockFlag)}</span>` : ''}
+        <span class="mono">${count}</span></button>`;
   }
 
   function thumbSource(url) {
@@ -593,6 +637,7 @@ function startApp(model, t, manifestSha, boundLink) {
   function marks(item) {
     const { entry, stale } = entryState(item);
     const check = checkStatus(item);
+    if (entry?.deferred && !stale && !isReference(item)) return `<span class="block-mark">${esc(t.deferred)}</span>`;
     const questionDecision = item.question && entry?.answer ? `<span class="dot ${entry.answer.kind === 'revise' ? 'revise' : 'accept'}"></span>` : '';
     if (item.question) return stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : questionDecision;
     const decision = isReference(item) ? '' : stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : entry?.decision ? `<span class="dot ${entry.decision}" title="${esc(t[entry.decision])}"></span>` : '';
@@ -616,17 +661,22 @@ function startApp(model, t, manifestSha, boundLink) {
       const focusItem = (focusedRow || viewport.find(r => r.item === ui.current) || viewport[0] ||
         rendered.find(r => r.type === 'item'))?.item;
       updateSurface(spacerBox, rendered.map(r => r.type === 'group'
-        ? `<div class="group-head" style="top:${r.top}px">${esc(r.label)}</div>`
-        : `<div class="row${ui.current === r.item ? ' active' : ''}" style="top:${r.top}px" data-index="${r.item.index}" tabindex="${focusItem === r.item ? '0' : '-1'}" role="button" aria-current="${ui.current === r.item}">
+        ? heading(r)
+        : `<div class="row${ui.current === r.item ? ' active' : ''}" style="top:${r.top}px;--depth:${r.depth}" data-index="${r.item.index}" tabindex="${focusItem === r.item ? '0' : '-1'}" role="button" aria-current="${ui.current === r.item}">
             ${thumb(r.item)}
-            <div style="min-width:0"><div class="name">${esc(r.item.title || r.item.id)}${isReference(r.item) ? ` · ${esc(t.filterReference)}` : ''}</div><div class="sub">${esc(r.item.subtitle || r.item.id)}</div></div>
-            <div class="marks">${marks(r.item)}</div>
+            <div style="min-width:0"><div class="name" title="${esc(r.item.title || r.item.id)}">${esc(r.item.title || r.item.id)}${isReference(r.item) ? ` · ${esc(t.filterReference)}` : ''}</div><div class="sub">${esc(r.item.subtitle || r.item.id)}</div></div>
+            <div class="marks">${receiptMarks.has(r.item.id) ? `<span class="receipt-mark" title="${esc(receiptMarks.get(r.item.id))}">${esc(t.sent)}</span>` : ''}${marks(r.item)}</div>
           </div>`).join(''));
       if (queueFocused && !list.contains(document.activeElement)) $('.row[tabindex="0"]', list)?.focus({ preventScroll: true });
     });
   }
 
   function reveal(item) {
+    if (!item) return;
+    if (matches(item) && !ui.rows.some(row => row.item === item)) {
+      queue.expand(item);
+      buildRows(true);
+    }
     const row = ui.rows.find(r => r.item === item);
     if (!row) return;
     if (row.top < list.scrollTop) list.scrollTop = row.top - HEAD;
@@ -715,20 +765,16 @@ function startApp(model, t, manifestSha, boundLink) {
     return entry && !isReference(item) && !item.question && !stale && entry.candidateId === candidateOf(item)?.id ? entry.annotations : [];
   }
 
+  let disposeQuestion = null;
   function renderStage() {
+    disposeQuestion?.();
+    disposeQuestion = null;
     const item = ui.current, candidate = candidateOf(item);
     if (item.question) {
       ++ui.stageGeneration; audioView.stop(); videoView.stop(); viewer.clear();
       readout.hidden = badge.hidden = message.hidden = true; $('.comparison-labels', stage).hidden = true;
-      const links = item.refs.filter(ref => ref.url).map(ref =>
-        `<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${esc(ref.label || ref.url)}</a>`).join(' · ');
       host.hidden = false;
-      host.innerHTML = `<div class="data-view question-view">
-        <h2>${esc(item.title || item.id)}</h2><div class="mono">${esc(item.id)}</div>
-        ${links ? `<div class="tags">${links}</div>` : ''}
-        ${item.question.position.trim() ? `<p>${esc(item.question.position)}</p>` : ''}
-        ${item.question.impact.trim() ? `<div><strong>${esc(t.questionImpact)}</strong><p>${esc(item.question.impact)}</p></div>` : ''}
-      </div>`;
+      disposeQuestion = renderQuestion(host, item, t, document.documentElement.lang);
       viewbar.hidden = timeline.hidden = versions.hidden = true; return;
     }
     const media = candidate.media;
@@ -1014,6 +1060,19 @@ function startApp(model, t, manifestSha, boundLink) {
     return t.defaultAspects[kind] || [];
   }
 
+  function secondaryActions(item, disabled) {
+    if (isReference(item)) return '';
+    const { entry, stale } = entryState(item);
+    const defer = entry?.deferred && !stale;
+    const latest = ui.undo.at(-1);
+    const batchUndo = latest?.batch && sameBatch(item, latest.subject);
+    return `<div class="secondary-actions">
+      <button type="button" class="link-btn" data-act="defer" ${disabled} ${pressed(Boolean(defer))}>${esc(defer ? t.deferred : t.defer)}</button>
+      ${item.reviewRequest?.batch ? `<button type="button" class="link-btn" data-act="batch" ${matches(item) ? '' : 'disabled'}>${esc(t.batchAction)}</button>` : ''}
+      ${batchUndo ? `<button type="button" class="link-btn" data-act="undo-batch">${esc(t.batchUndo)}</button>` : ''}
+    </div>`;
+  }
+
   function renderQuestionInspector(item) {
     const { entry, stale } = entryState(item);
     const answer = stale ? null : entry?.answer;
@@ -1029,6 +1088,7 @@ function startApp(model, t, manifestSha, boundLink) {
           <button type="button" class="decision revise" data-answer="revise" ${disabled} ${pressed(answer?.kind === 'revise')}>${esc(t.questionRevise)}</button>
           <button type="button" class="decision" data-answer="clear" ${disabled}>${esc(t.clear)}</button>
         </div>
+        ${secondaryActions(item, disabled)}
         ${options ? `<label>${esc(t.questionChoose)}<select class="field" data-act="question-option" ${disabled}>
           <option value="">${esc(t.questionChoosePlaceholder)}</option>${options}</select></label>` : ''}
         <label>${esc(t.questionNote)}<textarea data-act="note" ${disabled}>${esc(entry?.note || '')}</textarea></label>
@@ -1063,6 +1123,7 @@ function startApp(model, t, manifestSha, boundLink) {
       <section class="section" data-section="item">
         <div><h2 class="item-title">${esc(item.title || item.id)}</h2><div class="item-sub mono">${esc(item.id)}${candidate.label ? ` · ${esc(candidate.label)}` : ''}</div></div>
         ${item.tags?.length ? `<div class="tags">${item.tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
+        ${item.reviewRequest?.blocks ? `<div class="notice">${esc(t.blocks)} · ${esc(item.reviewRequest.blocks)}</div>` : ''}
         ${item.description ? `<div class="muted">${esc(item.description)}</div>` : ''}
         ${isReference(item) ? `<div class="notice">${esc(t.referenceNotice)}</div>` : !sourceValid(candidate.source) ? `<div class="notice" role="status">${esc(t.sourceWarning)}</div>` : ''}
         ${!isReference(item) && stale && verification?.state !== 'failed' && verification ? `<div class="notice">${esc(t.stale)}</div>` : ''}
@@ -1075,6 +1136,7 @@ function startApp(model, t, manifestSha, boundLink) {
           <button type="button" class="decision revise" data-decision="revise" ${ready ? '' : 'disabled'} ${pressed(decision === 'revise')}>${icon('revise')}${esc(t.revise)}<kbd>E</kbd></button>
           <button type="button" class="decision reject" data-decision="reject" ${ready ? '' : 'disabled'} ${pressed(decision === 'reject')}>${icon('reject')}${esc(t.reject)}<kbd>X</kbd></button>
         </div>
+        ${secondaryActions(item, ready ? '' : 'disabled')}
         ${decision === 'revise' ? `<div class="seg" title="${esc(t.reviseMethod)}">${[['local', t.methodLocal], ['regenerate', t.methodRegenerate]].map(([id, label]) => `<button type="button" data-method="${id}" ${pressed(live.method === id)}>${esc(label)}</button>`).join('')}</div>` : ''}
         <div class="tags">${aspectsFor(item).map(([id, label]) => `<button type="button" class="aspect" data-aspect="${esc(id)}" ${ready ? '' : 'disabled'} ${pressed(live?.aspects.includes(id))}>${esc(label)}</button>`).join('')}</div>
         <textarea data-act="note" ${ready ? '' : 'readonly'} placeholder="${esc(t.notePlaceholder)}">\n${esc(note || '')}</textarea>
@@ -1118,9 +1180,13 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function renderTopbar() {
     if (!inspector.isConnected) return;
-    const decided = reviewable.filter(i => decisionOf(i)).length;
-    $('.progress .bar span', app).style.width = `${reviewable.length ? (decided / reviewable.length) * 100 : 0}%`;
-    $('.progress .count', app).textContent = `${decided}/${reviewable.length}`;
+    const subjects = queue.scoped ? queue.active : reviewable;
+    const catalogOnly = !queue.scoped && items.length > 30;
+    $('.progress .bar', app).hidden = catalogOnly || !subjects.length;
+    const decided = subjects.filter(i => decisionOf(i)).length;
+    $('.progress .bar span', app).style.width = `${subjects.length ? (decided / subjects.length) * 100 : 0}%`;
+    $('.progress .count', app).textContent = catalogOnly ? String(decided) : `${decided}/${subjects.length}`;
+    $('.progress', app).title = `${t.catalogProgress} ${reviewable.filter(i => decisionOf(i)).length}/${reviewable.length} · ${t.allItems} ${items.length}`;
     const state = $('.draft-state', app);
     state.classList.toggle('unavailable', !storageOk || storageConflict);
     state.classList.toggle('conflict', storageConflict);
@@ -1134,11 +1200,13 @@ function startApp(model, t, manifestSha, boundLink) {
       if (isReference(item)) return [];
       const entry = draft.entries[item.id];
       if (!entry) return [];
-      if (item.question) return [{ itemId: item.id, answer: entry.manifestSha256 === manifestSha ? entry.answer : null, note: entry.note || '' }];
+      const scope = entry.manifestSha256 !== manifestSha ? {} :
+        entry.deferred ? { deferred: true } : entry.batch ? { batch: entry.batch, batchId: entry.batchId } : {};
+      if (item.question) return [{ itemId: item.id, ...scope, answer: entry.manifestSha256 === manifestSha ? entry.answer : null, note: entry.note || '' }];
       const candidate = item.candidates.find(c => c.id === entry.candidateId);
       const observation = observations.get(candidate);
       const { stale, pending } = draftState(entry, candidate && (observation || {}), sessionId);
-      return [{ itemId: item.id, title: item.title || item.id, group: item.group || null, candidateId: entry.candidateId, digest: entry.reviewDigest || null,
+      return [{ itemId: item.id, ...(!stale && !pending ? scope : {}), title: item.title || item.id, group: item.group || null, candidateId: entry.candidateId, digest: entry.reviewDigest || null,
         reviewDigest: entry.reviewDigest || null, decisionManifestSha256: entry.manifestSha256 || null,
         verification: observation?.verification || { state: 'pending', files: [] }, source: candidate?.source || null,
         decision: stale || pending ? null : entry.decision, method: entry.decision === 'revise' ? entry.method : null, aspects: entry.aspects, note: entry.note,
@@ -1161,6 +1229,8 @@ function startApp(model, t, manifestSha, boundLink) {
         const method = e.method ? ` · ${e.method === 'local' ? t.methodLocal : t.methodRegenerate}` : '';
         const digest = e.digest ? `, ${e.digest.replace(/^content:/, '').slice(0, 12)}` : '';
         lines.push(`- **${e.title}** \`${e.itemId}\` (${e.candidateId}${digest})${method}${aspects}`);
+        if (e.deferred) lines.push(`  - ${t.deferred}`);
+        if (e.batch) lines.push(`  - ${e.batch}`);
         if (e.note) lines.push(`  - ${e.note.replace(/\n/g, ' ')}`);
         e.annotations.forEach((n, i) => lines.push(`  - #${i + 1}${n.frame !== null ? ` F${n.frame + 1}` : ''} [${n.x},${n.y} ${n.w}×${n.h}]: ${n.text || '–'}`));
       });
@@ -1173,7 +1243,7 @@ function startApp(model, t, manifestSha, boundLink) {
     section(t.exportPending, data.entries.filter(e => e.verification.state === 'pending'));
     section(t.exportFailed, data.entries.filter(e => e.verification.state === 'failed'));
     section(t.staleExport, data.entries.filter(e => e.stale === true && !['pending', 'failed'].includes(e.verification.state)));
-    if (questionEntries.length) { lines.push(`## ${t.review}`, ''); questionEntries.forEach(e => lines.push(`- **${e.itemId}**: ${e.answer?.kind || '–'}${e.answer?.option ? ` · ${e.answer.option}` : ''}${e.note ? ` — ${e.note.replace(/\n/g, ' ')}` : ''}`)); lines.push(''); }
+    if (questionEntries.length) { lines.push(`## ${t.review}`, ''); questionEntries.forEach(e => lines.push(`- **${e.itemId}**: ${e.deferred ? t.deferred : e.answer?.kind || '–'}${e.batch ? ` · ${e.batch}` : ''}${e.answer?.option ? ` · ${e.answer.option}` : ''}${e.note ? ` — ${e.note.replace(/\n/g, ' ')}` : ''}`)); lines.push(''); }
     if (data.general) lines.push(`## ${t.generalNote}`, '', data.general, '');
     return lines.join('\n');
   }
@@ -1320,7 +1390,7 @@ function startApp(model, t, manifestSha, boundLink) {
     if (ui.running) return;
     ui.running = true;
     // Status filters depend on check results and must not hide unchecked work from this action.
-    const queue = items.filter(item => !item.question && (ui.filter.group === 'all' || item.group === ui.filter.group) && (!ui.filter.q || item.search.includes(ui.filter.q)));
+    const queue = items.filter(item => !item.question && (ui.filter.kind === 'all' || requestKind(item) === ui.filter.kind) && (ui.filter.group === 'all' || item.group === ui.filter.group) && (!ui.filter.q || item.search.includes(ui.filter.q)));
     const button = $('[data-act="run-all"]', app);
     let done = 0;
     const worker = async () => {
@@ -1341,6 +1411,19 @@ function startApp(model, t, manifestSha, boundLink) {
     if (!target) return;
     const item = ui.current, d = target.dataset;
     if (d.index !== undefined) return select(items[Number(d.index)]);
+    if (d.branch !== undefined) {
+      const node = queue.nodes[Number(d.branch)];
+      queue.toggle(node, target.getAttribute('aria-expanded') !== 'true');
+      buildRows(true);
+      requestAnimationFrame(() => list.querySelector(`[data-branch="${node.index}"]`)?.focus({ preventScroll: true }));
+      return;
+    }
+    if (d.act === 'fold') {
+      const expand = !ui.rows.some(r => r.type === 'group' && r.expanded);
+      for (const node of queue.nodes) queue.toggle(node, expand);
+      list.scrollTop = 0;
+      return buildRows(true);
+    }
     if (d.act === 'export') return openExport();
     if (d.act === 'submit-round') return void submitRound();
     if (d.act === 'help') return openHelp();
@@ -1349,15 +1432,27 @@ function startApp(model, t, manifestSha, boundLink) {
     if (target.closest('[data-act="status"]') && d.value) {
       ui.filter.status = d.value;
       target.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === target)));
-      return buildRows();
+      return changeFilter();
     }
     if (!item) return;
-    if (d.answer) { mutate(item, entry => { entry.answer = d.answer === 'clear' || entry.answer?.kind === d.answer ? null : {kind: d.answer}; }); return renderInspector(); }
-    if (d.decision) {
-      mutate(item, entry => { entry.decision = entry.decision === d.decision ? null : d.decision; if (entry.decision !== 'revise') entry.method = null; });
+    if (d.act === 'batch') return void openBatch(item);
+    if (d.act === 'undo-batch' && ui.undo.at(-1)?.batch) return undo();
+    if (d.act === 'defer') {
+      const next = !draft.entries[item.id]?.deferred || entryState(item).stale;
+      mutate(item, entry => {
+        delete entry.deferred; delete entry.batch; delete entry.batchId;
+        if (item.question) entry.answer = null;
+        else { entry.decision = null; entry.method = null; }
+        if (next) entry.deferred = true;
+      });
       return renderInspector();
     }
-    if (d.act === 'clear') { mutate(item, entry => { entry.decision = null; entry.method = null; }); return renderInspector(); }
+    if (d.answer) { mutate(item, entry => { entry.answer = d.answer === 'clear' || entry.answer?.kind === d.answer ? null : {kind: d.answer}; }); return renderInspector(); }
+    if (d.decision) {
+      mutate(item, entry => { delete entry.deferred; delete entry.batch; delete entry.batchId; entry.decision = entry.decision === d.decision ? null : d.decision; if (entry.decision !== 'revise') entry.method = null; });
+      return renderInspector();
+    }
+    if (d.act === 'clear') { mutate(item, entry => { delete entry.deferred; delete entry.batch; delete entry.batchId; entry.decision = null; entry.method = null; }); return renderInspector(); }
     if (d.method) { mutate(item, entry => { entry.method = entry.method === d.method ? null : d.method; }); return renderInspector(); }
     if (d.aspect) {
       mutate(item, entry => { entry.aspects = entry.aspects.includes(d.aspect) ? entry.aspects.filter(a => a !== d.aspect) : [...entry.aspects, d.aspect]; });
@@ -1425,7 +1520,7 @@ function startApp(model, t, manifestSha, boundLink) {
 
   app.addEventListener('input', event => {
     const target = event.target, d = target.dataset, item = ui.current;
-    if (d.act === 'search') { ui.filter.q = target.value.trim().toLowerCase(); return buildRows(); }
+    if (d.act === 'search') { ui.filter.q = target.value.trim().toLowerCase(); return changeFilter(); }
     if (d.act === 'general') { draft.general = target.value; return save(generalField); }
     if (d.view === 'parallax') return viewer.set({ parallax: Number(target.value) });
     if (d.view === 'slice-x' || d.view === 'slice-y') {
@@ -1439,7 +1534,7 @@ function startApp(model, t, manifestSha, boundLink) {
   app.addEventListener('change', event => {
     const d = event.target.dataset;
     if (d.act === 'question-option' && ui.current?.question) { const option = ui.current.question.options[Number(event.target.value)]; mutate(ui.current, entry => { entry.answer = event.target.value === '' ? null : { kind: 'choose', option }; }); return renderInspector(); }
-    if (d.act === 'group') { ui.filter.group = event.target.value; list.scrollTop = 0; return buildRows(); }
+    if (d.act === 'group' || d.act === 'kind') { ui.filter[d.act] = event.target.value; return changeFilter(); }
     if (d.view === 'compare-with') { ui.compareWith = event.target.value; return ui.compare === 'off' ? renderViewbar() : renderStage(); }
     if (d.view === 'clip') return void modelView().then(view => view.play(event.target.value));
   });
@@ -1497,7 +1592,106 @@ function startApp(model, t, manifestSha, boundLink) {
     if (act) { event.preventDefault(); act(); }
   });
 
+  function syncBatchDraft() {
+    clearTimeout(ui.saveTimer);
+    persistDraft();
+    if (storageConflict || !storageOk) return false;
+    try {
+      const latest = readDraft();
+      if (JSON.stringify(latest) !== JSON.stringify(savedDraft)) adoptSavedDraft(latest, true);
+      return true;
+    } catch { return false; }
+  }
+
+  async function openBatch(item) {
+    if (!item.reviewRequest?.batch || !matches(item)) return;
+    const dialog = $('[data-dialog="batch"]', app);
+    const request = new AbortController();
+    const { signal } = request;
+    dialog.innerHTML = `<div class="dialog-head"><h2>${esc(t.batchTitle)}</h2></div>
+      <div class="dialog-body"><strong>${esc(item.reviewRequest.topic)} · ${esc(review.baseline?.label || manifestSha.slice(0, 12))}</strong>
+      <p>${esc(item.reviewRequest.batch)}</p><p class="muted">${esc(t.batchHint)}</p>
+      <div role="status">${esc(t.loading)}</div><div class="batch-list"></div></div>
+      <div class="dialog-foot"><button class="btn" data-cancel>${esc(t.batchCancel)}</button><span class="spacer"></span>
+      <button class="btn primary" data-apply disabled>${esc(t.batchDraft)}</button></div>`;
+    dialog.addEventListener('close', () => request.abort(), { once: true });
+    $('[data-cancel]', dialog).onclick = () => dialog.close();
+    dialog.showModal();
+    const status = $('[role=status]', dialog), apply = $('[data-apply]', dialog);
+    const visibleMembers = () => ui.rows.filter(row => row.item && sameBatch(item, row.item)).map(row => row.item);
+    const preview = async visible => {
+      if (!await refreshReceiver() || !serviceBinding?.expectedRevision || receiver.readOnly) throw Error(t.upgradeReceiver);
+      if (!syncBatchDraft()) throw Error(t.draftConflict);
+      return batchChoices({ subject: item, visible, draft, receiver, review, manifestSha, sessionId,
+        verificationFor, checkStatus, sourceValid, signal });
+    };
+    try {
+      const choices = await preview(visibleMembers());
+      if (!dialog.open || signal.aborted) return;
+      if (!choices.length) { status.textContent = t.batchEmpty; return; }
+      const revision = receiver.revision;
+      const operation = item.question ? t.batchKeep : t.batchAccept;
+      const total = items.filter(i => sameBatch(i, item)).length;
+      $('.batch-list', dialog).innerHTML = choices.map(({ item, detail }, index) =>
+        `<label><input type="checkbox" checked data-choice="${index}"><span><strong>${esc(item.id)} · ${esc(item.title)}</strong>
+          <span>${esc(detail)}</span>${item.reviewRequest.blocks ? `<span class="block-mark">${esc(item.reviewRequest.blocks)}</span>` : ''}</span></label>`).join('');
+      const selected = () => [...dialog.querySelectorAll('[data-choice]:checked')].map(el => choices[Number(el.dataset.choice)]);
+      const update = () => {
+        const count = selected().length;
+        apply.disabled = count === 0;
+        status.textContent = `${operation} · ${count} / ${total} · ${t.batchExceptions} ${total - count}`;
+        apply.textContent = `${t.batchDraft} (${count})`;
+      };
+      update();
+      dialog.onchange = update;
+      apply.onclick = async () => {
+        const rows = selected();
+        dialog.onchange = null;
+        apply.disabled = true;
+        for (const input of dialog.querySelectorAll('input')) input.disabled = true;
+        try {
+          const current = new Set(visibleMembers());
+          const verified = await preview(rows.map(r => r.item).filter(i => current.has(i)));
+          if (!dialog.open || signal.aborted) return;
+          if (!syncBatchDraft() || !rows.length || revision !== receiver.revision || verified.length !== rows.length ||
+              rows.some(({ item, value }, i) => item !== verified[i].item ||
+                value.reviewDigest !== verified[i].value.reviewDigest || Object.hasOwn(draft.entries, item.id))) {
+            throw Error(t.batchChanged);
+          }
+          const batch = rows.map(({ item, value }) => ({ id: item.id, value }));
+          for (const { id, value } of batch) { draft.entries[id] = clone(value); edited.add(id); }
+          ui.undo.push({ batch, subject: item });
+          persistDraft();
+          buildRows();
+          dialog.close();
+        } catch { status.textContent = t.batchChanged; }
+      };
+    } catch (error) {
+      if (!signal.aborted) status.textContent = [t.upgradeReceiver, t.draftConflict].includes(error.message) ? error.message : t.batchChanged;
+    }
+  }
+
+  function guardBatchSubmission(data, receiver, binding) {
+    const latest = new Map();
+    for (const submission of receiver.submissions || []) {
+      for (const row of submission.feedback?.entries || []) latest.set(row.itemId, row);
+    }
+    for (const row of data.entries) {
+      if (row.batch === undefined && !row.deferred) continue;
+      if (!binding?.expectedRevision) throw Error(t.upgradeReceiver);
+      const previous = latest.get(row.itemId);
+      if (row.batch && previous && JSON.stringify(previous) !== JSON.stringify(row)) throw Error(t.batchChanged);
+    }
+  }
+
   function renderSubmittedFeedback(submissions) {
+    receiptMarks.clear();
+    for (const { feedback, handling } of submissions) {
+      for (const entry of feedback?.entries || []) {
+        receiptMarks.set(entry.itemId, handling && Object.hasOwn(handling, entry.itemId) ? t.handled : t.submitted);
+      }
+    }
+    paintRows();
     const history = $('[data-round-history]', app);
     const list = $('ul', history);
     list.replaceChildren();
@@ -1521,7 +1715,7 @@ function startApp(model, t, manifestSha, boundLink) {
       for (const entry of feedback.entries || []) {
         const answer = entry.answer;
         const answers = { keep: t.questionKeep, revise: t.questionRevise };
-        const value = answer?.option || answers[answer?.kind] || t[entry.decision];
+        const value = entry.deferred ? t.deferred : answer?.option || answers[answer?.kind] || t[entry.decision];
         const label = [entry.itemId, entry.candidateId].filter(Boolean).join(' · ');
         add(label, value, entry.note, handling[entry.itemId]);
       }
@@ -1529,19 +1723,66 @@ function startApp(model, t, manifestSha, boundLink) {
     }
     history.hidden = !list.childElementCount;
   }
-  async function refreshReceiver() {
+  // A tab retains its original service binding across restarts. Health is read-only.
+  let serviceBinding = null, serviceTimer = null, serviceProbe = null, serviceLost = false;
+  const disconnected = () => review.language === 'zh-CN'
+    ? '审阅服务已断开或入口已变化。请重新打开原审阅启动器；本页会自动恢复连接，草稿保留。'
+    : 'The review service is unavailable or its entry changed. Reopen the original review launcher; this tab will reconnect and retain the draft.';
+  async function probeService() {
+    if (serviceProbe) return serviceProbe;
+    serviceProbe = (async () => {
+      try {
+        const response = await fetch('/__review_health__', {cache:'no-store'});
+        if (!response.ok) throw Error('health');
+        const value = await response.json();
+        if (typeof value.identity !== 'string' || typeof value.configSha256 !== 'string') throw Error('identity');
+        const key = JSON.stringify([value.identity, value.configSha256]);
+        if (serviceBinding && serviceBinding.key !== key) throw Error('binding');
+        serviceBinding = {key, idle: Number(value.idleSeconds) || 900, expectedRevision: value.expectedRevision === true};
+        serviceLost = false;
+        return true;
+      } catch {
+        if (serviceBinding) { serviceLost = true; $('.round-status', app).textContent = disconnected(); }
+        return false;
+      }
+    })().finally(() => { serviceProbe = null; });
+    return serviceProbe;
+  }
+  function scheduleServiceProbe() {
+    clearTimeout(serviceTimer);
+    if (!serviceBinding || document.hidden) return;
+    serviceTimer = setTimeout(async () => {
+      if (!document.hidden) {
+        const wasLost = serviceLost;
+        if (await probeService() && wasLost) await refreshReceiver(true);
+      }
+      scheduleServiceProbe();
+    }, Math.max(500, Math.min(60000, serviceBinding.idle * 1000 / 3)));
+  }
+  document.addEventListener('visibilitychange', async () => {
+    clearTimeout(serviceTimer);
+    if (!document.hidden && serviceBinding) {
+      if (await probeService()) await refreshReceiver(true);
+      scheduleServiceProbe();
+    }
+  });
+  async function refreshReceiver(healthChecked = false) {
     try {
+      if (!healthChecked && !await probeService() && serviceBinding) return false;
       const response = await fetch('/api/round-feedback', { cache: 'no-store' });
       if (!response.ok) { receiver = null; return false; }
       const value = await response.json();
       if (!value.enabled || value.manifestSha256 !== manifestSha || !value.token) { receiver = null; return false; }
       receiver = value;
-      $('[data-act="submit-round"]', app).hidden = false;
+      if (pendingSubmission && (value.submissions || []).some(row => row.submissionId === JSON.parse(pendingSubmission.body).submissionId)) pendingSubmission = null;
+      $('[data-act="submit-round"]', app).hidden = Boolean(value.readOnly);
       $('[data-act="submit-round"]', app).classList.add('primary');
       $('[data-act="export"]', app).classList.remove('primary');
       const submissions = value.submissions || [];
       renderSubmittedFeedback(submissions);
-      $('.round-status', app).textContent = submissions.length ? t.submitted : '';
+      $('.round-status', app).textContent = value.readOnly
+        ? (review.language === 'zh-CN' ? '原始清单已变化或退役，此轮回执仅供查阅。' : 'The source manifest changed or was retired; this round receipt is read-only.')
+        : submissions.length ? t.submitted : '';
       return true;
     } catch { receiver = null; return false; /* Static kits do not require a receiver. */ }
   }
@@ -1550,7 +1791,8 @@ function startApp(model, t, manifestSha, boundLink) {
     const status = $('.round-status', app);
     button.disabled = true;
     try {
-      if (!await refreshReceiver()) throw Error(t.exportRetry);
+      if (!await refreshReceiver() || receiver.readOnly) throw Error(t.exportRetry);
+      const submissionReceiver = receiver, submissionBinding = serviceBinding;
       clearTimeout(ui.saveTimer);
       persistDraft();
       if (!storageOk || storageConflict) throw Error(t.draftConflict);
@@ -1570,7 +1812,8 @@ function startApp(model, t, manifestSha, boundLink) {
         }
         return true;
       });
-      const headers = { 'Content-Type': 'application/json', 'X-Gamecaden-Token': receiver.token };
+      guardBatchSubmission(data, submissionReceiver, submissionBinding);
+      const headers = { 'Content-Type': 'application/json', 'X-Gamecaden-Token': submissionReceiver.token };
       const preflight = await fetch('/api/round-feedback-preflight', {
         method: 'POST', headers, body: JSON.stringify(data)
       });
@@ -1583,7 +1826,7 @@ function startApp(model, t, manifestSha, boundLink) {
       // A later supplemental opinion carries only fields changed since their latest submission.
       const previous = new Map();
       let previousGeneral = '';
-      for (const submission of receiver.submissions || []) {
+      for (const submission of submissionReceiver.submissions || []) {
         for (const entry of submission.feedback?.entries || []) previous.set(entry.itemId, entry);
         if (submission.feedback?.general) previousGeneral = submission.feedback.general;
       }
@@ -1600,14 +1843,20 @@ function startApp(model, t, manifestSha, boundLink) {
         return;
       }
       const content = JSON.stringify({ general: data.general, entries: data.entries });
-      if (!pendingSubmission || pendingSubmission.content !== content) {
+      if (pendingSubmission && pendingSubmission.content !== content) throw Error(review.language === 'zh-CN' ? '上次提交结果尚未确认，请先恢复原草稿并重试。' : 'The previous submission is unresolved. Restore its draft and retry first.');
+      if (!pendingSubmission) {
         pendingSubmission = {
           content,
-          body: JSON.stringify({ ...data, submissionId: crypto.randomUUID() })
+          body: JSON.stringify({ ...data, submissionId: crypto.randomUUID(), ...(submissionBinding?.expectedRevision ? {expectedRevision: submissionReceiver.revision} : {}) })
         };
       }
       const response = await fetch('/api/round-feedback', { method: 'POST', headers, body: pendingSubmission.body });
-      if (!response.ok) throw Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        const failure = await response.json().catch(() => ({}));
+        // A rejected request can be corrected. A lost response retains its id until readback or retry.
+        if ([400, 403, 409].includes(response.status)) pendingSubmission = null;
+        throw Error(failure.error || `HTTP ${response.status}`);
+      }
       receiver = await response.json();
       pendingSubmission = null;
       await refreshReceiver();
@@ -1657,9 +1906,14 @@ function startApp(model, t, manifestSha, boundLink) {
         button.disabled = select.disabled = true;
         status.textContent = t.roundOpening;
         try {
+          if (!await probeService() && serviceBinding) throw Error('service unavailable');
+          const currentResponse = await fetch(`/api/review-rounds?manifestSha256=${encodeURIComponent(manifestSha)}`, {cache:'no-store'});
+          if (!currentResponse.ok) throw Error('rounds unavailable');
+          const current = await currentResponse.json();
+          if (current.selected !== value.selected || !Array.isArray(current.rounds) || !current.rounds.some(row => row.id === select.value)) throw Error('round changed');
           const opened = await fetch('/api/open-review-round', {
-            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Gamecaden-Token': value.token },
-            body: JSON.stringify({ id: select.value, revision: value.revision, manifestSha256: manifestSha })
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Gamecaden-Token': current.token },
+            body: JSON.stringify({ id: select.value, revision: current.revision, manifestSha256: manifestSha })
           });
           if (!opened.ok) throw Error('request failed');
           const result = await opened.json();
@@ -1680,8 +1934,10 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   // ---------- start ----------
-  void loadRounds();
-  void refreshReceiver();
+  void (async () => {
+    if (await probeService()) { await Promise.all([loadRounds(), refreshReceiver(true)]); scheduleServiceProbe(); }
+    else { void loadRounds(); void refreshReceiver(); }
+  })();
   renderTopbar();
   buildRows();
   function hashSelection() {
@@ -1719,7 +1975,7 @@ function startApp(model, t, manifestSha, boundLink) {
     }
     if (index >= 0) ui.candidate.set(declared.id, index);
   }
-  const first = linked.item || declared || ui.rows.find(r => r.type === 'item')?.item;
+  const first = linked.item || declared || queue.ordered[0];
   if (first) select(first);
   else {
     inspector.innerHTML = `<div class="empty">${esc(t.noItems)}</div>

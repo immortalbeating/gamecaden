@@ -97,7 +97,7 @@ const playedTargets = new Set();
 let connectionIssue = null, fetchingSnapshot = false, failureId = 0;
 // The local host can retire after fifteen idle minutes. A returned tab checks once, on use.
 const idleRecheckMs = 15 * 60 * 1000;
-let lastContact = 0, resumeProbe = null;
+let lastContact = 0, resumeProbe = null, healthBinding = null, healthTimer = null, healthInterval = 60000;
 const transientDrafts = new Map();
 const transientKey = 'gamecaden-overview-unsaved-v1';
 try { for (const [key, value] of JSON.parse(sessionStorage.getItem(transientKey) || '[]')) transientDrafts.set(key, value); } catch { /* Session storage is optional. */ }
@@ -200,9 +200,26 @@ function rememberConnection(issue) {
 }
 function checkProject(snapshot, previous) {
   if (!previous.project?.key || snapshot?.project?.key !== previous.project.key ||
+      (previous.entryKey && snapshot.entryKey !== previous.entryKey) ||
+      (healthBinding && snapshot.entryKey && snapshot.entryKey !== JSON.parse(healthBinding)[1]) ||
       typeof snapshot.token !== 'string' || !snapshot.token || typeof snapshot.revision !== 'string' || !snapshot.revision) {
     throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
   }
+}
+async function checkHealth() {
+  let response, value;
+  try {
+    response = await fetch('/__overview_health__', {cache:'no-store'});
+    if (response.status === 404 && !healthBinding && !data?.entryKey) return;
+    value = await response.json();
+  } catch { throw Object.assign(new Error(t('offline')), {code:'overview_unreachable'}); }
+  if (!response.ok || value.retiring !== false) throw Object.assign(new Error(t('entryChanged')), {code:'entry_changed'});
+  if (typeof value.identity !== 'string' || typeof value.entry_key !== 'string')
+    throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
+  const key = JSON.stringify([value.identity, value.entry_key]);
+  if (healthBinding && key !== healthBinding) throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
+  healthBinding = key;
+  healthInterval = Math.max(500, Math.min(60000, (Number(value.idleSeconds) || 900) * 1000 / 3));
 }
 function checkAfterIdle() {
   if (resumeProbe || !data || connectionIssue || fetchingSnapshot || Date.now() - lastContact < idleRecheckMs) return resumeProbe;
@@ -220,9 +237,25 @@ function checkAfterIdle() {
   }).finally(() => { resumeProbe = null; });
   return resumeProbe;
 }
-window.addEventListener('focus', () => { if (!document.hidden) checkAfterIdle(); });
-window.addEventListener('pageshow', event => { if (event.persisted) checkAfterIdle(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAfterIdle(); });
+async function heartbeat() {
+  if (!data || document.hidden) return;
+  try { await checkHealth(); }
+  catch (error) {
+    const issue = recovery(error);
+    rememberConnection(issue);
+    msg(issue.text, '', true);
+  }
+}
+function scheduleHealth() {
+  clearTimeout(healthTimer);
+  if (document.hidden || !data || !healthBinding) return;
+  healthTimer = setTimeout(async () => { await heartbeat(); scheduleHealth(); }, healthInterval);
+}
+window.addEventListener('pageshow', event => { if (event.persisted) { heartbeat(); scheduleHealth(); } });
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(healthTimer);
+  if (!document.hidden) { heartbeat(); scheduleHealth(); }
+});
 
 function toolKey(kind, id) {
   return JSON.stringify([kind === 'graph-refresh' ? 'graph' : kind, id]);
@@ -1142,6 +1175,9 @@ async function load() {
   refresh.disabled = true;
   try {
     data=await request('/api/overview');
+    await checkHealth();
+    if (data.entryKey && (!healthBinding || data.entryKey !== JSON.parse(healthBinding)[1])) throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
+    scheduleHealth();
     if (!renderSnapshot()) msg(deliveryWords[lang].missing, '', true);
   }
   catch (error) { $('#main').replaceChildren(el('p','diagnostic',`${t('error')}: ${error.message}`)); }
@@ -1241,6 +1277,7 @@ async function refreshSnapshot(reconnect = false, originFailure = null) {
     }
     // A fresh snapshot carries the current session. Opening a tool always needs another user gesture.
     if (reconnected) {
+      await checkHealth();
       next = await request('/api/overview', {cache:'no-store'});
       checkProject(next, previous);
       // Older hosts can return the cached snapshot even after rejecting its entry or token.

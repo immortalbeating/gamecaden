@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 import re
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
@@ -11,6 +12,7 @@ ITEMS_HEADING = re.compile(r"^ {0,3}#{2,6}[ \t]+.+?[ \t]+<!-- gamecaden:review:i
 TABLE_CELL = re.compile(r"((?:\\.|[^|\\])*)\|")
 OPTION_BREAK = re.compile(r"<br\s*/?>", re.I)
 LINK = re.compile(r"\[([^\]\n]+)\]\((?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))\)")
+REQUEST = re.compile(r"^ {0,3}<!-- gamecaden:review:request (.+) -->[ \t]*$")
 MAX_REPORT_BYTES = 2 * 1024 * 1024
 
 
@@ -93,7 +95,27 @@ def read_review_items(root: Path, report: Path, data: bytes | None = None):
     if len(data) > MAX_REPORT_BYTES:
         raise ValueError("Review report exceeds 2 MiB.")
     data.decode("utf-8-sig")
-    lines = iter(source_lines(data))
+    visible = list(source_lines(data))
+    requests = {}
+    for line in visible:
+        if not line.lstrip().startswith("<!-- gamecaden:review:request"):
+            continue
+        marker = REQUEST.fullmatch(line)
+        if not marker:
+            raise ValueError("Invalid review request marker.")
+        request = json.loads(marker[1])
+        subjects = request.pop("items", None) if isinstance(request, dict) else None
+        if not isinstance(subjects, list) or not subjects:
+            raise ValueError("A review request needs a nonempty list of item labels.")
+        if 'batchId' in request:
+            raise ValueError("A report batch is identified by its own item list.")
+        if 'batch' in request and isinstance(subjects[0], str):
+            request['batchId'] = 'report:' + subjects[0]
+        for subject in subjects:
+            if not isinstance(subject, str) or not subject or subject in requests:
+                raise ValueError("Invalid or repeated review request label.")
+            requests[subject] = request
+    lines = iter(visible)
     items, labels = [], set()
     found = False
     for line in lines:
@@ -122,4 +144,12 @@ def read_review_items(root: Path, report: Path, data: bytes | None = None):
             items.append({"id": label, "title": title, "refs": report_refs(evidence, report, root),
                           "question": {"position": "" if position in {"—", "-"} else position,
                                        "options": options, "impact": "" if impact in {"—", "-"} else impact}})
+    if requests.keys() - labels:
+        raise ValueError("Review request references an unknown item.")
+    for item in items:
+        if item["id"] in requests:
+            request = requests[item["id"]]
+            if request.get("kind") == "reference":
+                item["reviewPolicy"] = "reference"
+            item["reviewRequest"] = request
     return items
