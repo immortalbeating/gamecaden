@@ -6,6 +6,8 @@ init establishes conventions, develop uses authorized checkpoint commits, and cl
 <a id="1-先查事实和既有规则"></a>
 ## 1. Check Facts and Existing Rules First
 
+For a project using round feedback, keep the real receipt (for example `feedback.json`) and ignore its sibling coordination file (for example `/deliveries/reviews/**/.feedback.json.lock`). Adapt the pattern to the delivery root and receipt name. Inspect tracked files separately. Keep lock files in place while readers or writers may be active. A Git index lock, a Gamecaden operation lock and a feedback lock have different owners. Establish the actual owner and outstanding operation before any recovery.
+
 Locate the actual repository/worktree, current branch or detached state, existing staged and uncommitted changes, remote/tracking relationships, integration-branch conventions, and applicable PR/protection rules. Users may determine goals; the model investigates facts available from the repository rather than handing users a series of technical questions to fill in.
 
 Prioritize existing project rules and the user's current explicit instructions. inspect only reports current conditions and recommendations; adopt/repair/migrate saves or adjusts conventions under corresponding authorization. A remote, example configuration, or recommended option alone does not authorize commits, merges, or pushes.

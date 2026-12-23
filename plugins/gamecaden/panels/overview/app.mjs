@@ -416,6 +416,36 @@ function targetStatus(target) {
     stale:'索引需更新', unindexed:'尚未建立索引', unknown:'索引可用 · 时效未知'};
   return labels[target.status] || display(target.message || target.status);
 }
+function launchNotice(kind, target, result, fallback) {
+  const name = target.title || target.id;
+  const zh = lang === 'zh-CN';
+  let text;
+  if (result.url && ['opened', 'reused'].includes(result.status)) {
+    text = fallback
+      ? (zh ? `未能打开新标签：${name}。请使用下方链接。` : `Could not open a new tab for ${name}. Use the link below.`)
+      : (zh ? `已打开：${name}。` : `Opened: ${name}.`);
+    if (kind === 'review' && result.status === 'reused')
+      text += zh ? '已复用审阅服务。' : ' Review service reused.';
+  } else if (kind === 'play' && result.status === 'started') {
+    text = zh ? `已启动：${name}。` : `Started: ${name}.`;
+  } else if (kind === 'play' && result.status === 'reused') {
+    text = zh ? `仍在运行：${name}。` : `Already running: ${name}.`;
+  } else return result.message || result.status;
+
+  if (kind === 'graph-refresh') {
+    text += zh ? '已请求更新索引，请在 Lens 中查看进度。' : ' Index refresh requested; follow the job in Lens.';
+  } else if (kind === 'graph') {
+    const details = {
+      'Some registered paths changed. Refresh the index from Lens.': zh ? '部分登记路径已变化，请在 Lens 中更新索引。' : 'Some registered paths changed. Refresh the index from Lens.',
+      'The bound index is available. Freshness could not be verified.': zh ? '索引可用，时效未能确认。' : 'The bound index is available. Freshness could not be verified.',
+      'The bound index is available. Check coverage and freshness in Lens.': zh ? '索引可用，请在 Lens 中检查覆盖范围和时效。' : 'The bound index is available. Check coverage and freshness in Lens.',
+      'Open the verified Lens project.': ''
+    };
+    const detail = details[result.message] ?? result.message;
+    if (detail) text += ` ${detail}`;
+  }
+  return text;
+}
 async function launch(kind, target, trigger) {
   const key = toolKey(kind, target.id);
   const probe = checkAfterIdle();
@@ -461,7 +491,7 @@ async function launch(kind, target, trigger) {
       } else fallback = url.href;
     } else if (reserved && !reserved.closed) reserved.close();
     clearFailure(key);
-    msg(result.message || result.status, fallback);
+    msg(launchNotice(kind, target, result, fallback), fallback);
     if (kind === 'play') showLaunchFeedback({...target, fingerprint:result.fingerprint || target.fingerprint});
   } catch (error) {
     if (reserved && !reserved.closed) reserved.close();
@@ -760,7 +790,8 @@ function overview(main) {
     || issue.category === 'unreadable');
   const currentWork = boundWork || (!activeReport && !uncertain && underway.length === 1
     && !awaitingFeedback(underway[0]) ? underway[0] : null);
-  const objective = narrative.objective || (currentWork && {text: currentWork.title, source_id: currentWork.id});
+  const objective = narrative.objective || (currentWork && {text: currentWork.title, source_id: currentWork.id})
+    || narrative.progress;
   if (objective?.text) {
     const line = el('div', 'objective-line');
     line.append(openingFact(objective, t(narrative.objective ? 'objective' : 'active')));

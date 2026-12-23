@@ -58,9 +58,19 @@ Keep the known carrier path for subsequent reads/updates; ID-only lookup and ful
 
 For several already-known read requests, pass `--requests FILE` instead of `--request FILE`, with a UTF-8 JSON array (or `-` for stdin). Requests run in order in one process, return an array of independent results and reuse verified receipt metadata. Any write operation rejects the entire batch before execution; exit 0 requires all results to succeed. Each request still checks its own scope, sources and versions; this is not a transaction or persistent service.
 
+For one `record.list` request without a cursor, `--all-pages` returns all three detail arrays in one response from one scan, followed by the normal source and membership recheck. It preserves the request's filters and fingerprint, `complete`, pending-operation diagnostics and the v1 response shape; `next_cursor` is null. The summary's `details_scope: page` describes this single complete output page. A supplied `limit` still participates in the fingerprint but does not truncate this output. This option rejects other operations, cursors and `--requests`; ordinary pagination is unchanged. The complete response can be large and holds the project lock for the scan and final checks.
+
+```powershell
+& $python -B "$bundle/scripts/workflow_io.py" --project-root $gameRoot --request $requestFile --all-pages
+```
+
+Callers pinned to an older package must retain their pagination fallback until their actual binding has been upgraded and verified. Check response status and `complete`; obtaining all pages does not establish semantic validity or acceptance.
+
 Calls lasting over five seconds report the current phase and elapsed time on stderr at most once per ten seconds, then total duration. Short calls stay silent; `--quiet-progress` suppresses feedback. Stdout remains JSON. Progress uses timers and existing stage transitions, without extra file reads or diagnostic files; detailed file/byte tracing remains a troubleshooting activity.
 
 ### Project-pinned I/O
+
+After a package update, compare the actual caller's configured path, version and digest with the selected installation. Follow [project rebinding](../skills/init/references/adoption.md#project-rebind) for affected pins. Verify a known record through that caller before relying on it. Keep a working older pin until the switch is authorized and its replacement verified.
 
 Some project launchers pin an installed package by path, version and manifest digest. When project guidance needs the current version, link to the binding the launcher reads. A working pin continues to serve requests even when another version is installed.
 
@@ -99,6 +109,8 @@ Before a workspace exists, explicit deliveries may use native default Task colle
 4. Keep request_id and payload unchanged for the same logical request. Check response status, receipt, per-file writes and errors. For a successful settled operation, a file marked `written` with its `after_revision` confirms the bytes this operation saved at that time. Use that result for persistence. Read the relevant source or consumer when the claim concerns meaning, a registered reference, downstream behavior or the current version after intervening changes. For partial or uncertain results follow [recovery](#5-retries-interruptions-and-conflicts).
 
 Short records within files, independent records, and Quick/standard share the same protection boundary. record.update also checks formal embedded blocks in its carrier; whole-body replacement cannot bypass dedicated actions. Check source_revision and checked-subject Version separately.
+
+For an attachment about a numbered record, put its purpose first. For example, use `comparison-T-012.md` instead of `T-012-comparison.md`. Check the owner and incoming links before renaming existing material. Do not hide a malformed primary record to make an inventory pass.
 
 Subdirectories of native numbered collections support ordinary `.md`, `.json`, `.yaml`, `.yml` attachments with natural filenames such as `SOURCE.md`, `FILES.md`. Collection roots retain compatibility with design/plan/history/readme/index names; arbitrary root files are not all attachments. Main task/epic/evidence/decision/asset filenames, filenames beginning with T-/E-/EV-/D-/A- plus digits, and content declaring formal management IDs are still validated as formal records. Task metadata without id but with quick/standard mode and epic cannot be downgraded either. Malformed native blocks and duplicate formal IDs still produce errors.
 

@@ -1,6 +1,7 @@
 // UI strings. The manifest's review.language selects a table; unknown languages fall back to English.
 const tables = {
   'zh-CN': {
+    roundsLabel: '审阅轮次', roundHere: '当前页', roundCurrent: '本轮', roundOpen: '打开', roundSingle: '仅登记了一个审阅轮次', roundOpening: '正在打开…', roundFailed: '无法打开审阅轮次，请重试。', roundBlocked: '新标签未打开，请使用链接：', roundLink: '打开所选轮次',
     filterReference: '资料', referenceNotice: '资料条目仅供查阅，不计入审阅或反馈。', sourceWarning: '候选来源路径或 SHA-256 缺失或格式无效；反馈无法通过来源预检。可继续预览和导出草稿。',
     noEligible: '没有可提交的新反馈', withheld: '未提交的草稿', questionImpact: '影响', questionKeep: '同意此方案', questionRevise: '请求修改', questionChoose: '选择方案', questionChoosePlaceholder: '请选择', questionNote: '条目意见', submitRound: '提交本轮反馈', submitted: '已提交', submittedFeedback: '已提交的意见', handled: '已处理', alreadySubmitted: '当前反馈已提交', submitFailed: '提交失败，可重试',
     loading: '正在载入审阅清单…',
@@ -82,6 +83,7 @@ const tables = {
     }
   },
   en: {
+    roundsLabel: 'Review round', roundHere: 'This page', roundCurrent: 'Current round', roundOpen: 'Open', roundSingle: 'Only one review round is registered', roundOpening: 'Opening…', roundFailed: 'Could not open the review round. Try again.', roundBlocked: 'The new tab did not open. Use this link:', roundLink: 'Open selected round',
     filterReference: 'References', referenceNotice: 'Reference item: read-only and excluded from review feedback.', sourceWarning: 'Candidate source path or SHA-256 is missing or malformed; feedback cannot pass source preflight. Preview and draft export remain available.',
     noEligible: 'No new eligible feedback', withheld: 'Drafts withheld', questionImpact: 'Impact', questionKeep: 'Agree with this approach', questionRevise: 'Request revision', questionChoose: 'Choose an option', questionChoosePlaceholder: 'Select an option', questionNote: 'Item note', submitRound: 'Submit round feedback', submitted: 'Submitted', submittedFeedback: 'Submitted feedback', handled: 'Handled', alreadySubmitted: 'Current feedback already submitted', submitFailed: 'Submission failed; retry',
     loading: 'Loading review manifest…',

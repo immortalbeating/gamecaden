@@ -28,7 +28,11 @@ if __name__ == '__main__':
 CONFIG = 'review-entry.json'
 MANIFEST = 'review-manifest.json'
 HELPER = 'review_entry.py'
-MODULE_TYPES = {'.mjs': 'text/javascript', '.js': 'text/javascript'}
+CONTENT_TYPES = {
+    '.mjs': 'text/javascript', '.js': 'text/javascript',
+    '.md': 'text/plain; charset=utf-8', '.markdown': 'text/plain; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
+}
 
 
 def digest(data):
@@ -189,6 +193,14 @@ def read_config(entry, expected=None):
     return config, root, sha
 
 
+def windows_launcher(python):
+    # %~dp0 ends in a backslash. A final dot keeps the quote out of argv.
+    program = str(python).replace('%', '%%')
+    return ('@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul\r\n'
+            f'"{program}" -B -X utf8 "%~dp0review_entry.py" open --entry "%~dp0."\r\n'
+            'exit /b %errorlevel%\r\n').encode('utf-8')
+
+
 def prepare(args):
     for name in ('manifest', 'report', 'scope', 'round', 'baseline', 'language'):
         if not hasattr(args, name): setattr(args, name, None)
@@ -258,7 +270,7 @@ def prepare(args):
     config['identity'] = digest(json.dumps({'root': str(root), 'entry': str(entry), 'port': port}, sort_keys=True).encode())
     (entry / CONFIG).write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
     if args.platform == 'windows':
-        (entry / 'open-review.cmd').write_text('@echo off\r\n"' + sys.executable + '" "%~dp0review_entry.py" open --entry "%~dp0"\r\n', encoding='utf-8')
+        (entry / 'open-review.cmd').write_bytes(windows_launcher(sys.executable))
     else:
         import shlex
         launcher = entry / 'open-review.command'
@@ -582,7 +594,8 @@ def serve(entry, expected=None):
             authority = self.headers.get('Host')
             if (self.headers.get_all('Host') != [authority] or authority not in {f'127.0.0.1:{config["port"]}', f'localhost:{config["port"]}'}
                     or self.headers.get('Origin') != 'http://' + authority or self.headers.get('Sec-Fetch-Site') == 'cross-site'
-                    or self.headers.get('X-Gamecaden-Token') != token or self.path not in ('/api/round-feedback', '/api/round-feedback-preflight')
+                    or self.headers.get('X-Gamecaden-Token') != token
+                    or self.path not in ('/api/round-feedback', '/api/round-feedback-preflight', '/api/open-review-round')
                     or self.headers.get_content_type() != 'application/json'):
                 self.send_error(403); return
             try:
@@ -592,7 +605,13 @@ def serve(entry, expected=None):
                 size = int(self.headers.get('Content-Length', '0'))
                 if size < 1 or size > 1024 * 1024: raise ValueError('invalid content length')
                 data = json.loads(self.rfile.read(size))
-                if self.path == '/api/round-feedback-preflight':
+                if self.path == '/api/open-review-round':
+                    try:
+                        view = open_registered_round(root, entry, data)
+                    except (ValueError, KeyError, TypeError, OSError):
+                        self.send_json({'error': 'review_round_unavailable'}, 409)
+                        return
+                elif self.path == '/api/round-feedback-preflight':
                     _, _, binding, manifest = round_state(entry)
                     expected_review = {k: manifest['review'].get(k) for k in ('id', 'round', 'baseline')}
                     if not isinstance(data, dict) or data.get('review') != expected_review or data.get('manifestSha256') != binding['manifestSha256']:
@@ -619,6 +638,14 @@ def serve(entry, expected=None):
                 current, current_root, config_sha = read_config(entry)
                 if current_root != root or any(current[key] != config[key] for key in ('entry', 'port', 'identity')):
                     raise ValueError('review service binding changed')
+                parsed = urllib.parse.urlsplit(self.path)
+                if parsed.path == '/api/review-rounds':
+                    query = urllib.parse.parse_qs(parsed.query)
+                    if len(query.get('manifestSha256', [])) != 1:
+                        raise ValueError('missing review manifest')
+                    view = registered_rounds(root, entry, query['manifestSha256'][0])[0]
+                    self.send_json({**view, 'token': token})
+                    return
                 if self.path == '/api/round-feedback':
                     view = feedback_view(entry); view['token'] = token
                     self.send_json(view); return
@@ -627,7 +654,6 @@ def serve(entry, expected=None):
                 if self.path == '/__review_health__':
                     payload = json.dumps({'identity': config['identity'], 'configSha256': config_sha}).encode()
                     self.send_response(200); self.end_headers(); self.wfile.write(payload); return
-                parsed = urllib.parse.urlsplit(self.path)
                 decoded = urllib.parse.unquote(parsed.path)
                 if '\\' in decoded or '\x00' in decoded:
                     raise ValueError('invalid path')
@@ -647,7 +673,7 @@ def serve(entry, expected=None):
                 payload = target.read_bytes()
                 self.send_response(200)
                 # Windows file associations can label module scripts as plain text.
-                content_type = MODULE_TYPES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0]
+                content_type = CONTENT_TYPES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0]
                 self.send_header('Content-Type', content_type or 'application/octet-stream')
                 self.send_header('Cache-Control', 'no-store')
                 self.send_header('X-Content-Type-Options', 'nosniff')
@@ -695,6 +721,142 @@ def bounded_project_file(root, path, limit):
     if len(data) > limit:
         raise ValueError('project file exceeds limit')
     return data
+
+
+def registered_path(root, relative):
+    if (not isinstance(relative, str) or not relative or '\\' in relative
+            or Path(relative).anchor or '..' in Path(relative).parts
+            or Path(relative).as_posix() != relative or relative == '.'
+            or any(part.casefold() in ('.git', '.game-workflow-io') for part in Path(relative).parts)):
+        raise ValueError('invalid registered path')
+    return root / relative
+
+
+def registered_rounds(root, entry, manifest_sha):
+    """Use a nearby prepared overview, without discovering other project folders."""
+    source = bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024)
+    if digest(source) != manifest_sha:
+        raise ValueError('review manifest changed')
+    for parent in entry.parents:
+        if not parent.is_relative_to(root):
+            break
+        overview = parent / 'overview'
+        try:
+            config = bounded_project_file(root, overview / 'overview-entry.json', 65536)
+        except FileNotFoundError:
+            continue
+        prepared = json.loads(config)
+        if (not isinstance(prepared, dict) or prepared.get('schema') != 'gamecaden.overview-entry.v1'
+                or Path(prepared['root']) != root or registered_path(root, prepared['entry']) != overview):
+            raise ValueError('invalid overview binding')
+        target = registered_path(root, prepared['targets'])
+        raw = bounded_project_file(root, target, 8 * 1024 * 1024)
+        if prepared.get('targets_revision') != 'sha256:' + digest(raw):
+            raise ValueError('review registration changed')
+        declaration = json.loads(raw.decode('utf-8-sig'))
+        if (not isinstance(declaration, dict) or declaration.get('schema') != 'gamecaden.overview-targets.v1'
+                or not isinstance(declaration.get('review'), list) or len(declaration['review']) > 100
+                or not isinstance(declaration.get('reports', []), list) or len(declaration.get('reports', [])) > 1000):
+            raise ValueError('invalid review registrations')
+        grouped, seen = {}, set()
+        for row in declaration['review']:
+            if not isinstance(row, dict):
+                raise ValueError('invalid review registration')
+            key = row['id']
+            if (not re.fullmatch(r'[A-Za-z0-9_.-]{1,96}', key) or key in seen
+                    or not isinstance(row['title'], str) or not row['title'].strip() or len(row['title']) > 2048
+                    or type(row.get('current', False)) is not bool
+                    or not re.fullmatch(r'[a-f0-9]{64}', row['manifest_sha256'])):
+                raise ValueError('invalid review identity')
+            seen.add(key)
+            binding = registered_path(root, row['entry']), row['manifest_sha256']
+            # One round can have several item links. Prefer its current or general link.
+            previous = grouped.get(binding)
+            if not previous or row.get('current') or (
+                    not previous.get('current') and 'item' in previous and 'item' not in row):
+                grouped[binding] = row
+        selected = grouped.get((entry, manifest_sha))
+        if not selected:
+            raise ValueError('unregistered review')
+        choices = [{'id': row['id'], 'title': row['title'], 'current': row.get('current', False)}
+                   for row in grouped.values()]
+        rows = {row['id']: row for row in grouped.values()}
+        revision = digest(config + b'\0' + raw + b'\0' + source)
+        return {'selected': selected['id'], 'revision': revision, 'rounds': choices}, rows, prepared, declaration
+    raise ValueError('no registered overview')
+
+
+def check_registered_report(root, prepared, declaration, row, binding):
+    # Viewing a frozen round validates its report. Submitting feedback also
+    # revalidates its mutable source manifest in round_state().
+    name = row.get('report')
+    if binding:
+        if not isinstance(binding, dict) or (name and name != binding['report']):
+            raise ValueError('wrong round report')
+        name = binding['report']
+    if not name:
+        return
+    path = registered_path(root, name)
+    sha = digest(bounded_project_file(root, path, 2 * 1024 * 1024))
+    if binding and sha != binding['reportSha256']:
+        raise ValueError('changed round report')
+    if 'report' not in row:
+        return
+    location = prepared.get('delivery_root', 'deliveries')
+    delivery = root if location == '.' else registered_path(root, location)
+    canonical = (path.parent.parent.parent == delivery / 'reviews' and path.name == 'review.md'
+                 and re.fullmatch(r'r[1-9][0-9]*', path.parent.name))
+    identity = (path.parent.parent.name.casefold(), path.parent.name) if canonical else None
+    claims = {}
+    for report in declaration.get('reports', []):
+        if (not isinstance(report, dict) or not isinstance(report.get('scope'), str)
+                or not isinstance(report.get('round'), str)):
+            raise ValueError('invalid report registration')
+        registered = registered_path(root, report['path'])
+        key = report['scope'].casefold(), report['round']
+        if registered == path:
+            if (identity and identity != key) or report.get('sha256', sha) != sha:
+                raise ValueError('changed report registration')
+            identity = key
+        if claims.setdefault(key, registered) != registered:
+            raise ValueError('conflicting report registration')
+    if not identity or claims.get(identity, path) != path:
+        raise ValueError('unregistered report')
+
+
+def open_registered_round(root, entry, request):
+    """Only the server may resolve a registered ID to a local entry or executable."""
+    if not isinstance(request, dict) or set(request) != {'id', 'manifestSha256', 'revision'}:
+        raise ValueError('invalid round request')
+    view, rows, prepared, declaration = registered_rounds(root, entry, request['manifestSha256'])
+    if view['revision'] != request['revision'] or view['selected'] == request['id']:
+        raise ValueError('review list changed or already selected')
+    row = rows[request['id']]
+    target = registered_path(root, row['entry'])
+    config_raw = bounded_project_file(root, target / CONFIG, 65536)
+    config = json.loads(config_raw)
+    if (not isinstance(config, dict) or Path(config['root']) != root or Path(config['entry']) != target
+            or type(config['port']) is not int or not 1024 <= config['port'] <= 65535):
+        raise ValueError('wrong review binding')
+    protocol = json.loads(bounded_project_file(root, target / 'link-protocol.json', 1024))
+    if not isinstance(protocol, dict) or protocol.get('schema') != 'gamecaden.review-link.v1':
+        raise ValueError('incompatible review entry')
+    raw = bounded_project_file(root, target / MANIFEST, 8 * 1024 * 1024)
+    if digest(raw) != row['manifest_sha256']:
+        raise ValueError('target manifest changed')
+    manifest = validate_manifest(json.loads(raw))
+    check_registered_report(root, prepared, declaration, row, config.get('roundFeedback'))
+    fragment = {key: row[key] for key in ('item', 'candidate') if key in row}
+    if fragment:
+        item = next((item for item in manifest['items'] if item['id'] == fragment.get('item')), None)
+        if not item or ('candidate' in fragment and not any(
+                c['id'] == fragment['candidate'] for c in item.get('candidates', []))):
+            raise ValueError('unknown review selection')
+    if registered_rounds(root, entry, request['manifestSha256'])[0]['revision'] != view['revision']:
+        raise ValueError('review registration changed')
+    result = ensure_entry(target, python=sys.executable, expected_config=digest(config_raw))
+    url = result['url'] + '?manifestSha256=' + row['manifest_sha256']
+    return {'url': url + ('#' + urllib.parse.urlencode(fragment) if fragment else '')}
 
 
 def overview_selection(entry):

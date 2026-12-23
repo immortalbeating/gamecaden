@@ -73,9 +73,12 @@ class ReviewEntryTest(unittest.TestCase):
             (root / 'a.png').write_bytes(b'a'); (root / 'b.png').write_bytes(b'b')
             (entry / 'kit.js').write_bytes(b'kit')
             (entry / 'app.mjs').write_bytes(b'export {};')
+            for filename in ('review.md', 'notes.MARKDOWN', 'details.txt'):
+                (entry / filename).write_text('审阅说明 · 检查第 2 轮', encoding='utf-8')
             with socket.socket() as sock:
                 sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
-            config = {'root': str(root), 'entry': str(entry), 'port': port, 'identity': 'test', 'idleSeconds': 2, 'kitFiles': ['kit.js', 'app.mjs']}
+            config = {'root': str(root), 'entry': str(entry), 'port': port, 'identity': 'test', 'idleSeconds': 2,
+                      'kitFiles': ['kit.js', 'app.mjs', 'review.md', 'notes.MARKDOWN', 'details.txt']}
             config_path = entry / module.CONFIG
             config_path.write_text(json.dumps(config))
             manifest_path = entry / module.MANIFEST
@@ -118,6 +121,11 @@ class ReviewEntryTest(unittest.TestCase):
             manifest_path.write_bytes(raw)
             self.assertEqual(get('/a.png'), (200, b'a'))
             with patch.object(module.mimetypes, 'guess_type', return_value=('text/plain', None)):
+                for name in ('review.md', 'notes.MARKDOWN', 'details.txt'):
+                    with self.subTest(name=name), urllib.request.urlopen(base + '/entry/' + name, timeout=5) as response:
+                        self.assertEqual(response.headers.get_content_type(), 'text/plain')
+                        self.assertEqual(response.headers.get_content_charset(), 'utf-8')
+                        self.assertEqual(response.read().decode('utf-8'), '审阅说明 · 检查第 2 轮')
                 for name in ('app.mjs', 'kit.js'):
                     with self.subTest(name=name), urllib.request.urlopen(base + '/entry/' + name, timeout=5) as response:
                         self.assertEqual(response.headers.get_content_type(), 'text/javascript')
@@ -228,6 +236,99 @@ class ReviewEntryTest(unittest.TestCase):
                 return  # Windows may disallow creating symlinks for this account.
             with self.assertRaises(ValueError):
                 module.bounded_project_file(root, link, 5)
+
+    def test_registered_rounds_require_the_current_declaration_and_both_manifests(self):
+        spec = importlib.util.spec_from_file_location('round_navigation', SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            overview = root / 'local/entries/overview'
+            overview.mkdir(parents=True)
+            source = root / 'source.json'
+            rows = []
+            for number in ('r1', 'r2'):
+                entry = root / 'local/entries/example' / number
+                source.write_text(json.dumps({'schema': 'gamecaden.review-manifest.v1',
+                    'review': {'id': 'example', 'round': number}, 'items': [
+                        {'id': 'focus', 'candidates': [{'id': 'chosen', 'media': {'kind': 'data'}}]}]}),
+                    encoding='utf-8')
+                self.run_cli('prepare', '--root', root, '--entry', entry, '--manifest', source)
+                rows.append({'id': number, 'title': number, 'entry': entry.relative_to(root).as_posix(),
+                             'manifest_sha256': module.digest((entry / module.MANIFEST).read_bytes())})
+            current = root / rows[0]['entry']
+            other = root / rows[1]['entry']
+            sha = rows[0]['manifest_sha256']
+            targets = root / 'scope.json'
+
+            def register():
+                targets.write_text(json.dumps({'schema': 'gamecaden.overview-targets.v1', 'review': rows}))
+                cfg = {'schema': 'gamecaden.overview-entry.v1', 'root': str(root),
+                       'entry': 'local/entries/overview', 'targets': targets.name,
+                       'targets_revision': 'sha256:' + module.digest(targets.read_bytes())}
+                (overview / 'overview-entry.json').write_text(json.dumps(cfg))
+
+            register()
+            view = module.registered_rounds(root, current, sha)[0]
+            self.assertEqual(view['selected'], 'r1')
+            self.assertEqual([v['id'] for v in view['rounds']], ['r1', 'r2'])
+            request = {'revision': view['revision'], 'manifestSha256': sha, 'id': 'r2'}
+            with patch.object(module, 'ensure_entry', return_value={'url': 'http://127.0.0.1:40111/'}) as start:
+                response = module.open_registered_round(root, current, request)
+                self.assertTrue(response['url'].endswith('?manifestSha256=' + rows[1]['manifest_sha256']))
+                self.assertEqual(start.call_args.args, (other,))
+                self.assertEqual(start.call_args.kwargs['python'], sys.executable)
+                start.reset_mock()
+                rows.extend([{**rows[0], 'id': 'detail', 'item': 'focus'},
+                             {**rows[1], 'id': 'latest', 'current': True, 'item': 'focus', 'candidate': 'chosen'}])
+                register()
+                grouped = module.registered_rounds(root, current, sha)[0]
+                self.assertEqual([v['id'] for v in grouped['rounds']], ['r1', 'latest'])
+                exact = {**request, 'revision': grouped['revision'], 'id': 'latest'}
+                self.assertTrue(module.open_registered_round(root, current, exact)['url'].endswith('#item=focus&candidate=chosen'))
+                start.reset_mock()
+                del rows[2:]
+                register()
+                for change in ({'revision': 'old'}, {'manifestSha256': 'other'}, {'id': 'absent'},
+                               {'id': 'r1'}, {'entry': rows[1]['entry']}):
+                    with self.assertRaises((ValueError, KeyError)):
+                        module.open_registered_round(root, current, {**request, **change})
+                with (other / module.MANIFEST).open('ab') as stream:
+                    stream.write(b' ')
+                with self.assertRaisesRegex(ValueError, 'target manifest'):
+                    module.open_registered_round(root, current, request)
+                targets.write_bytes(targets.read_bytes() + b' ')
+                with self.assertRaisesRegex(ValueError, 'registration changed'):
+                    module.open_registered_round(root, current, request)
+                rows[1]['entry'] = '../unregistered'
+                register()
+                with self.assertRaises(ValueError):
+                    module.registered_rounds(root, current, sha)
+                start.assert_not_called()
+
+    def test_round_navigation_checks_report_identity_without_requiring_a_live_source_manifest(self):
+        spec = importlib.util.spec_from_file_location('round_reports', SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            path = 'deliveries/reviews/example/r1/review.md'
+            report = root / path
+            report.parent.mkdir(parents=True)
+            row = {'report': path}
+            with self.assertRaises(OSError):
+                module.check_registered_report(root, {}, {}, row, None)
+            report.write_bytes(b'Original report')
+            sha = module.digest(report.read_bytes())
+            claim = {'scope': 'example', 'round': 'r1', 'path': path, 'sha256': sha}
+            binding = {'report': path, 'reportSha256': sha, 'manifestSource': 'retired.json'}
+            module.check_registered_report(root, {}, {'reports': [claim]}, row, binding)
+            for other in ({'path': 'changed.md'}, {'sha256': '0' * 64}, {'round': 'r2'}):
+                with self.assertRaises(ValueError):
+                    module.check_registered_report(root, {}, {'reports': [{**claim, **other}]}, row, None)
+            report.write_bytes(b'Changed')
+            with self.assertRaises(ValueError):
+                module.check_registered_report(root, {}, {}, row, binding)
 
     def test_service_and_feedback(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -369,5 +470,56 @@ class ReviewEntryTest(unittest.TestCase):
             entry = root / 'deliveries/entries/review'
             self.assertTrue((entry / 'open-review.cmd').exists())
             self.assertFalse((entry / 'open-review.command').exists())
+            launcher = (entry / 'open-review.cmd').read_bytes()
+            self.assertIn(b'open --entry "%~dp0."', launcher)
+            self.assertNotIn(b'\r\r\n', launcher)
+            self.assertNotIn(b'\n', launcher.replace(b'\r\n', b''))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows native launcher')
+    def test_windows_launcher_reaches_the_real_service_and_reuses_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp).resolve()
+            root = work / '中文 game & review !'
+            root.mkdir()
+            manifest = root / 'source.json'
+            manifest.write_text(json.dumps({'schema': 'gamecaden.review-manifest.v1',
+                                            'review': {'id': 'test'}, 'items': []}), encoding='utf-8')
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            self.run_cli('prepare', '--root', root, '--manifest', manifest, '--port', port, '--idle-seconds', 2)
+            entry = root / 'deliveries/entries/review'
+            # Intercept only the request to open the user's browser.
+            (work / 'sitecustomize.py').write_text(
+                "import webbrowser, os, pathlib\n"
+                "def record(url):\n"
+                "    pathlib.Path(os.environ['TEST_OPENED']).write_text(url, encoding='utf-8')\n"
+                "    return True\n"
+                "webbrowser.open = record\n", encoding='utf-8')
+            opened = work / 'opened.txt'
+            env = {**os.environ, 'PYTHONPATH': str(work), 'TEST_OPENED': str(opened),
+                   'PYTHONDONTWRITEBYTECODE': '1'}
+            for reused in (False, True):
+                result = subprocess.run([os.environ['COMSPEC'], '/D', '/V:ON', '/C', 'open-review.cmd'],
+                                        cwd=entry, env=env, stdin=subprocess.DEVNULL,
+                                        capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                data = json.loads(result.stdout)
+                self.assertEqual(data['reused'], reused)
+                self.assertEqual(opened.read_text(encoding='utf-8'), data['url'])
+                with urllib.request.urlopen(data['url'], timeout=5) as response:
+                    self.assertIn(b'./app.mjs', response.read())
+                opened.unlink()
+            # The detached Windows service inherits the launcher's working
+            # directory. Let it go idle before removing the temporary fixture.
+            deadline = time.monotonic() + 10
+            while True:
+                try:
+                    entry.rename(entry.with_name('finished'))
+                    break
+                except PermissionError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(.1)
 
 if __name__ == '__main__': unittest.main()

@@ -25,6 +25,8 @@ When using your own static server, serve the kit's `.mjs` and `.js` files with `
 2. From the installed package, optionally run `python scripts/review_entry.py prepare --root <project> --manifest <generated-manifest>`. It copies the kit and manifest into the review entry and creates a launcher for the selected target platform. When copying a manifest, it rebases relative media URLs from the original manifest location to the entry; `source.path` remains project-relative.
 3. Open the generated launcher, or serve the project through an existing suitable local HTTP service. Digest checks require a secure context such as `127.0.0.1` or `localhost`; `file://` is unsupported. Opening reuses or starts the service and opens the entry; it does not build, regenerate, test or watch the project. The AI updates the adapter, manifest and affected entry before delivery.
 
+For a Windows handoff, check the actual `open-review.cmd` from a cold start and open it again. The generated launcher passes `--entry "%~dp0."` so the directory separator cannot absorb the closing quote. Refresh older generated launchers as part of an upgrade. Preserve project-specific browsers, arguments and wrappers. The prepared service displays linked UTF-8 Markdown and text as plain text. Use a prepared HTML reference when formatted presentation matters.
+
 ## Round review
 
 For consolidated review, prepare a round-specific entry from the report. Its [marked table](../../shared/delivery.md#consolidated-review) supplies the questions, options and evidence. Pass an existing media manifest for the same scope and round when candidates also need review.
@@ -34,6 +36,8 @@ python scripts/review_entry.py prepare --root <project> --report <report> --entr
 ```
 
 Add `--manifest <manifest>` for a mixed queue, or `--language <tag>` for a report-only entry. Register the prepared entry and its manifest hash against this report in the [overview](../overview/README.md#register-retained-reports). A round link opens the queue. Individual item and candidate links remain available.
+
+Keep previous review targets in the same declaration when adding a round. The selector uses a nearby prepared `overview/overview-entry.json` and its revision-bound targets. Only registered entries appear. Opening another round starts or reuses its local service in a separate tab. The original draft stays in its tab and no feedback is submitted. A blocked tab has a fallback link. If only one round is listed, check the declaration and refresh the overview binding. A static kit can still be used on its own.
 
 **Submit round feedback** sends selected answers, observations and the round note to the local project. A submission retains the reviewed version. Later submissions add new or changed opinions. The receipt for `review.md` is its sibling `feedback.json`; other report filenames use `<stem>.feedback.json`. The browser keeps its draft and export.
 

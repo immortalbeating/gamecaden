@@ -4,7 +4,9 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.6.2**. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.6.3**. The former address remains a GitHub compatibility redirect.
+
+**Panels and record lists in 0.6.3.** Open [registered review rounds](plugins/gamecaden/panels/review-kit/README.md#round-review) from the review page while keeping the original draft. Windows launchers handle quoted directories and UTF-8 text. The [overview](plugins/gamecaden/panels/overview/README.md) localizes launch notices and skips the connection delay for an idle graph. Use [`--all-pages`](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation) for a complete record list in one scan when needed.
 
 **Working-file inventory in 0.6.2.** For space and duplicate questions, [reuse applicable observations and known changes](plugins/gamecaden/skills/assets/references/storage-decisions.md#reusing-a-measurement) first. The optional [working-file inventory](plugins/gamecaden/skills/assets/references/storage-decisions.md#measuring-working-files) estimates the cost of comparison from metadata alone. An explicit comparison can use a read budget. If the estimate exceeds it, the tool returns the measurements without reading file contents. Python 3.12+ is sufficient.
 

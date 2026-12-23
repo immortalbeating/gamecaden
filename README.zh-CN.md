@@ -2,7 +2,9 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.6.2**。原账号地址保留 GitHub 兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.6.3**。原账号地址保留 GitHub 兼容跳转。
+
+**0.6.3 的面板与记录读取** Windows 审核启动器已修复目录引号问题。审阅页可[打开已登记的其他轮次](plugins/gamecaden/panels/review-kit/README.md#round-review)，保留当前草稿。中文文档按 UTF-8 显示。[总览](plugins/gamecaden/panels/overview/README.md)按所选语言提示打开结果，图谱待机时省去连接等待。确实需要全量清单时，可用 [`--all-pages`](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation) 一次扫描读取全部页。
 
 **0.6.2 的只读资产盘点** 询问目录占用或录屏查重时，优先[复用已有统计和已知变更](plugins/gamecaden/skills/assets/references/storage-decisions.md#reusing-a-measurement)。需要实测时，[只读盘点工具](plugins/gamecaden/skills/assets/references/storage-decisions.md#measuring-working-files)默认仅读取元数据，同时估算查重要读取多少内容。明确查重时可指定本次读取上限，超限就保留统计结果，跳过全部内容读取。工具只需 Python 3.12 或更高版本，无需安装数据库。
 

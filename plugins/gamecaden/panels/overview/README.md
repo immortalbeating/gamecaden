@@ -1,5 +1,7 @@
 # Local Project Overview
 
+The home page distinguishes an explicit objective from ongoing work. When an adopted roadmap or development plan has one unambiguous `In progress` line under `Current progress`, it can supply a progress note. The same applies to `进行中` under `当前推进与欠项`. Multiple active tracks remain separate. Review actions use the selected language and offer a direct link if the new tab cannot open.
+
 The optional overview reads an adopted workspace, the original project records, and retained delivery reports. Design, plans and work, assets, issues and feedback, and deliveries have separate pages. Open a row to read its original source. Refresh collects a new snapshot and checks source bytes, collection membership, and pending operations before publication. It publishes the source model, reports, and tool state together. A failed refresh leaves the last successful snapshot available, with its original time. Opening a row or tool checks the relevant current bindings again.
 
 Invalid native records stay out of work totals. Expand the source notice for the original path, field errors and a revision-checked text preview when available. Correct the original and refresh. Readable external text can remain available with partial structured coverage. An execution policy, an unrelated task and a closed delivery are insufficient evidence of a current goal. A project can optionally mark an active item with the existing metadata extension `extensions.awaiting_feedback: true`. Its badge and grouping change while its lifecycle remains active.

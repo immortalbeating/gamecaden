@@ -24,6 +24,7 @@ CURRENT_GOAL = re.compile(
     r"(?:current|active) (?:delivery )?(?:objective|goal|work)|(?:当前|本轮|本阶段|在办)(?:交付)?(?:目标|工作)",
     re.I,
 )
+CURRENT_PROGRESS = re.compile(r"current progress(?: and (?:gaps|remaining work))?|当前推进(?:与欠项)?", re.I)
 
 
 def document_preview(data):
@@ -582,6 +583,7 @@ class OverviewSources:
                     raise SourceError("revision_conflict", "Reviews changed during discovery", 409)
                 digest = content_revision(canonical(material).encode("utf-8"))
                 narrative = {"vision": None, "objective": None, "systems": [], "assessment": []}
+                progress = []
                 narrative_candidates.sort(key=lambda item: {"vision": 0, "spec": 1, "roadmap": 2, "development-plan": 3}.get(item[0], 4))
                 for kind, identity, lines, data in narrative_candidates:
                     for section, value in lines:
@@ -591,12 +593,19 @@ class OverviewSources:
                         if narrative["objective"] is not None or kind not in ("roadmap", "development-plan"):
                             continue
                         label, *description = re.split(r"[:：]", value, maxsplit=1)
+                        if (description and description[0].strip() and CURRENT_PROGRESS.fullmatch(section)
+                                and label.strip().casefold() in ("进行中", "in progress")):
+                            progress.append({"text": description[0].strip(), "source_id": identity})
                         if description and CURRENT_GOAL.fullmatch(label.strip()) and description[0].strip():
                             item["text"] = description[0].strip()
                         elif not (CURRENT_GOAL.fullmatch(section) or
                                   re.match(r"^(?:本轮交付|当前交付|this delivery\b|current delivery\b)", value, re.I)):
                             continue
                         narrative["objective"] = {**item, **objective_details(data, identity)}
+                # Preserve an explicit progress note without promoting an active
+                # task, a past milestone, or one of several parallel tracks to a goal.
+                if narrative["objective"] is None and len(progress) == 1:
+                    narrative["progress"] = progress[0]
                 for kind, identity, lines, data in narrative_candidates:
                     if kind == "roadmap":
                         narrative["assessment"].extend(roadmap_assessment(data, identity))

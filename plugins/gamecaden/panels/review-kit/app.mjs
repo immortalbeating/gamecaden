@@ -283,6 +283,12 @@ function startApp(model, t, manifestSha, boundLink) {
       <button type="button" class="btn" data-act="submit-round" hidden>${esc(t.submitRound)}</button><span class="round-status" role="status"></span>
       <button type="button" class="btn primary" data-act="export">${icon('download')}${esc(t.exportFeedback)}</button>
     </header>
+    <section class="round-switch" aria-label="${esc(t.roundsLabel)}" hidden>
+      <label for="review-round-select">${esc(t.roundsLabel)}</label>
+      <select id="review-round-select" class="field"></select>
+      <button type="button" class="btn" data-open-round>${esc(t.roundOpen)}</button>
+      <span class="round-switch-status" role="status"></span>
+    </section>
     <div class="body">
       <aside class="queue">
         <button type="button" class="queue-toggle" aria-expanded="false" aria-controls="queue-content"><span>${esc(document.documentElement.lang.startsWith('zh') ? '审阅队列' : 'Review queue')} ▾</span><span class="queue-current"></span></button>
@@ -1613,7 +1619,68 @@ function startApp(model, t, manifestSha, boundLink) {
     }
   }
 
+  async function loadRounds() {
+    if (location.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(location.hostname)) return;
+    try {
+      const response = await fetch(`/api/review-rounds?manifestSha256=${encodeURIComponent(manifestSha)}`, { cache: 'no-store' });
+      if (!response.ok) return;
+      const value = await response.json();
+      const rounds = value.rounds;
+      if (typeof value.token !== 'string' || !value.token || typeof value.revision !== 'string' || !value.revision ||
+          typeof value.selected !== 'string' || !Array.isArray(rounds) || !rounds.length ||
+          rounds.some(row => !row || typeof row.id !== 'string' || !row.id || typeof row.title !== 'string' || !row.title || typeof row.current !== 'boolean') ||
+          new Set(rounds.map(row => row.id)).size !== rounds.length || !rounds.some(row => row.id === value.selected) ||
+          (rounds.length === 1 && review.round == null)) return;
+      const section = $('.round-switch', app), select = $('#review-round-select', section);
+      const button = $('[data-open-round]', section), status = $('.round-switch-status', section);
+      for (const row of rounds) {
+        const option = document.createElement('option');
+        option.value = row.id;
+        option.textContent = [row.title, row.id === value.selected ? t.roundHere : '', row.current ? t.roundCurrent : ''].filter(Boolean).join(' · ');
+        select.append(option);
+      }
+      select.value = value.selected;
+      section.hidden = false;
+      app.classList.add('has-rounds');
+      if (rounds.length === 1) {
+        select.hidden = true; button.hidden = true;
+        status.textContent = `${t.roundSingle} · ${rounds[0].title}`;
+        return;
+      }
+      const updateButton = () => { button.disabled = select.value === value.selected; };
+      updateButton();
+      select.addEventListener('change', () => { status.replaceChildren(); updateButton(); });
+      button.addEventListener('click', async () => {
+        if (button.disabled || select.value === value.selected || !rounds.some(row => row.id === select.value)) return;
+        clearTimeout(ui.saveTimer);
+        persistDraft();
+        button.disabled = select.disabled = true;
+        status.textContent = t.roundOpening;
+        try {
+          const opened = await fetch('/api/open-review-round', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Gamecaden-Token': value.token },
+            body: JSON.stringify({ id: select.value, revision: value.revision, manifestSha256: manifestSha })
+          });
+          if (!opened.ok) throw Error('request failed');
+          const result = await opened.json();
+          const url = new URL(result.url);
+          if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port || url.username || url.password) throw Error('invalid URL');
+          const tab = window.open(url.href, '_blank');
+          if (tab) tab.opener = null;
+          status.replaceChildren();
+          if (!tab) {
+            const link = document.createElement('a');
+            link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = t.roundLink;
+            status.append(t.roundBlocked + ' ', link);
+          }
+        } catch { status.textContent = t.roundFailed; }
+        finally { select.disabled = false; updateButton(); }
+      });
+    } catch { /* Static kits have no round registry. */ }
+  }
+
   // ---------- start ----------
+  void loadRounds();
   void refreshReceiver();
   renderTopbar();
   buildRows();

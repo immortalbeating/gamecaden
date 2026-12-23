@@ -61,12 +61,13 @@ class Workflow:
     The CLI does not impersonate a user or expose this callback in request JSON.
     fault is a library-only test hook; it is not a request or CLI capability.
     """
-    def __init__(self, project_root, *, actor=None, decision_authorizer=None, fault=None, progress=None):
+    def __init__(self, project_root, *, actor=None, decision_authorizer=None, fault=None, progress=None, all_pages=False):
         self.root = Path(project_root).resolve(strict=True)
         self.actor = actor or {"kind": "agent", "id": "local-cli"}
         self.authorize_decision = decision_authorizer
         self.fault = fault
         self.progress = progress
+        self.all_pages = all_pages
         self.call_lock = threading.RLock()
 
     def report_progress(self, stage):
@@ -106,6 +107,9 @@ class Workflow:
         try:
             self.report_progress("Checking request")
             validate("Request", request)
+            if self.all_pages:
+                require(request["operation"] == "record.list" and "cursor" not in request["payload"],
+                        "invalid_request", "--all-pages requires a record.list request without a cursor")
             self.project = Project(self.root, request["context"], progress=self.report_progress)
             self.store = Store(self.root, self.project.path, self.fault)
             op = request["operation"]
@@ -370,7 +374,7 @@ class Workflow:
                 continue
             selected.append(record)
         selected.sort(key=lambda r: (str(r.path), r.id or ""))
-        limit = payload.get("limit", 100)
+        limit = max(len(selected), len(source_revisions), len(diagnostics), 1) if self.all_pages else payload.get("limit", 100)
         page = selected[offset:offset + limit]
         items = []
         for record in page:
@@ -880,6 +884,7 @@ def main(argv=None):
     group.add_argument("--request", help="UTF-8 JSON request file, or - for stdin (default)")
     group.add_argument("--requests", help="UTF-8 JSON array of read requests, or - for stdin")
     parser.add_argument("--quiet-progress", action="store_true", help="Disable delayed progress on stderr")
+    parser.add_argument("--all-pages", action="store_true", help="Return the complete result of one record.list request without a cursor")
     parser.add_argument("--actor-id", default="local-cli", help="Local agent identity; cannot claim user identity")
     args = parser.parse_args(argv)
     reporter = None if args.quiet_progress else ProgressReporter()
@@ -889,8 +894,9 @@ def main(argv=None):
         path = args.requests if args.requests is not None else (args.request or "-")
         text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8-sig")
         request = json_load(text)
+        require(not (args.all_pages and args.requests is not None), "invalid_request", "--all-pages does not accept --requests")
         workflow = Workflow(args.project_root, actor={"kind": "agent", "id": args.actor_id},
-                            progress=reporter.update if reporter else None)
+                            progress=reporter.update if reporter else None, all_pages=args.all_pages)
         if args.requests is not None:
             require(isinstance(request, list), "invalid_request", "Batch must be a JSON array")
             if any(isinstance(item, dict) and isinstance(item.get("operation"), str) and not readonly_request(item) for item in request):

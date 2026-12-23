@@ -35,6 +35,12 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## 0.6.3 release validation — 2026-12-23
+
+In an isolated Linux checkout with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 310 of 317 core tests, 69 of 70 distribution tests, all 37 JavaScript tests and the independent build comparison. The eight Windows-specific cases passed on Windows with Python 3.14.5, including a real launcher cold start and reuse. All 81 Windows browser tests passed with `--suite panels`.
+
+The browser tests covered opening a registered sibling round through a live review service and retaining the original draft. Separate checks covered explicit UTF-8 text responses, changed report and manifest bindings, a free graph port, and single-request listing with a final source revision check. An isolated installation upgraded from 0.6.2, repeated the installation without change and rolled back to the original digest. These tests used fixtures. Existing project wrappers, already running services and human review decisions require separate checks.
+
 ## 0.6.2 release validation — 2026-12-20
 
 In an isolated Linux copy with Python 3.12.3 and Node.js 24.16.0, `python -B -X utf8 scripts/check.py --suite all` passed contract checks, 303 of 309 core tests, 69 of 70 distribution tests, all 37 JavaScript tests and the independent build comparison. The seven Windows-specific tests passed on Windows with Python 3.14.5. The Windows browser run with `--suite panels` passed all 77 tests without skips.

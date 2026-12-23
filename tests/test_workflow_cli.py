@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from unittest.mock import patch
 from pathlib import Path
 
-from workflow_formats import Document, WorkflowError
+from workflow_formats import Document, WorkflowError, validate
 from workflow_io import ProgressReporter, main
 from workflow_project import Project
 import workflow_storage
@@ -143,6 +143,91 @@ class FeedbackTests(unittest.TestCase):
             Document(Path('T-900-design.md'), b'# Work\n', True, 'task', collection_root=Path('.'))
         self.assertIn('formal record filename', str(raised.exception))
         self.assertIn('notes.md', str(raised.exception))
+
+
+class CompleteListTests(unittest.TestCase):
+    request = fixture.Integration.request
+
+    def setUp(self):
+        old_root = fixture.RUN_ROOT
+        fixture.RUN_ROOT = fixture.BUNDLE.parents[1] / 'work/panels-063-20261223/list-lab'
+        fixture.RUN_ROOT.mkdir(parents=True, exist_ok=True)
+        try:
+            fixture.Integration.setUp(self)
+        finally:
+            fixture.RUN_ROOT = old_root
+        folder = self.root / 'game-workflow/tasks/T-002'
+        folder.mkdir(parents=True, exist_ok=True)
+        for number in range(12):
+            (folder / f'notes-{number:02}.md').write_text(f'# Anonymous note {number}\n', encoding='utf-8')
+
+    def run_cli(self, request, *args):
+        output = io.StringIO()
+        with patch('sys.stdin', io.StringIO(json.dumps(request))), redirect_stdout(output):
+            code = main(['--project-root', str(self.root), '--quiet-progress', *args])
+        return code, json.loads(output.getvalue())
+
+    def test_all_pages_matches_pagination_and_checks_snapshot_once(self):
+        request = self.request('record.list', {'limit': 2})
+        pages = []
+        with patch.object(Project, 'scan', autospec=True, side_effect=Project.scan) as scan:
+            while True:
+                code, result = self.run_cli(request)
+                self.assertEqual(code, 0)
+                pages.append(result['data'])
+                if not result['data']['next_cursor']:
+                    break
+                request['payload']['cursor'] = result['data']['next_cursor']
+            old_scans = scan.call_count
+        self.assertGreater(len(pages), 1)
+        self.assertEqual(old_scans, len(pages))
+        request['payload'].pop('cursor')
+        with patch.object(Project, 'scan', autospec=True, side_effect=Project.scan) as scan, \
+                patch.object(Project, 'check_snapshot', autospec=True, side_effect=Project.check_snapshot) as check:
+            code, result = self.run_cli(request, '--all-pages')
+        self.assertEqual(code, 0)
+        validate('Response', result)
+        self.assertEqual(scan.call_count, 1)
+        self.assertEqual(check.call_count, 1)
+        data = result['data']
+        for name in ('items', 'source_revisions', 'diagnostics'):
+            self.assertEqual(data[name], [item for page in pages for item in page[name]])
+        self.assertEqual(data['complete'], pages[-1]['complete'])
+        self.assertEqual(data['summary'], pages[-1]['summary'])
+        self.assertIsNone(data['next_cursor'])
+
+    def test_rejections_and_final_conflict(self):
+        for request, args in ((self.request('workspace.inspect', {}), ('--all-pages',)),
+                              (self.request('record.list', {'cursor': 'invalid'}), ('--all-pages',)),
+                              ([self.request('record.list', {})], ('--all-pages', '--requests', '-'))):
+            code, result = self.run_cli(request, *args)
+            self.assertEqual(code, 2)
+            self.assertEqual(result['status'], 'rejected')
+        request = self.request('record.list', {})
+        with patch.object(Project, 'check_snapshot', side_effect=WorkflowError('revision_conflict', 'changed')):
+            code, result = self.run_cli(request, '--all-pages')
+        self.assertEqual(code, 2)
+        self.assertEqual(result['status'], 'conflict')
+        self.assertNotIn('data', result)
+
+    def test_pending_diagnostic_and_actual_source_change(self):
+        request = self.request('record.list', {'limit': 2, 'types': ['task']})
+        with patch('workflow_storage.Store.pending', return_value=[{'plans': []}]):
+            code, result = self.run_cli(request, '--all-pages')
+        self.assertEqual(code, 0)
+        self.assertTrue(all(item['record_type'] == 'task' for item in result['data']['items']))
+        self.assertIn('operation_pending', [item['code'] for item in result['data']['diagnostics']])
+
+        original = Project.check_snapshot
+        def change_source(project):
+            path = self.root / 'game-workflow/tasks/T-002/notes-00.md'
+            path.write_text('# Changed during read\n', encoding='utf-8')
+            return original(project)
+        with patch.object(Project, 'check_snapshot', autospec=True, side_effect=change_source):
+            code, result = self.run_cli(request, '--all-pages')
+        self.assertEqual(code, 2)
+        self.assertEqual(result['errors'][0]['code'], 'revision_conflict')
+        self.assertNotIn('data', result)
 
 
 if __name__ == '__main__':

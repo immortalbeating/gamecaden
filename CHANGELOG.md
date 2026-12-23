@@ -2,6 +2,14 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.6.3 — 2026-12-23
+
+- Fix Windows review launchers for quoted directory paths and serve UTF-8 Markdown and text with explicit encoding.
+- Open registered rounds in separate tabs with revision and manifest checks. Preserve local drafts and feedback history.
+- Localize overview launch messages and distinguish blocked tabs from successful actions. Show an unambiguous progress note when there is no explicit goal.
+- Avoid waiting for an HTTP connection on an idle graph port. Keep indexing on demand and preserve checks on occupied ports.
+- Add optional `--all-pages` for a single read-only `record.list` scan with the usual source recheck. Default pagination and the v1 operation set are unchanged.
+
 ## v0.6.2 — 2026-12-20
 
 - Add an optional read-only [working-file inventory](plugins/gamecaden/skills/assets/references/storage-decisions.md#measuring-working-files) for selected files and directories. Report logical sizes by path and file identity, large paths, folder and extension totals, skipped entries and incomplete reads.

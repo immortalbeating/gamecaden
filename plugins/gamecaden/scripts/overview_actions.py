@@ -489,6 +489,10 @@ class OverviewActions:
     @staticmethod
     def cbm_json(row, method, path, payload=None):
         port = row["port"]
+        # An unused local port needs no HTTP handshake. On Windows, connecting
+        # to an idle Lens can otherwise cost the entire timeout on every refresh.
+        if method == "GET" and path == "/api/ui-config" and loopback_port_available(port):
+            return None
         origin = f"http://127.0.0.1:{port}"
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
         try:

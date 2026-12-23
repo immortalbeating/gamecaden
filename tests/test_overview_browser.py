@@ -486,6 +486,84 @@ class OverviewHomeBrowser(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_localized_launch_notices_and_review_selection(self):
+        """Success, reused services, and blocked popups describe the selected target."""
+        from playwright.sync_api import Error, expect, sync_playwright
+
+        panel = PACKAGE / "panels/overview"
+        snapshot = {
+            "language": "zh-CN", "revision": "rev", "token": "token",
+            "project": {"id": "sample", "key": "key", "name": "Sample"},
+            "sections": {}, "narrative": {},
+            "tools": {
+                "review": [
+                    {"id": "r1", "title": "第一轮", "fingerprint": "f1", "opens_url": True},
+                    {"id": "r2", "title": "第二轮", "fingerprint": "f2", "opens_url": True, "current": True},
+                ],
+                "play": [{"id": "p", "title": "试玩版", "fingerprint": "fp", "current": True}],
+                "graph": [{"id": "g", "title": "图谱", "fingerprint": "fg", "opens_url": True, "status": "ready"}],
+            },
+        }
+        calls = []
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Error as exc:
+                self.skipTest("Optional Chromium unavailable: " + str(exc))
+            try:
+                page = browser.new_page()
+                def respond(route):
+                    path = route.request.url.split("?", 1)[0].removeprefix("http://gamecaden.test")
+                    if path in ("/", "/index.html", "/app.mjs", "/app.css"):
+                        name = "index.html" if path in ("/", "/index.html") else path[1:]
+                        types = {"index.html": "text/html", "app.mjs": "text/javascript", "app.css": "text/css"}
+                        route.fulfill(status=200, content_type=types[name], body=(panel / name).read_text(encoding="utf-8"))
+                    elif path == "/api/overview":
+                        route.fulfill(status=200, content_type="application/json", body=json.dumps(snapshot))
+                    elif path == "/api/launch":
+                        payload = route.request.post_data_json
+                        calls.append(payload)
+                        if payload["tool"] == "review":
+                            result = {"status": "reused", "url": "http://gamecaden.test/review#" + payload["id"],
+                                      "message": "Open the bound review manifest and selection."}
+                        elif payload["tool"] == "play":
+                            result = {"status": "reused", "message": "The process started for this exact target is still running."}
+                        else:
+                            result = {"status": "opened", "url": "http://gamecaden.test/graph",
+                                      "message": "Some registered paths changed. Refresh the index from Lens."}
+                        route.fulfill(status=200, content_type="application/json", body=json.dumps(result))
+                    else:
+                        route.fulfill(status=404, content_type="application/json", body="{}")
+                page.route("**/*", respond)
+                page.goto("http://gamecaden.test/")
+                page.evaluate("""() => { window.open = () => ({closed: false, document: {body: {}}, location: {}, close() {}}); }""")
+                picker = page.locator("aside .review-picker")
+                picker.locator("summary").click()
+                picker.get_by_role("button", name="第一轮").click()
+                expect(page.locator("#notice")).to_contain_text("已打开：第一轮。已复用审阅服务。")
+                picker.get_by_role("button", name="第二轮").click()
+                expect(page.locator("#notice")).to_contain_text("已打开：第二轮。已复用审阅服务。")
+                page.evaluate("() => { window.open = () => null; }")
+                picker.get_by_role("button", name="第一轮").click()
+                notice = page.locator("#notice")
+                expect(notice).to_contain_text("未能打开新标签：第一轮")
+                expect(notice.get_by_role("link", name="打开请求的页面")).to_have_attribute("href", "http://gamecaden.test/review#r1")
+                page.get_by_role("button", name="试玩 · 试玩版").click()
+                expect(notice).to_contain_text("仍在运行：试玩版。")
+                page.get_by_role("button", name="代码图谱 · 图谱").click()
+                expect(notice).to_contain_text("部分登记路径已变化")
+                self.assertEqual([call["id"] for call in calls], ["r1", "r2", "r1", "p", "g"])
+                snapshot["language"] = "en"
+                page.reload()
+                page.evaluate("() => { window.open = () => null; }")
+                picker = page.locator("aside .review-picker")
+                picker.locator("summary").click()
+                picker.get_by_role("button", name="第二轮").click()
+                expect(notice).to_contain_text("Could not open a new tab for 第二轮")
+                expect(notice).to_contain_text("Review service reused.")
+            finally:
+                browser.close()
+
     def test_notice_feedback_rebind_and_graph_action_payloads(self):
         """Browser-only anonymous fixture; every request is intercepted locally."""
         from playwright.sync_api import Error, expect, sync_playwright

@@ -52,6 +52,10 @@ def request_json(port, method, path, value=None, headers=None):
 
 
 class OverviewEntryTest(unittest.TestCase):
+    def test_idle_graph_does_not_attempt_a_slow_http_connection(self):
+        with patch('overview_actions.http.client.HTTPConnection', side_effect=AssertionError('unexpected HTTP')):
+            self.assertIsNone(OverviewActions.cbm_json({'port': free_port()}, 'GET', '/api/ui-config'))
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="gamecaden-overview-")
         self.addCleanup(tmp.cleanup)

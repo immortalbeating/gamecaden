@@ -304,6 +304,21 @@ class OverviewSourcesTests(unittest.TestCase):
         self.assertEqual(narrative["systems"][0]["kind"], "record")
         self.assertIn("仍待确认", narrative["systems"][0]["text"])
 
+    def test_explicit_progress_does_not_invent_a_goal_or_pick_one_of_several_tracks(self):
+        roadmap = self.root / "game-workflow/roadmap.md"
+        original = "# 路线\n## 当前推进与欠项\n- **当前推进**：上一阶段已完成。\n- **进行中**：地形测试。\n"
+        roadmap.write_text(original, encoding="utf-8")
+        narrative = self.adapter.summary()["narrative"]
+        self.assertIsNone(narrative["objective"])
+        self.assertEqual(narrative["progress"]["text"], "地形测试。")
+        self.assertTrue(narrative["progress"]["source_id"])
+        roadmap.write_text(original + "- **进行中**：角色测试。\n", encoding="utf-8")
+        self.assertNotIn("progress", self.adapter.summary()["narrative"])
+        roadmap.write_text(original + "\n## Current goal\nCheck the route.\n", encoding="utf-8")
+        narrative = self.adapter.summary()["narrative"]
+        self.assertNotIn("progress", narrative)
+        self.assertEqual(narrative["objective"]["text"], "Check the route.")
+
     def test_unsafe_or_historical_optional_images_are_ignored(self):
         report = self.root / "deliveries/reviews/T-002-feedback/r1/review.md"
         (report.parent / "old.png").write_bytes(b"\x89PNG\r\n\x1a\nold")
