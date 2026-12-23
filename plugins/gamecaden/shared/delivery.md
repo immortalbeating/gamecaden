@@ -20,7 +20,7 @@ Use the Task's stable ID/slug for its scope directory. Stage scopes include the 
 
 ## Project overview maintenance
 
-Prepare the optional [project overview](../panels/overview/README.md) when the project adopts it or the user requests a project entry. Init identifies existing sources and entrypoints. Develop prepares real play targets for the intended platform and delivery. Assets and develop prepare needed review manifests and bind actual candidates. Code graph adoption uses the existing CBM installation and a project-bound Lens index. Prepare only the tools with actual use.
+Prepare the optional [project overview](../panels/overview/README.md) when the project adopts it or the user requests a project entry. Init identifies existing sources and entrypoints. Develop prepares real play targets for the intended platform and delivery. Assets and develop prepare needed review manifests and bind actual candidates. For code graphs, reuse a compatible CBM installation and bind the Lens index to the project. See [CBM installation and upgrades](#cbm-installation-and-upgrades) when choosing or changing a version. Prepare only the tools with actual use.
 
 Offer a code graph when someone needs to trace a concrete source relationship or asks for the tool. At first graph adoption, offer **on-demand indexing** (the default) or **automatic updates during development**. Give one reason tied to the work. Proceed on demand when no preference is expressed. Occasional exploration and a delivery snapshot suit on-demand indexing. Recommend watching when developers repeatedly change code and use updated callers or dependencies to decide their next edit, or explicitly want live updates. Carry an existing choice forward in the project's graph entry notes. Revisit it when the intended use changes.
 
@@ -47,6 +47,16 @@ On first adoption or after an entry or binding migration, start from the launche
 When the layout changes, compare the desktop and narrow first screens with the adopted design using real round data. Check the initial goal, representative media when supplied, and primary action. Compare outcome judgments and outstanding conditions with their original records. For later changes, repeat only the affected checks. Record isolated previews and successful use through the project's formal launcher separately.
 
 Play observations stay with their build. An adopted AR review submits replies through the [round feedback](#round-feedback) entry.
+
+### CBM installation and upgrades
+
+Check the [official stable release](https://github.com/DeusData/codebase-memory-mcp/releases/latest) when first setting up CBM, when asked about versions or maintenance, or when diagnosing a compatibility problem. Use the installed executable and running Lens to identify the actual versions. If release information is unavailable, say so and distinguish the verified local version from an unconfirmed latest version. Skip release lookups during ordinary work, panel opens and index refreshes.
+
+For a new installation, recommend the latest stable build compatible with the host and the required Lens features. Respect an explicit pin and explain any compatibility exception. For a working installation, reuse it and mention a relevant newer release at those checks. A stale index alone calls for checking the affected sources. Neither a new release nor a request to inspect the setup authorizes an upgrade.
+
+For an authorized change, use the installation channel's update procedure and verify the selected artifact. Keep a recovery path for the prior executable, settings, index data and affected bindings. Check the running service and its clients before switching. Preserve the indexing policy.
+
+Find the projects sharing this installation. Within the authorized scope, update affected executable paths, exact versions, service addresses, preparation scripts and shortcuts together. Preserve unrelated targets and use the [overview binding checks](../panels/overview/README.md) to verify changed declarations. For each affected entry, confirm the running Lens version, project root, index name and a real graph open. Refresh only indexes that need it. Report any unverified or incompatible consumers and restore the previous working binding if the switch fails.
 
 ### Project tool reminders
 
@@ -77,6 +87,10 @@ State the scope, original work references, actual baseline and generation time, 
 3. **Review materials:** direct links to the relevant screenshot, comparison, playable state, design section or check result. Embed useful images; explain necessary controls. Supply missing material needed for judgment, without requiring a new screenshot, video or page for every item.
 4. **User input:** identify any item whose answer holds a specific next action. Users can reply by label from the report itself.
 
+Choose the [questions that need a reply](execution-policy.md#what-deserves-a-reply). A routine delivery can have none. One to three decisions often suffice for a small change. Above roughly five, check for repeated questions, solvable defects and background information. These are prompts for judgment. Keep every genuine decision visible, including required individual reviews. Never split rounds or bundle conflicting decisions to meet a number.
+
+Group by the next action. Where one answer settles a shared direction, ask once and attach supporting examples. If a reviewer could reasonably accept one part and change another, give those parts independent labels under the same topic. State exceptions explicitly. Link the full catalog and delegated choices for inspection. Count answers separately from supporting materials, recorded approvals and remaining coverage.
+
 When a current round has a representative image, mark its existing Markdown image or local image link in the report with `<!-- gamecaden:overview-image -->` on the same line. Choose a frame or comparison that shows the delivered result at its intended use. The home card can reuse a clearly labeled gameplay capture from older reports. A text-only round uses a compact card.
 
 For panel review, keep the template's six column positions and heading marker. Localize headings and content. Put direct Markdown links in the source column, separate actual options with `<br>`, and escape literal table pipes as `\|`. Leave unused cells blank. Omit the table if there are no review items. Prepare the [round entry](../panels/review-kit/README.md#round-review) at delivery.
@@ -92,5 +106,7 @@ When testing discovery or first use, check what participants see from the invita
 ### Round feedback
 
 Read new submissions for the owning work's report with `review feedback --root <project> --report <report> --pending` through the [tool launcher](local-io.md#1-environment-and-invocation). A receipt beside the report preserves submitted wording, round and version. The report remains the delivery snapshot. For a Markdown-only review, use the user's replies by item label.
+
+Before asking again, match the earlier decision to the same object, version, intended use, context and criterion in its maintained source. Carry forward only what that decision actually covers. Ask about the affected difference and unresolved exceptions. A repaired link alone calls for a binding check. Preserve pending reviews and earlier receipts, including when someone defers or comments without deciding.
 
 Record actual decisions in their maintained sources. Apply the existing [work selection](../skills/flow/references/change-work.md#2-same-task-or-a-new-task) and [historical closure](../skills/close/references/closure-and-sync.md#3-distinguish-correct-historical-closure-and-past-misjudgment) rules to requested changes. Group work by its delivery and acceptance. After readback, use `review resolve` for the submission and item with its handling result and carrying work, if any. A note may be retained as an observation. Show the change in the next affected delivery.

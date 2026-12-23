@@ -92,6 +92,8 @@ quick 和 standard 是同一 Task 的轻量与常规管理模式；按交付的�
 
 ## 可选项目面板与开发工具
 
+首次接入代码图谱时，按 [CBM 安装与升级指引](plugins/gamecaden/shared/delivery.md#cbm-installation-and-upgrades) 核对官方最新稳定版及兼容性。已有可用安装优先复用。打开面板和刷新索引时不查询软件更新。
+
 可选的项目总览读取已有项目记录并打开已准备的试玩、审阅和代码图谱。独立审阅工具用于检查具体素材版本。旧实时面板和它的 HTTP 宿主已退役。实际使用本地工具前按工具就绪说明准备环境。技术检查、用户接受和运行采用分别记录。[项目总览](plugins/gamecaden/panels/overview/README.md) · [审阅工具](plugins/gamecaden/panels/review-kit/README.md) · [工具就绪与调用](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation)
 
 ## 许可

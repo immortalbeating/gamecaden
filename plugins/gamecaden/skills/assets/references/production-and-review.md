@@ -86,4 +86,8 @@ Prepare object-fitting review: continuous animation playback and necessary frame
 
 Explain what acceptance is requested, such as character identity, hit-reaction appearance, adoption for a use or explicitly listed batch members. Reuse existing decisions for identical objects/scopes directly; acceptance of reference images does not automatically expand to all new actions.
 
+Start with what changed since the relevant review. Use the existing source and member inventory. Recheck affected bindings when links change, and request a new judgment for changed content, presentation conditions, use or criteria where it matters. Keep previous gaps visible. A new catalog revision alone creates no new visual obligation.
+
+For a large set, lead with the representative comparison, differences and exceptions, then offer the full set with stable labels. For example, show one actor's motions together and let the reviewer flag a single impact frame. Reused art may need separate readability checks in two interfaces. Keep every member inspectable where full review is required. A sample supports only its stated scope. Apply a group judgment only when authorized for the listed versions, uses and aspects, preserving individual exceptions and withholding unresolved or stale members.
+
 See [Asset handoff and adoption](../../../shared/asset-handoff.md) for ownership of review feedback, batch decisions, new versions and withdrawal facts. Cite reports/receipts already produced by specialized tools directly, supplementing genuinely missing object/scope explanations only.

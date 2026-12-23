@@ -49,7 +49,7 @@ When adoption includes binary assets, repeated production outputs or missing inc
 
 When adoption encounters an existing review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
 
-When the project requests or already uses an overview or code graph, locate its sources and prepared entries. For first graph adoption or a change of intended use, follow the [project overview and graph adoption rules](../../shared/delivery.md#project-overview-maintenance).
+When the project requests or already uses an overview or code graph, locate its sources and prepared entries. For first graph adoption or a change of intended use, follow the [graph adoption rules](../../shared/delivery.md#project-overview-maintenance). For initial setup, version questions, upgrades or compatibility failures, follow [CBM installation and upgrades](../../shared/delivery.md#cbm-installation-and-upgrades).
 
 <a id="3-决定真实需要的写入"></a>
 ## 3. Decide which writes are actually needed

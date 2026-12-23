@@ -55,7 +55,7 @@ Review materials specify objects, versions, uses and aspects requiring judgment;
 
 Review-kit feedback and exported files do not automatically constitute repository decisions; use supported writeback and read back original records. Without writeback, explain the saved location and next action.
 
-When content or criteria affect an adopted review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
+At review handoff, [scope the comparison and outstanding judgments](references/production-and-review.md#5-match-review-to-actual-decisions). When content or criteria affect an adopted review entry, follow [review entry maintenance](../../shared/delivery.md#review-entry-maintenance).
 
 When a candidate comparison would help the user decide, follow [project tool reminders](../../shared/delivery.md#project-tool-reminders).
 

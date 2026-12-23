@@ -2,6 +2,13 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## 0.6.4 — internal checkpoint
+
+- Separate reserved decisions, experience checks and changed evidence from delegated choices and reference material. Keep independent exceptions visible across deliveries.
+- Review affected asset uses and versions incrementally while preserving outstanding acceptance, exact member scope and original records.
+
+- Guide first-time CBM setup, version checks and authorized upgrades across shared project bindings. Keep ordinary panel and index actions local.
+
 ## v0.6.3 — 2026-12-23
 
 - Fix Windows review launchers for quoted directory paths and serve UTF-8 Markdown and text with explicit encoding.

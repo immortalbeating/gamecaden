@@ -7,6 +7,7 @@ Prepared: {{actual_time_and_timezone}}
 
 ## Results
 {{completed_incomplete_and_opening_instructions}}
+{{material_delegated_choices_and_links_for_inspection_if_needed}}
 {{relevant_checks_results_and_limits}}
 
 ### Controls and scene <!-- gamecaden:playtest:controls -->

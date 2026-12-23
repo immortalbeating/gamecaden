@@ -88,6 +88,8 @@ Views and independent handoffs add no Skill commands. Read original sources and 
 
 ## Optional project panels and local tools
 
+For a new code graph, [CBM setup](plugins/gamecaden/shared/delivery.md#cbm-installation-and-upgrades) checks the latest compatible stable release. Reuse working installations. Opening a panel and refreshing an index do not check for software updates.
+
 The optional [project overview](plugins/gamecaden/panels/overview/README.md) reads project sources and opens prepared play, review, and code graph targets. The [review kit](plugins/gamecaden/panels/review-kit/README.md) provides an independent content review surface. The former live panel and its HTTP host are retired. Reading Skills requires no Python. Prepare the environment for local tools under [tool readiness](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation). Technical checks, user acceptance, and runtime adoption remain distinct.
 
 ## License

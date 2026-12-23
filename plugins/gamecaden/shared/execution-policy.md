@@ -21,6 +21,16 @@ Within the agreed goal and constraints, decide unresolved gameplay, values, pres
 
 Keep material delegated choices in the original Task or an existing Decision. Reuse established review item identifiers or assign simple, stable local labels. Record the AI's choice, reason, affected scope and direct result or basis. Include meaningful alternatives and relate changed conclusions to earlier choices. Qualify repeated labels with their owning Task when combining work.
 
+### What deserves a reply?
+
+As choices arise, ask which next action would change if the user disagreed, who may decide it and when a change is still affordable. Use the agreed commitments and consequences, even for a low-priority entry.
+
+- **Delegated and reversible.** Decide within authority. Summarize material choices with links for inspection or correction. Routine facts and completed checks belong with results.
+- **Reserved or consequential.** Surface the actual trade-off, a recommendation, its cost and the affected action before committing to incompatible work or expensive expansion. Repair a missed requirement when authorized. Reducing an agreed goal requires authority even when the change seems small.
+- **Experience or recheck.** Arrange the smallest useful playable sequence or comparison. Name the uncertain effect or changed evidence. Perform technical checks yourself. Keep human acceptance open where required.
+
+For an inherited backlog, start with the affected scope, original authority, unresolved replies and changed results. Preserve the earlier trail and link superseded entries to their replacements. Investigate unknown status before counting it. Silence, elapsed time and sequence numbers confer no approval.
+
 ## Delivery and feedback
 
 At the selected scope's delivery point, the current executor prepares one [consolidated review](delivery.md#consolidated-review) and links it from the owning Task, Stage, or goal. Contributing Tasks save their results and evidence for that review. When that scope's candidate and necessary evidence are ready for reserved user acceptance, deliver the review for that decision and retain the outstanding acceptance in the original work. Record completion after its required conditions hold, including preparation of the promised review. Reuse an adequate review for the same baseline and round, with actual decisions written back to original sources.

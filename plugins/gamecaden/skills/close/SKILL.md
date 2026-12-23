@@ -31,7 +31,7 @@ Limit material conditions to [triggered responsibilities](../../shared/material-
 
 Distinguish actual commitments for design delivery, content packages, engineering implementation, runtime adoption and release. Tasks own their scoped results only; retain unfinished work for missing necessary scoped acceptance/verification. See [Closure and synchronization](references/closure-and-sync.md) for specific scope changes, Epics and historical closure.
 
-Include a consolidated review when this work reaches its selected [AR scope's delivery point](../../shared/execution-policy.md#delivery-and-feedback). Reuse the current round's adequate review and verify its links as part of the delivery conditions.
+Include a consolidated review when this work reaches its selected [AR scope's delivery point](../../shared/execution-policy.md#delivery-and-feedback). [Consolidate the remaining questions](../../shared/delivery.md#consolidated-review), reuse the current round's adequate review and verify its links as part of the delivery conditions.
 
 For explicit scope/acceptance adjustments, save original requirements, adjustment grounds and later ownership before judging new conditions; unverified remains unverified and original failures remain. General “close out” does not waive every missing condition automatically.
 
