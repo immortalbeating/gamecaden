@@ -10,6 +10,7 @@
 <a id="继续工作"></a>
 ## Continuing work
 {{how_to_locate_original_work_and_current_restrictions}}
+<!-- In adopted guidance, direct project handoff requests to flow. Keep a requested chat summary in chat and continue routine work from the original Task. -->
 
 <!-- Include when reusable experience exists; link the existing entry or a short trigger-to-source list. -->
 <a id="reusable-experience"></a>

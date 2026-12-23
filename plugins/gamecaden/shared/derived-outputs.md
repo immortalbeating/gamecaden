@@ -24,6 +24,8 @@ Closure refreshes only current views that actually exist and are affected. Mark 
 <a id="独立-handoff"></a>
 ## Standalone handoff
 
+Use [project handoff](../skills/flow/references/handoff.md) to distinguish continuation, an in-chat brief and a requested standalone transfer. The first check, evidence limits and transfer-specific risks matter more than repeating the project history. Template sections are optional prompts. The tool writes the supplied body and does not infer a summary from the conversation.
+
 For ordinary continuation, promptly update results, limitations, and next steps in the original Task/Epic. When the user explicitly needs standalone handoff material, or an effective project convention requires it, generate a Markdown snapshot from updated original records using the [handoff template](../templates/handoff.md.tpl). Markdown handoffs in this section serve a different purpose from view exports.
 
 The default location is `handoffs/<date>-<safe-title-or-scope>-<time>[-sequence].md` under the workflow directory; tool-generated names use UTC, and the body states the actual snapshot time and timezone. Prefer an existing explicit location or user-specified location. Another generation on the same day for the same scope saves a separate time/sequence version rather than overwriting the old snapshot; operation replay with the same request_id still returns to the original file.

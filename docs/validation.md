@@ -35,6 +35,12 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## Handoff behavior exercise
+
+Keep behavioral checks separate from the automated snapshot tests. Start independent sessions with the same synthetic checkout and request to resume one Task. Give one the original sources, a second the same sources with a progress recap, and a third the sources with a focused handoff. Include a job that finished after the snapshot, an invalid preview sample and unrelated edits. Compare the first action, files read, repeated work, protected edits and remaining acceptance. Record omissions as well as successes. One exercise does not measure typical savings.
+
+In an adopted project, also try a direct project handoff, a chat-only request, an explicit alternative skill, a status question and a named stale transfer. Verify output location, original record ownership, absence of duplicate exports, and no execution on a read-only request. See [project handoff](../plugins/gamecaden/skills/flow/references/handoff.md).
+
 ## 0.7.0 release validation — 2026-12-23
 
 The internal 0.6.4 checkpoint passed `python -B -X utf8 scripts/check.py --suite all` in an isolated Linux copy and the Windows-specific cases separately. The [review decision exercises](../tests/review-decisions.md) describe expected triage for model or human walkthroughs.

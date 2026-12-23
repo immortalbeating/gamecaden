@@ -1,6 +1,6 @@
 ---
 name: gamecaden
-description: Use only when the user explicitly requests Gamecaden for this work, or effective guidance in the current project has adopted Gamecaden. Organize game requirements, design, development, assets, verification and continuation; retain the project's original records and authorized scope.
+description: Use only when the user explicitly requests Gamecaden for this work, or effective guidance in the current project has adopted Gamecaden. Organize game requirements, design, development, assets, verification, continuation and project handoff; retain the project's original records and authorized scope.
 ---
 
 # Gamecaden

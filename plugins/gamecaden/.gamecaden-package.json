@@ -1,8 +1,8 @@
 {
-  "digest": "6d97d8e503144e9a26dabcdc1551498f6fff4c2224916551164a904a87a83c31",
+  "digest": "d329a68bec33d25b21f1b93e0f6d0a4b594437276d03b1f77ba0fd1f66f98b9e",
   "files": {
     ".claude-plugin/plugin.json": {
-      "sha256": "0352671215a240e443fb74e92eca8adbceca1210dc8b5dc522be84d83040606b",
+      "sha256": "02181ccb431d47f8a199f6b5ae4d87157f14d95621e22023958fefa30b4b3ffb",
       "size": 328
     },
     ".codex-plugin/assets/gamecaden-icon.png": {
@@ -10,11 +10,11 @@
       "size": 1392298
     },
     ".codex-plugin/plugin.json": {
-      "sha256": "2b136496e12dd528a538eed88b7aede0c3262e0b194a89058ec171d38b95e011",
+      "sha256": "c7242899cce0d3d8aea332dc965c98efd9fa9023902cacb05997ed8bfaaeb993",
       "size": 542
     },
     "INSTALL.md": {
-      "sha256": "618a5b4d447c8411966ce4bc13a54dd7de859192dec8bd0f9c25fca6406337de",
+      "sha256": "e35220c45335ebc963fcb53a1663b5a1e211d777261ad4b5797cde90662608c8",
       "size": 15191
     },
     "LICENSE": {
@@ -22,8 +22,8 @@
       "size": 1073
     },
     "SKILL.md": {
-      "sha256": "397a3d0a35627437a45cb673025b618f09a194d2f93d99ddbf3783a8abd0a778",
-      "size": 1941
+      "sha256": "e41d6416a7260898af57e5676fd7b3b7368024862a420946f9d40792aa7edf05",
+      "size": 1958
     },
     "THIRD_PARTY_NOTICES.md": {
       "sha256": "2108b80306c71590af2c9ae9575706ff44f483a84440288f8e2a6030e4e6a78d",
@@ -390,7 +390,7 @@
       "size": 23207
     },
     "plugin.json": {
-      "sha256": "7529d86340ba0830fe371c67690a5daee5ee90069ea61660e7394ca3eb01fa37",
+      "sha256": "53a8530a51ddb93a3f80b3657b69847677f0b376204fcc2dd1c72455a2f45571",
       "size": 340
     },
     "profiles/README.md": {
@@ -574,8 +574,8 @@
       "size": 22905
     },
     "shared/derived-outputs.md": {
-      "sha256": "b1f1d6b9704075130cc7d56021372a235580344af9dc10e8ef61ddb4c8ab9c28",
-      "size": 5051
+      "sha256": "3c6f25c146db53a929749dd2b5c7e29afc2b3aae94540dbcdc0ced49a8b4424d",
+      "size": 5432
     },
     "shared/execution-policy.md": {
       "sha256": "06bba200c61a92677dd109f03278c3743f182c4e1995b352dea5fe6c7542ae53",
@@ -614,8 +614,8 @@
       "size": 7556
     },
     "shared/records.md": {
-      "sha256": "6dd1245571179c6967a7fdb4e00fb8122a004f53ef782d12cd2e5a40bcd86895",
-      "size": 31127
+      "sha256": "c8394a9dc9c73ffb373eb482d38f151ce09229f38b503355d71b68f88e5aab4c",
+      "size": 31369
     },
     "shared/relation-views.md": {
       "sha256": "606197f22dd6e1c0b1cf76a3aacd1173d9a22aab9eb88ea9593a20c646279f01",
@@ -662,8 +662,8 @@
       "size": 8726
     },
     "skills/close/SKILL.md": {
-      "sha256": "5dc6e04cdda47efc9c3c44a64d4a2116a821d371ee5117f9281f020ff42f95c0",
-      "size": 8888
+      "sha256": "eef68eb92992322d5171eae5e21107c1ef1c4b24e21b10063e856ba9215b02ec",
+      "size": 9024
     },
     "skills/close/references/closure-and-sync.md": {
       "sha256": "0e2971ef8690b3e5cc7790f8baecc8d1526d288ad8db43b478ae0527195deea0",
@@ -742,20 +742,24 @@
       "size": 6715
     },
     "skills/flow/SKILL.md": {
-      "sha256": "cd79916f37f0c3dc8a1edc84ae388a5d17ea0f84b4818fdcde71025f3af1fd3b",
-      "size": 10471
+      "sha256": "0524ef9f14a43554ebb0b4cd06000a0117638f6ddb1f827e9c6642a36e816037",
+      "size": 10732
     },
     "skills/flow/references/change-work.md": {
       "sha256": "78a4cb6ca11f06e0f14ed28163924da05a6ca23358f83adcb62371045e4ac0cf",
       "size": 9594
     },
+    "skills/flow/references/handoff.md": {
+      "sha256": "f5dd05fff899bcff3d22473d5ae52a62bc9c9f82e34bbffd4214f41137c62a16",
+      "size": 6102
+    },
     "skills/flow/references/resume.md": {
-      "sha256": "61579835e97a2e1e616cdb11f53bef41759abf94b620e942ff8a0a2679c6c826",
-      "size": 9352
+      "sha256": "29f4a6e3a4f5f4faecc21350b0a55826a1b3e29e1d5a6a11410bc3c33c6ac3f8",
+      "size": 9654
     },
     "skills/init/SKILL.md": {
-      "sha256": "7ed9835e43ca738ffd59976e2473a3621999584288fe0ca0728fb59c3b069a72",
-      "size": 14408
+      "sha256": "73071f23f2e9d127c8d57f573dc926a2215bd8bcd207fd098cad1c0988c58a2a",
+      "size": 14666
     },
     "skills/init/references/adoption.md": {
       "sha256": "3dfd41ea42566257d7c8d3915b56ee11f7bb26dc6eddc14561a319374a0863a9",
@@ -778,8 +782,8 @@
       "size": 470
     },
     "templates/catalog.md": {
-      "sha256": "549cbe8960d13fe232f386a62b903a3c78096455da95318c053a68192d0bda0a",
-      "size": 6393
+      "sha256": "81b2946a24a02adfead71e063a79b3919fd44fda0ab9c78f0c955d71c0e41c8b",
+      "size": 6453
     },
     "templates/decision.md.tpl": {
       "sha256": "5a1564c763a81b49a07f726c98ded290237ca0e189cfde3601521b8aa73d1c9a",
@@ -806,16 +810,16 @@
       "size": 844
     },
     "templates/handoff.md.tpl": {
-      "sha256": "d0406e8858ab49c68e484887a3d49a56f20883291ac05e63a327021cac7cceb9",
-      "size": 716
+      "sha256": "4f7b303a555eb8a330bfafeb29ca5ed57b57d6108e9cfe4f4f7b59564c6ccc19",
+      "size": 1189
     },
     "templates/history.md.tpl": {
       "sha256": "561647d0b7e8d3a6e66dd5224ffc9ad7ecb959c255cd5b7e85787a2e87975d91",
       "size": 317
     },
     "templates/index.md.tpl": {
-      "sha256": "395077bbaf67bd698d1fee8105aa614ca854192c8fd63a1e9c955c8abc9c5c72",
-      "size": 916
+      "sha256": "fcc3d67ab16a2ad06aa9de43bcc7b123cc1ab85347c2d8f49245b9421dd92b1e",
+      "size": 1076
     },
     "templates/manifest.json.tpl": {
       "sha256": "cb74335424315102cab3cd2e77f8a0a5ee0d15737c9ec24f672bef5f551c3072",
@@ -872,5 +876,5 @@
   },
   "format_version": 1,
   "name": "gamecaden",
-  "version": "0.7.1"
+  "version": "0.7.2"
 }

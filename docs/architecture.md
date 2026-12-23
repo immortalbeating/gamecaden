@@ -2,6 +2,8 @@
 
 Gamecaden separates task behavior, project facts, and host presentation. Eight responsibilities read authoritative project sources and select work for the request. Formal adoption organizes definite current Vision, necessary Spec overview, and Roadmap entries; detailed inputs and original work retain clear maintenance scope. Workspace mappings locate sources without duplicating changing state. See [record responsibilities](../plugins/gamecaden/shared/records.md#current-project-level-bodies) and [workspace adoption](../plugins/gamecaden/shared/workspace.md).
 
+A [project handoff](../plugins/gamecaden/skills/flow/references/handoff.md) is an optional transfer through flow. The author chooses purpose and body. Native I/O binds references when creating a snapshot. At resumption, the receiver checks current sources and any jobs that might still be running. This adds no background process, new management ID or additional Skill.
+
 ## Repository and distribution
 
 | Location | Responsibility |

@@ -4,9 +4,11 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.7.0**. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.7.2**. The former address remains a GitHub compatibility redirect.
 
-**Review in 0.7.0.** [Consolidate the questions](plugins/gamecaden/shared/delivery.md#consolidated-review) that change the next step. Browse topics and sets inside the original queue, compare local evidence in the center, and keep individual exceptions in a scoped draft. [Try the working example](plugins/gamecaden/examples/v1/review-entry/README.md#try-grouped-questions). A visible panel checks its local connection without scanning the project.
+**New in 0.7.2.** Ask to [hand over project work](plugins/gamecaden/skills/flow/references/handoff.md) for a focused snapshot, or request a brief in chat. Ordinary continuation starts with the original Task. This release includes the 0.7.1 [follow-up reviews](plugins/gamecaden/panels/review-kit/README.md#follow-up-reviews), draft cancellation and [pinned panel tools](plugins/gamecaden/INSTALL.md#pinned-project-entry).
+
+**Review.** [Consolidate the questions](plugins/gamecaden/shared/delivery.md#consolidated-review) that change the next step. Browse topics and sets inside the original queue, compare local evidence in the center, and keep individual exceptions in a scoped draft. [Try the working example](plugins/gamecaden/examples/v1/review-entry/README.md#try-grouped-questions). A visible panel checks its local connection without scanning the project.
 
 **Panel and record tools.** Open [registered review rounds](plugins/gamecaden/panels/review-kit/README.md#round-review) from the review page while keeping the original draft. Windows launchers handle quoted directories and UTF-8 text. The [overview](plugins/gamecaden/panels/overview/README.md) localizes launch notices and skips the connection delay for an idle graph. Use [`--all-pages`](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation) for a complete record list in one scan when needed.
 

@@ -1,6 +1,6 @@
 ---
 name: flow
-description: Use only when the user explicitly requests Gamecaden for this work, or effective guidance in the current project has adopted Gamecaden. Handle development requests, continuation, and additions, adjustments or cancellation of ongoing work; locate original records and choose the appropriate path. Unrelated ordinary projects are not automatically adopted or migrated.
+description: Use only when the user explicitly requests Gamecaden for this work, or effective guidance in the current project has adopted Gamecaden. Handle development requests, continuation, project handoffs between sessions, and additions, adjustments or cancellation of ongoing work; locate original records and choose the appropriate path. Unrelated ordinary projects are not automatically adopted or migrated.
 ---
 
 # Flow
@@ -58,6 +58,7 @@ Use changed objects, actual consumers and delivery stage to select effective gro
 | Request and materials | Current action |
 |---|---|
 | Assess asset storage, Git LFS suitability, space use or recoverability | [Scope the assessment](../../shared/asset-storage.md#scope-a-storage-question) to the request. Keep advice and cleanup previews read-only. |
+| Hand over work to another person or session | [Choose the handoff output](references/handoff.md#choose-the-output). A direct project handoff requests one snapshot. A chat brief stays in chat. Respect a named alternative. |
 | Only asking about or reviewing current state | Read relevant facts and answer/review |
 | The user needs to explore or choose a direction | Read [brainstorm](../brainstorm/SKILL.md), resolve relevant differences and save to the corresponding location |
 | A decision needs hands-on evidence and the user has authorized a trial | Use [develop](../develop/SKILL.md) or [assets](../assets/SKILL.md) within the agreed question and scope. Use [design](../design/references/architecture-and-readiness.md#4-organize-implementation-and-experiments) only for missing arrangements. Record observations and limits in the original work. Keep the adoption decision separate. |

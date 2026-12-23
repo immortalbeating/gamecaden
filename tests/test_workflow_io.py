@@ -174,6 +174,50 @@ class Integration(unittest.TestCase):
         with patch.object(self.api, "check_read_snapshot", side_effect=change_source):
             self.run_request(self.request("record.create", payload, []), "conflict")
 
+    def test_handoff_template_roundtrip_and_later_work_stay_separate(self):
+        # Fill the writing guide as a caller would. The native tool owns time and
+        # source validation, while the author owns the checks and decision paths.
+        import re
+        template = (BUNDLE / "templates/handoff.md.tpl").read_text(encoding="utf-8")
+        fields = {
+            "handoff_title": "Resume map validation",
+            "snapshot_time_or_reference_to_stamped_UTC_metadata": "See snapshot_time (UTC).",
+            "recipient_goal_scope_and_actual_baseline": "Map replay, build B.",
+            "original_work_and_first_observable_check": "Check T-002 and job 42 for build B.",
+            "what_to_reuse_wait_for_or_recheck_based_on_the_result": "Reuse a matching pass. Wait if running.",
+            "project_checkout_candidate_and_precise_original_refs": "Map checkout, T-002, notes/job.md.",
+            "job_owner_input_and_where_to_check_completion_or_recovery": "QA job 42 uses B. Read notes/job.md.",
+            "uncommitted_work_and_unrelated_changes_to_preserve": "Leave the separate level edit intact.",
+            "applicable_evidence_its_limits_and_outstanding_acceptance": "Replay cannot establish device timing.",
+            "discarded_approach_observation_and_when_to_reconsider": "The preview used a smaller window.",
+            "next_action_authorized_scope_and_conditions_to_pause": "Check the device. No release requested.",
+            "open_question_or_unverified_assumption_and_how_to_resolve_it": "Verify the capture dimensions.",
+            "where_to_write_results_back": "Record the result on T-002.",
+        }
+        body = re.sub(r"\{\{(\w+)\}\}", lambda m: fields.pop(m[1]), template)
+        self.assertFalse(fields)
+        self.assertNotIn("{{", body)
+        source = self.root / "game-workflow/notes/job.md"
+        source.parent.mkdir(exist_ok=True)
+        source.write_text("Job 42 running", encoding="utf-8")
+        before = self.read({"id": "T-002"})
+        payload = {"record_type": "handoff", "metadata": {
+            "title": "Map", "snapshot_scope": "Build B",
+            "source_refs": [{"id": "T-002"}, {"path": "notes/job.md"}]}, "body": body}
+        result = self.run_request(self.request("record.create", payload, []))
+        path = Path(result["data"]["path"])
+        original = path.read_bytes()
+        saved = self.read({"path": str(path)})
+        self.assertEqual(saved["body"], body)
+        self.assertNotIn("id", saved["metadata"])
+        refs = saved["metadata"]["source_refs"]
+        self.assertEqual(refs[0], {"id": "T-002"})
+        self.assertEqual((path.parent / refs[1]["path"]).resolve(), source.resolve())
+        source.write_text("Job 42 finished on build B", encoding="utf-8")
+        self.assertIn("finished", self.read({"path": "notes/job.md"})["body"])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(self.read({"id": "T-002"})["body"], before["body"])
+
     def test_handoff_prepared_recovery_preserves_changed_source(self):
         source = self.root / "game-workflow/notes/recovery-source.md"
         source.parent.mkdir(exist_ok=True)

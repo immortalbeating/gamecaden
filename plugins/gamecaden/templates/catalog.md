@@ -25,7 +25,7 @@ Before filling a template, apply the project's [document-language convention](..
 | [Plan](plan.md.tpl) | The original Task's sole internal checklist or arrangements within an existing Epic; an overarching PDP uses its separate template |
 | [Detailed history](history.md.tpl) | Original work history obstructs reading and needs a separate sole body |
 | [Consolidated review](review.md.tpl) | The selected autonomous scope reaches its delivery point, including a candidate ready for reserved acceptance, or consolidated review is requested; save under project-root deliveries/ following the [delivery contract](../shared/delivery.md) |
-| [Handoff snapshot](handoff.md.tpl) | The user or effective project convention needs an independent handoff; derive it from original records, with paths/version retention under [derived outputs](../shared/derived-outputs.md#standalone-handoff) |
+| [Handoff snapshot](handoff.md.tpl) | The user or effective project convention needs an independent handoff; [lead with the first check](../skills/flow/references/handoff.md#write-for-the-next-action), with paths/version retention under [derived outputs](../shared/derived-outputs.md#standalone-handoff) |
 | [Evidence](evidence.md.tpl) | Use an independent native explanation or embed the same form in the original Task; do not copy an existing complete report |
 | [Decision](decision.md.tpl) | Version acceptance, batch decisions, or independently tracked events; ordinary choices may remain in the body |
 | [Asset Ledger](asset-ledger.yaml.tpl) | A native asset ledger registers actual identities and selected uses |

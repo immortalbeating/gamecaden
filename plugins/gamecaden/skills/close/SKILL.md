@@ -53,7 +53,7 @@ Express stable state as independently understandable text, citing evidence and d
 
 Asset selection, technical facts, acceptance and runtime integration retain divisions under [Asset handoff](../../shared/asset-handoff.md). Capture or revise [Notes](../../shared/notes.md#capture-and-revise-lessons) only for grounded reusable understanding; uncommitted future ideas belong to parking lots. Update actually affected Vision/Roadmap/Epic content only, without rewriting every document for one closure.
 
-Synchronize Roadmap summaries and original grounds when results affect product outcomes/current overall judgment; synchronize corresponding [PDP](../../shared/phased-development.md) parts for Stage arrangements. Stage/milestone save scoped judgments only without new lifecycles. Existing-view refresh and genuinely needed independent handoff paths/versions follow [Derived outputs](../../shared/derived-outputs.md); ordinary closure does not export by default.
+Synchronize Roadmap summaries and original grounds when results affect product outcomes/current overall judgment; synchronize corresponding [PDP](../../shared/phased-development.md) parts for Stage arrangements. Stage/milestone save scoped judgments only without new lifecycles. Existing-view refresh and genuinely needed independent handoff paths/versions follow [Derived outputs](../../shared/derived-outputs.md); ordinary closure does not export by default. For a requested transfer, follow [project handoff](../flow/references/handoff.md). A request to hand over work alone does not close it.
 
 <a id="5-保存结案与核对写入"></a>
 ## 5. Save closure and check writes

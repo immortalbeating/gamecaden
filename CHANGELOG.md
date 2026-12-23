@@ -2,7 +2,13 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
-## Unreleased — 0.7.1
+## v0.7.2 — 2026-12-24
+
+- Route project handoffs through flow. Continue from the original Task, give a short brief in chat when asked, or save a focused transfer snapshot.
+- Start a transfer with the next observable check, what to reuse or wait for, and where to verify a running job. Reconcile old instructions with the current checkout, receipts and acceptance scope.
+- Keep ordinary continuation lightweight. Existing snapshots and native v1 records remain usable.
+
+### 0.7.1 checkpoint included in 0.7.2
 
 - Link a revised or extended review to its earlier item. Keep submitted baselines intact and distinguish a handled opinion from a new acceptance.
 - Cancel a local selection without losing notes, resubmitting an unchanged note or implying that a prior submission was withdrawn.

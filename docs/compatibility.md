@@ -2,7 +2,9 @@
 
 # General Installation Compatibility and Validation Scope
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.7.0. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.7.2. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+
+Version 0.7.2 includes the 0.7.1 review and binding changes. Project handoff remains part of flow and uses the existing v1 operation. Existing snapshots remain usable as historical references. Use [the project entry](../plugins/gamecaden/INSTALL.md) when refreshing panel programs. Keep custom adapters, registered addresses, reviewed manifests and receipts intact. Restart matching services after an upgrade.
 
 Version 0.7.0 adds optional [review requests](../plugins/gamecaden/panels/review-kit/README.md#review-requests-and-topics) to v1 items, preserving old flat catalogs, report columns, item labels, addresses and receipts. Older pages cannot interpret scoped group drafts or deferrals. Update the helper and the entire client together, including new modules, styles and the prepared configuration's `kitFiles` allowlist. Retain frozen report and manifest bytes, round bindings, custom launchers, and origin. Rebind pinned callers and any frozen overview front end. Restart the relevant service for the new receipt checks. Older services can supply legacy feedback but lack the new concurrency guarantees. See [upgrading panels](../plugins/gamecaden/INSTALL.md#upgrading-prepared-panels).
 

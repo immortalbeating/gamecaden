@@ -2,9 +2,11 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.7.0**。原账号地址保留 GitHub 兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.7.2**。原账号地址保留 GitHub 兼容跳转。
 
-**0.7.0 审阅**　[集中整理需要回答的问题](plugins/gamecaden/shared/delivery.md#consolidated-review)。在左栏展开主题或动作组，中栏直接阅读、对照本地材料，右栏保留逐项判断。明确指定范围后，可以对其余条目生成可撤销的分组草稿。可见页面定期检查本地连接，无需重扫项目。[试用随包样板](plugins/gamecaden/examples/v1/review-entry/README.md#try-grouped-questions)。
+**0.7.2 交接**　在已接入 Gamecaden 的项目中，“进行交接”通过 flow 生成一份[项目交接快照](plugins/gamecaden/skills/flow/references/handoff.md)。“在聊天里给下一位一段话”只回复摘要。“继续之前的工作”从原 Task 恢复。明确指定其他技能、交付形式或位置时按指定处理。也可直接说“用 Gamecaden flow 交接 T-012”。本版一并包含 0.7.1 的[返修复审与延伸审核](plugins/gamecaden/panels/review-kit/README.md#follow-up-reviews)、取消本次选择和[面板版本核对](plugins/gamecaden/INSTALL.md#pinned-project-entry)。
+
+**审阅**　[集中整理需要回答的问题](plugins/gamecaden/shared/delivery.md#consolidated-review)。在左栏展开主题或动作组，中栏直接阅读、对照本地材料，右栏保留逐项判断。明确指定范围后，可以对其余条目生成可撤销的分组草稿。可见页面定期检查本地连接，无需重扫项目。[试用随包样板](plugins/gamecaden/examples/v1/review-entry/README.md#try-grouped-questions)。
 
 **面板与记录读取** Windows 审核启动器已修复目录引号问题。审阅页可[打开已登记的其他轮次](plugins/gamecaden/panels/review-kit/README.md#round-review)，保留当前草稿。中文文档按 UTF-8 显示。[总览](plugins/gamecaden/panels/overview/README.md)按所选语言提示打开结果，图谱待机时省去连接等待。确实需要全量清单时，可用 [`--all-pages`](plugins/gamecaden/shared/local-io.md#1-environment-and-invocation) 一次扫描读取全部页。
 

@@ -200,6 +200,8 @@ Pass on the following before the next action: the user's current request, actual
 
 This may be a brief explanation in current context; a new handoff file is not required. For writes, check original sources and actual roots before acting. Existing authorization remains valid. If missing information would substantively change goals or permissions, prepare specific questions while continuing independent available work.
 
+A [request to hand over project work](../skills/flow/references/handoff.md#choose-the-output) selects its output by intent. Keep durable decisions and obligations at their original sources, including any that emerged only in conversation.
+
 When users genuinely need independent handoff or effective project conventions require it, export a snapshot from updated original records according to [independent handoff](derived-outputs.md#standalone-handoff), retaining actual scope, baselines, evidence, and next steps. The default location is handoffs/; regeneration saves a new version, while subsequent work still updates original records.
 
 <a id="8-按实际问题整理"></a>

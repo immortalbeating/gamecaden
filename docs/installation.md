@@ -1,6 +1,6 @@
 # Installation, Updates, and Standalone Use
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.7.0. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect. See [repository migration](repository-migration.md) for switching existing installations.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.7.2. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect. See [repository migration](repository-migration.md) for switching existing installations.
 
 Update every reader before using [operation store relocation](../plugins/gamecaden/shared/local-io.md#relocate-an-operation-store) or adding a [verified build ID to a retained report registration](../plugins/gamecaden/panels/overview/README.md#register-retained-reports). Installing a package does not relocate a store or change past reports. A downgrade leaves any new bindings in place.
 
@@ -36,7 +36,7 @@ The first step refreshes the installation source, and the second installs the pl
 
 ### Pinned Versions and Switching Update Methods
 
-For reproducibility or stable pinned use, specify a tag, for example `codex plugin marketplace add immortalbeating/gamecaden --ref v0.7.0`. Refreshing a pinned tag still reads that tag rather than automatically moving to later released tags; deliberate upgrades require changing the target version.
+For reproducibility or stable pinned use, specify a tag, for example `codex plugin marketplace add immortalbeating/gamecaden --ref v0.7.2`. Refreshing a pinned tag still reads that tag rather than automatically moving to later released tags; deliberate upgrades require changing the target version.
 
 If previously registered with `--ref v0.1.0`, explicitly replace the old marketplace registration before switching to the default branch:
 

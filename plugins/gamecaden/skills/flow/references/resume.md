@@ -46,6 +46,8 @@ When restoring or switching worktrees, compare currently effective guidance/entr
 
 Read the Task's current results, unfinished items and next step first, then relevant Epic/Spec/design and evidence/decisions required by the current action. Read history only when differences need explanation; restoration does not justify loading every Task, log and parking lot.
 
+When given a handoff or a relevant transfer could resolve a specific gap, [check the snapshot against current sources](handoff.md#receive-a-handoff). Use its first check to avoid duplicate jobs. Skip stale instructions and preserve any valid evidence. Ordinary continuation needs no handoff search.
+
 Restore the saved [AR policy](../../../shared/execution-policy.md) for its Task, Stage or goal. When the work links a delivered round, read its [pending feedback](../../../shared/delivery.md#round-feedback) before choosing the next action.
 
 When original work cites [PDP](../../../shared/phased-development.md), read only the current Stage and necessary adjacent prerequisites, continuing under the original Task's Epic ownership. Complete relevant entrypoints when missing sources affect stage/version route arrangements; independent local repairs do not thereby migrate the entire project.
