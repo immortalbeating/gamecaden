@@ -77,6 +77,37 @@ class Catalog:
         self.root, self.secret = root, secret
         self.selections = {}
 
+    def current_preview(self, target, review):
+        """Only the explicitly selected version, never the first catalog entry."""
+        if not (target.get("current") and target.get("item") and target.get("candidate")):
+            return None
+        item = next((x for x in review.manifest["items"] if x["id"] == target["item"]), None)
+        if item is None:
+            return None
+        candidate = next((c for c in item["candidates"] if c["id"] == target["candidate"]), None)
+        if not candidate or candidate["media"]["kind"] not in ("image", "sprite"):
+            return None
+        info = self._candidate(target, review, item, candidate)
+        if not info["preview"]:
+            return None
+        return {**info, "title": text(item.get("title")) or item["id"]}
+
+    def _candidate(self, target, review, item, candidate):
+        binding = [fingerprint("review", target), review.config_sha, item["id"], candidate["id"]]
+        key = hmac.new(self.secret, canonical(binding).encode(), hashlib.sha256).hexdigest()
+        image = preview_source(target, candidate)
+        media = candidate["media"]
+        self.selections[key] = Selection(target, review.config_sha, item["id"], candidate["id"], image,
+                                         media.get("kind") in ("image", "sprite"))
+        info = {"key": key, "id": candidate["id"], "label": text(candidate.get("label")) or candidate["id"],
+                "kind": text(media["kind"], 40), "preview": bool(image)}
+        if info["kind"] == "sprite":
+            for field in ("frameWidth", "frameHeight", "frameCount"):
+                value = media.get(field)
+                if type(value) is int and 0 < value <= 65536:
+                    info[field] = value
+        return info
+
     def read(self, target, review):
         data = review.manifest
         groups = data.get("groups")
@@ -84,7 +115,6 @@ class Catalog:
                   if isinstance(g, dict) and isinstance(g.get("id"), str)}
         order = {key: i for i, key in enumerate(labels)}
         rows = []
-        binding = [fingerprint("review", target), review.config_sha]
         for item in data["items"]:
             if not item.get("candidates"):
                 continue
@@ -95,22 +125,7 @@ class Catalog:
             row = {"id": item["id"], "title": text(item.get("title")) or item["id"],
                    "group": group, "groupLabel": labels.get(group) or group, "note": note,
                    "reference": item.get("reviewPolicy") == "reference", "candidates": []}
-            for candidate in item["candidates"]:
-                key = hmac.new(self.secret, canonical([*binding, item["id"], candidate["id"]]).encode(),
-                               hashlib.sha256).hexdigest()
-                image = preview_source(target, candidate)
-                selection = Selection(target, review.config_sha, item["id"], candidate["id"], image,
-                                      candidate["media"].get("kind") in ("image", "sprite"))
-                self.selections[key] = selection
-                media = candidate["media"]
-                info = {"key": key, "id": candidate["id"], "label": text(candidate.get("label")) or candidate["id"],
-                        "kind": text(media["kind"], 40), "preview": bool(image)}
-                if info["kind"] == "sprite":
-                    for field in ("frameWidth", "frameHeight", "frameCount"):
-                        value = media.get(field)
-                        if type(value) is int and 0 < value <= 65536:
-                            info[field] = value
-                row["candidates"].append(info)
+            row["candidates"] = [self._candidate(target, review, item, c) for c in item["candidates"]]
             rows.append(row)
         rows.sort(key=lambda item: order.get(item["group"], len(order)))
         return {"items": rows, **summary(target, review)}

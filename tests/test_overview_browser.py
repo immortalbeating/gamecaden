@@ -325,6 +325,9 @@ class OverviewHomeBrowser(unittest.TestCase):
                 expect(page.locator("#notice")).to_have_text("Draft saved locally.")
                 page.get_by_role("navigation").get_by_role("button", name="Issues & feedback").click()
                 expect(page.locator(".draft")).to_contain_text("Saved twice")
+                page.get_by_role("button", name="Edit draft").click()
+                expect(page.locator("#draft-text")).to_have_value("Saved twice")
+                page.get_by_role("button", name="← Back").click()
                 with page.expect_download() as download:
                     page.get_by_role("button", name="Export JSON").click()
                 exported = json.loads(Path(download.value.path()).read_text(encoding="utf-8"))

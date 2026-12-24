@@ -25,6 +25,10 @@ const labels = {
 const pageSize = 16;
 const kindLabel = (l, kind) => Object.hasOwn(l, kind) ? l[kind] : kind;
 
+export function currentThumbnail(candidate, revision, lang, el) {
+  return thumbnail(candidate, candidate.title, {el, revision, l:labels[lang]}, true);
+}
+
 function thumbnail(candidate, title, context, large = false) {
   const {el, revision, l} = context;
   const tile = el('div', 'catalog-preview' + (large ? ' is-large' : ''));

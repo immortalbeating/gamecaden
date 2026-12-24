@@ -32,6 +32,16 @@ The overview uses local PNG, JPEG and WebP files whose hashes are present and ch
 
 The tools area identifies a review prepared with a different or unknown toolkit. An unpinned entry can still open a compatible older client. A pinned mismatch blocks opening. To update a stock client, follow the [client refresh procedure](../../INSTALL.md#pinned-project-entry) with the previous package. Preserve local customizations, ports and review bindings. Merely opening a panel does not modify the client.
 
+### Reading and following evidence
+
+**Design** offers a reading view with section navigation, lists, tables, checked conditions and code blocks. Switch to **Original text** for exact formatting, metadata or unsupported Markdown. Large documents can open as text only. The original project file remains authoritative.
+
+A visible local link in a registered design document can open a unique registered record or supported material in the project's documentation and evidence directories. Recorded outcomes keep the links on their own rows. When a fragment matches a heading or an explicit anchor, the reading view moves to it. A local HTML page provides its static text and up to eight checked image or video links from that page. The panel never runs document scripts, activates embedded controls, follows remote links or crawls a directory for more material. Use the displayed project-relative path to locate the full original.
+
+The adapter examines up to 128 qualifying document links per source, with a shared budget of 768 link checks and 48 additional files totaling at most 48 MiB. Per-file limits are 2 MiB for UTF-8 Markdown, text or HTML, 8 MiB for PNG, JPEG or WebP and 32 MiB for MP4 or WebM. Material outside these limits can still be referenced as text. Refresh after changing a source, a linked page or its media. Video seeks require a fresh check of the underlying bytes.
+
+**Deliveries** separates a current target without a bound report from registered reports. A report can remain available without a launch target. A preview of an explicitly registered review selection identifies the item and version only. **Issues & feedback** groups open and closed bug records separately from remaining goal conditions and local drafts. Edit a draft when its original project, target, baseline and fingerprint still match. Export or delete a stale draft without applying it to a different build.
+
 ### Source scope and refresh cost
 
 Roadmap milestones may have a planned outcome, a recorded judgment with outstanding conditions, or a separate overall assessment. The overview preserves those distinctions and links back to the source. Registered external files are grouped by source instead of counted as structured records. The Assets page links registered original ledgers even when they have no structured asset rows. Opening a supported original text is bounded to 8 MiB and checks its source revision.

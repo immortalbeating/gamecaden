@@ -172,6 +172,96 @@ class WorkspaceBrowser(unittest.TestCase):
         self.assertEqual(sum("/api/catalog?" in u for u in requests), 1)
         self.assertFalse(any("/api/launch" in u for u in requests))
 
+
+    def test_design_reader_linked_evidence_and_unbound_play(self):
+        from playwright.sync_api import expect
+        from test_workflow_overview_catalog import register_catalog
+
+        register_catalog(self.root, self.targets)
+        self.targets["review"][0].update(item="sign & A", candidate="green #2")
+        self.targets["play"] = [{"id": "daily", "title": "Workspace build", "kind": "web",
+                                 "url": "http://127.0.0.1:4173/game/", "baseline": "daily", "current": True}]
+        docs = self.root / "docs"
+        docs.mkdir(exist_ok=True)
+        shutil.copy(self.root / "preview.png", docs / "photo.png")
+        (docs / "table.md").write_text("# Workbook\n## Detail\n| Phase | Gap |\n| --- | --- |\n"
+                                        '| <a id="s-4"></a>**Underpass** | Slopes |\n', encoding="utf-8")
+        (docs / "view.html").write_text('<h1>Dock trial</h1><script>window.injected=true</script>'
+                                        '<a href="photo.png">Dock view</a>', encoding="utf-8")
+        (self.wf / "roadmap.md").write_text(
+            "# Harbour plan\n## Current phase · Tide\n### Current objective\nTest the crossing.\n"
+            "- [x] Enter\n- [ ] Watch the tide.\n\n## Trials\n"
+            "| Product outcome | Evidence | Gap |\n| --- | --- | --- |\n"
+            "| Crossing | [Workbook](../docs/table.md#s-4) [Photos](../docs/view.html) | Observe. |\n", encoding="utf-8")
+        page = self.open_panel()
+        nav = page.locator("#nav")
+        expect(page.locator(".delivery-card")).to_contain_text("Independent playtest")
+        expect(page.locator(".delivery-card")).not_to_contain_text("Current delivery")
+        expect(page.locator(".material-figure")).to_contain_text("Landing sign / After")
+        page.locator(".material-figure img").evaluate("image => image.decode()")
+        expect(page.locator(".delivery-card .criteria-list")).to_contain_text("Watch the tide")
+        page.locator(".outcome-links").get_by_text("Photos ›").click()
+        expect(page.locator(".html-excerpt")).to_contain_text("Dock trial")
+        self.assertIsNone(page.evaluate("window.injected"))
+        page.get_by_role("button", name="Dock view ›").click()
+        page.locator("img.evidence-media").evaluate("image => image.decode()")
+        page.get_by_role("button", name="← Back").click()
+        expect(page.locator(".html-excerpt")).to_be_visible()
+        page.get_by_role("button", name="← Back").click()
+        nav.get_by_text("Design", exact=True).click()
+        page.get_by_text("Harbour plan", exact=True).click()
+        expect(page.locator(".reader-body")).to_contain_text("Watch the tide")
+        page.get_by_role("button", name="Original text").click()
+        expect(page.locator("pre.source")).to_contain_text("# Harbour plan")
+        page.get_by_role("button", name="Reading view").click()
+        page.get_by_role("button", name="Workbook", exact=True).click()
+        expect(page.locator(".reader-target")).to_have_text("Underpass")
+        expect(page.locator(".reader-target")).to_be_focused()
+        page.set_viewport_size({"width": 360, "height": 700})
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        page.get_by_role("button", name="← Back").click()
+        expect(page.locator(".reader-body")).to_contain_text("Watch the tide")
+        nav.get_by_text("Issues & feedback").click()
+        expect(page.locator(".issue-checks")).to_contain_text("Watch the tide")
+        page.get_by_role("button", name="Recorded", exact=True).click()
+        expect(page.locator(".issue-checks")).to_have_count(0)
+        page.get_by_role("button", name="Outstanding checks").click()
+        expect(page.locator(".work-row")).to_have_count(0)
+        nav.get_by_text("Deliveries", exact=True).click()
+        expect(page.locator(".standalone-target").first).to_contain_text("Workspace build")
+        expect(page.locator(".delivery-list .report-status").first).to_have_text("Report only")
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+
+    def test_video_ranges_recheck_revision(self):
+        from urllib.parse import urlencode
+        docs = self.root / "docs"
+        docs.mkdir(exist_ok=True)
+        raw = b"\x00\x00\x00\x14ftypisom" + bytes(range(8))
+        video = docs / "run (take 2).mp4"
+        video.write_bytes(raw)
+        (self.wf / "roadmap.md").write_text(
+            "# Harbour plan\n## Current objective\nTest the crossing.\n"
+            "[Watch](<../docs/run (take 2).mp4>)\n", encoding="utf-8")
+        page = self.open_panel(page_name="design")
+        page.get_by_text("Harbour plan", exact=True).click()
+        page.get_by_role("button", name="Watch", exact=True).wait_for()
+        snapshot = self.session.snapshot
+        plan = next(row for row in snapshot["sections"]["design"] if row["kind"] == "roadmap")
+        endpoint = f"http://127.0.0.1:{self.port}/api/media?" + urlencode(
+            {"id": plan["links"][0]["id"], "revision": snapshot["revision"]})
+        for request, status, expected, info in (
+                ("bytes=4-7", 206, b"ftyp", "4-7/20"), ("bytes=-2", 206, raw[-2:], "18-19/20"),
+                ("bytes=10-", 206, raw[10:], "10-19/20"), ("bytes=30-", 416, b"", "*/20"),
+                ("bytes=1-4,10-15", 416, b"", "*/20"), ("bytes=6-4", 416, b"", "*/20")):
+            with self.subTest(request=request):
+                res = page.request.get(endpoint, headers={"Range": request})
+                self.assertEqual(res.status, status)
+                self.assertEqual(res.headers["content-range"], "bytes " + info)
+                self.assertEqual(res.headers["accept-ranges"], "bytes")
+                self.assertEqual(res.body(), expected)
+        video.write_bytes(raw + b"changed")
+        self.assertEqual(page.request.get(endpoint, headers={"Range": "bytes=0-1"}).status, 409)
+
     def test_multiple_open_items_do_not_imply_priority(self):
         from playwright.sync_api import expect
         page = self.open_panel()

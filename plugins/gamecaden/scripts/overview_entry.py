@@ -14,6 +14,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shlex
 import subprocess
@@ -36,7 +37,8 @@ from workflow_storage import atomic_write, file_revision
 PANEL = Path(__file__).resolve().parents[1] / "panels" / "overview"
 ENTRY_SCHEMA = "gamecaden.overview-entry.v1"
 CONFIG = "overview-entry.json"
-STATIC = {"/catalog.mjs": ("catalog.mjs", "text/javascript"),
+STATIC = {"/reader.mjs": ("reader.mjs", "text/javascript"), "/reader.css": ("reader.css", "text/css"),
+          "/catalog.mjs": ("catalog.mjs", "text/javascript"),
           "/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"),
           "/app.mjs": ("app.mjs", "text/javascript"), "/playtest": ("playtest.html", "text/html"),
           "/playtest.mjs": ("playtest.mjs", "text/javascript")}
@@ -276,6 +278,10 @@ class OverviewSession:
                 continue
             review = manifests[declaration["entry"], declaration["manifest_sha256"]]
             target["catalog"] = overview_catalog.summary(declaration, review)
+            if not declaration.get("report") and not review.report:
+                preview = catalog.current_preview(declaration, review)
+                if preview:
+                    target["preview"] = preview
             target["clientMismatch"] = bool(self.entry.toolkit and review.config.get("toolkit") != self.entry.toolkit)
         binding = [os.path.normcase(str(self.entry.root)), model["project"]["id"]]
         project = {**model["project"], "key": hashlib.sha256(encode(binding)).hexdigest()}
@@ -370,7 +376,27 @@ class OverviewHandler(review_entry.PanelHandler):
                 (participant_page or self.headers.get("Sec-Fetch-Site") != "cross-site"))
 
     def reply(self, status, data, content_type="application/json"):
+        # Only slice bytes after the full, revision-checked video has been read.
+        video = content_type.startswith("video/")
+        size = len(data)
+        headers = self.headers.get_all("Range") if video else None
+        if headers:
+            match = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", headers[0]) if len(headers) == 1 else None
+            start, end = size, size - 1
+            if match and match[1]:
+                start = int(match[1])
+                if match[2]:
+                    end = min(end, int(match[2]))
+            elif match and match[2]:
+                start = max(0, size - int(match[2]))
+            status = 206 if start <= end else 416
+            data = data[start:end+1]
         self.send_response(status)
+        if video:
+            self.send_header("Accept-Ranges", "bytes")
+            if headers:
+                span = f"{start}-{end}" if status == 206 else "*"
+                self.send_header("Content-Range", f"bytes {span}/{size}")
         self.send_header("Content-Type", content_type + ("; charset=utf-8" if content_type.startswith("text/") or content_type == "application/json" else ""))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
@@ -417,6 +443,13 @@ class OverviewHandler(review_entry.PanelHandler):
                 return self.json({"identity": session.entry.identity, "entry_key": session.entry.key,
                                   "retiring": retiring, "idleSeconds": self.server.idle_seconds,
                                   "toolkit": session.entry.toolkit}, 409 if retiring else 200)
+            if parsed.path == "/api/media":
+                values = parse_qs(parsed.query, max_num_fields=2, strict_parsing=True)
+                checked(set(values) == {"id", "revision"} and all(len(item) == 1 for item in values.values()),
+                        "Provide a media ID and snapshot revision.", "invalid_request", 400)
+                with session.lock:
+                    data, mime = session.media(values["id"][0], values["revision"][0])
+                return self.reply(200, data, mime)
             with session.lock:
                 if parsed.path == "/api/overview" and not parsed.query:
                     return self.json(session.overview())
@@ -424,12 +457,6 @@ class OverviewHandler(review_entry.PanelHandler):
                     values = parse_qs(parsed.query, max_num_fields=1, strict_parsing=True)
                     checked(set(values) == {"key"}, "Provide a playtest key.", "invalid_request", 400)
                     return self.json(session.playtest(values["key"][0]))
-                if parsed.path == "/api/media":
-                    values = parse_qs(parsed.query, max_num_fields=2, strict_parsing=True)
-                    checked(set(values) == {"id", "revision"} and all(len(item) == 1 for item in values.values()),
-                            "Provide an image ID and snapshot revision.", "invalid_request", 400)
-                    data, mime = session.media(values["id"][0], values["revision"][0])
-                    return self.reply(200, data, mime)
                 if parsed.path in ("/api/catalog", "/api/source"):
                     values = parse_qs(parsed.query, max_num_fields=2, strict_parsing=True)
                     checked(set(values) == {"id", "revision"} and all(len(item) == 1 for item in values.values()),

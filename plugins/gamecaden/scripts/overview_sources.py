@@ -10,6 +10,7 @@ import secrets
 from contextlib import contextmanager
 from urllib.parse import unquote, urlsplit
 
+from overview_links import DocumentLinks, evidence_bytes
 from review_report import source_lines
 from workflow_formats import WorkflowError, canonical, revision as content_revision, yaml_load
 from workflow_navigation import headings
@@ -134,7 +135,19 @@ LOCAL_LINK = re.compile(r"(?<!!)\[([^\]\n]{1,240})\]\((?:<([^>\n]{1,2048})>|([^\
 def current_lines(data):
     """Skip examples and retired sections, including nested apparent goals."""
     hidden = 7
+    comment = False
     for line in source_lines(data):
+        # The shared report reader preserves inline markers. They are not
+        # evidence, even when a comment begins after prose and spans lines.
+        if comment:
+            _, end, line = line.partition("-->")
+            if not end:
+                continue
+            comment = False
+        if "<!--" in line:
+            line = re.sub(r"<!--.*?-->", "", line)
+            line, opening, _ = line.partition("<!--")
+            comment = bool(opening)
         heading = re.match(r"^ {0,3}(#{1,6})\s+(.+)$", line)
         if heading and len(heading[1]) <= hidden:
             hidden = len(heading[1]) if HISTORICAL.search(clean_text(heading[2])) else 7
@@ -163,7 +176,9 @@ def goal_lines(data):
 
 
 def visible_links(line):
-    """Ignore comments and inline code examples when building navigation."""
+    """Ignore comments, indented examples and inline code when building navigation."""
+    if line.startswith(("    ", "\t")):
+        return iter(())
     visible = re.sub(r"<!--.*?(?:-->|$)|\x60+[^\x60]*(?:\x60+|$)", "", line)
     return LOCAL_LINK.finditer(visible)
 
@@ -176,12 +191,22 @@ def local_target(base, link):
     except (ValueError, UnicodeError):
         return None
     if (parts.scheme or parts.netloc or parts.query or not name or name.startswith("/")
+            or re.search(r"%[0-9a-fA-F]{2}", name) or any(ord(c) < 32 for c in link)
             or any(c in name for c in "\\:\0") or any(ord(c) < 32 for c in name)):
         return None
     path = posixpath.normpath(posixpath.join(posixpath.dirname(base), name))
     if any(part.lower() in {"..", ".git", ".game-workflow-io"} for part in path.split("/")):
         return None
     return path
+
+
+def document_links(base, data):
+    for line in current_lines(data):
+        for match in visible_links(line):
+            href = match[2] or match[3]
+            target = base if href.startswith("#") else local_target(base, href)
+            if target:
+                yield clean_text(match[1]), href, target
 
 
 def work_excerpt(body):
@@ -292,17 +317,15 @@ def objective_details(data, identity):
 
 
 def roadmap_systems(data, identity, origin="roadmap"):
-    systems, columns, section, hierarchy = [], None, "", {}
-    for line in source_lines(data):
-        heading = re.match(r"^ {0,3}#{1,6}\s+(.+)", line)
-        if heading:
-            depth = len(re.match(r"^ {0,3}(#{1,6})", line)[1])
-            hierarchy = {key: value for key, value in hierarchy.items() if key < depth}
-            section = clean_text(heading[1])
-            hierarchy[depth] = section
+    systems, columns, section = [], None, ""
+    for line in current_lines(data):
+        if line.startswith(("    ", "\t")):
             columns = None
             continue
-        if any(HISTORICAL.search(title) for title in hierarchy.values()):
+        heading = re.match(r"^ {0,3}#{1,6}\s+(.+)", line)
+        if heading:
+            section = clean_text(heading[1])
+            columns = None
             continue
         if not line.strip().startswith("|"):
             columns = None
@@ -347,6 +370,7 @@ def roadmap_systems(data, identity, origin="roadmap"):
             item["plan"] = plan[:240]
         if gap and gap not in ("-", "—"):
             item["gap"] = gap[:240]
+        item["_links"] = [m[2] or m[3] for m in visible_links(line)][:12]
         systems.append(item)
         if len(systems) == 8:
             break
@@ -676,6 +700,15 @@ class OverviewSources:
                     rows[row["id"]] = (row, rev)
                 order = {"vision": 0, "spec": 1, "roadmap": 2, "development-plan": 3}
                 sections["design"].sort(key=lambda row: order[row["kind"]])
+                navigation = DocumentLinks(self.root, guard, rows, snapshot["records"])
+                # Reserve the first slots for the roadmap, not a large background spec.
+                for kind, identity, _, body in sorted(narrative_candidates, key=lambda item: item[0] != "roadmap"):
+                    navigation.attach(identity, document_links(rows[identity][0]["path"], body))
+                try:
+                    navigation.attach_media(local_target)
+                    navigation.verify()
+                except (OSError, WorkflowError, ValueError) as exc:
+                    raise SourceError("revision_conflict", "Linked material changed during refresh", 409) from exc
                 guard.check_snapshot()
                 for row in sections["deliveries"]:
                     image = row.get("_image")
@@ -772,6 +805,10 @@ class OverviewSources:
                         for system in roadmap_systems(data, identity, origin):
                             if source_counts.get(identity, 0) >= 6 or len(narrative["systems"]) >= 8:
                                 break
+                            linked = [navigation.hits[identity, href] for href in system.pop("_links", [])
+                                      if (identity, href) in navigation.hits]
+                            if linked:
+                                system["links"] = linked
                             narrative["systems"].append(system)
                             source_counts[identity] = source_counts.get(identity, 0) + 1
                 # Vision entries are scope, not evidence of implementation.
@@ -803,6 +840,7 @@ class OverviewSources:
                         row["image"] = None
             self.model = model
             self._rows, self._revision, self._review_inventory, self._media = rows, digest, inventory, media
+            self._media_parents = navigation.media_parents
             diagnostics = diagnostics + review_diagnostics
             if not snapshot["complete"]:
                 diagnostics.append({"code": "incomplete", "message": "Structured source coverage is incomplete"})
@@ -828,7 +866,32 @@ class OverviewSources:
         except (WorkflowError, WorkflowReadError, OSError, ValueError) as exc:
             raise SourceError(getattr(exc, "code", "read_failed"), str(exc), getattr(exc, "status", 409)) from exc
 
+    def evidence(self, identity: str, revision: str, *, binary=False):
+        guard = self.check_revision(revision)
+        row, expected = self._rows.get(identity, ({}, None))
+        if row.get("kind") != "evidence" or binary != (row.get("mediaKind") in ("image", "video")):
+            raise SourceError("not_found", "Unknown evidence target", 404)
+        try:
+            raw = evidence_bytes(guard, self.root, row["path"])
+            if content_revision(raw) != expected:
+                raise SourceError("revision_conflict", "Evidence has changed since the snapshot", 409)
+            parent = self._media_parents.get(identity)
+            if parent:
+                document, version = self._rows[parent]
+                if content_revision(evidence_bytes(guard, self.root, document["path"])) != version:
+                    raise SourceError("revision_conflict", "Referenced media has a different parent document", 409)
+            self.model.check_snapshot()
+            guard.check_snapshot()
+            if binary:
+                return raw, row["mime"]
+            text = raw.decode("utf-8-sig")
+            return {**row, "text": text, "source_revision": expected}
+        except (WorkflowError, WorkflowReadError, ValueError, OSError) as exc:
+            raise SourceError("revision_conflict", "The evidence is no longer available", 409) from exc
+
     def media(self, identity: str, revision: str):
+        if self._rows.get(identity, ({},))[0].get("kind") == "evidence":
+            return self.evidence(identity, revision, binary=True)
         guard = self.check_revision(revision)
         if identity not in self._media:
             raise SourceError("not_found", "Unknown overview image", 404)
@@ -858,6 +921,8 @@ class OverviewSources:
         if id not in self._rows:
             raise SourceError("not_found", "Unknown overview source", 404)
         row, expected = self._rows[id]
+        if row["kind"] == "evidence":
+            return self.evidence(id, revision)
         try:
             guard = self.model._project()
             path = guard.path(row["path"], self.root)
