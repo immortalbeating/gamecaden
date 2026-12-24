@@ -1,5 +1,11 @@
 # Local Project Overview
 
+### Reading plans and work
+
+**This round** shows the stated goal, the next step and work directly linked from that step or the current report. Link to the original Task or Epic document in a Next step / 下一步 paragraph. A Current stage / 当前阶段 heading above a goal can give it context. Related siblings and arbitrary open records stay in the full work list. An unambiguous lone active item may still provide context when there is no goal or report. An excerpt quotes a bounded portion of the original. It cannot change a record's status.
+
+The Outcomes view combines checked goal conditions and recorded outcomes with their gaps. Planned work, explicitly flagged feedback, all open work and closed records have separate filters. Counts refer to Tasks and Epics in the loaded snapshot. Plans remain available across filters. Readable, unstructured sources appear in the coverage note and on the relevant page. Invalid or unavailable sources still have an in-page diagnostic.
+
 The home page distinguishes an explicit objective from ongoing work. When an adopted roadmap or development plan has one unambiguous `In progress` line under `Current progress`, it can supply a progress note. The same applies to `进行中` under `当前推进与欠项`. Multiple active tracks remain separate. Review actions use the selected language and offer a direct link if the new tab cannot open.
 
 The optional overview reads an adopted workspace, the original project records, and retained delivery reports. Design, plans and work, assets, issues and feedback, and deliveries have separate pages. Open a row to read its original source. Refresh collects a new snapshot and checks source bytes, collection membership, and pending operations before publication. It publishes the source model, reports, and tool state together. A failed refresh leaves the last successful snapshot available, with its original time. Opening a row or tool checks the relevant current bindings again.

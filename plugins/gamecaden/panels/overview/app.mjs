@@ -8,6 +8,13 @@ const deliveryWords = {
 };
 const homeWords = {
   en: {
+    priority:'This round', unclosed:'Open records', outcomes:'Outcomes', later:'Planned', closed:'Closed',
+    unlinked:'No active work is explicitly linked to this round.', plans:'Plans', otherWork:'Other open records',
+    epic:'Work group', task:'Task', cancelled:'Cancelled', nextConditions:'Remaining goal conditions',
+    excerpt:'Source excerpt', focusHint:'Work linked to this round or its next step', sourceNote:'Source coverage',
+    taskCount:'Tasks', epicCount:'Work groups', planCount:'Plans', completedCriteria:'Met goal conditions',
+    noFeedback:'No active work explicitly marked as awaiting feedback.', noOutcomes:'No recorded outcomes in these sources.',
+    noCriteria:'See the plan for other conditions.', unclosedHint:'Open records include planned work and outstanding acceptance.',
     participantLink:'Hint-free playtest link', comparison:'Comparison build',
     unbound:'Report build unconfirmed', invalidBinding:'Check the play build in the report header.',
     reportBuild:'Report build', registeredBuild:'Registered build',
@@ -32,6 +39,13 @@ const homeWords = {
     met: 'Met', outstanding: 'Pending', toTry: 'To experience'
   },
   'zh-CN': {
+    priority:'本轮重点', unclosed:'未结记录', outcomes:'已有成果', later:'后续安排', closed:'已关闭',
+    unlinked:'尚无明确关联本轮的活动记录。', plans:'计划原文', otherWork:'其他未结记录',
+    epic:'工作组', task:'任务', cancelled:'已取消', nextConditions:'未满足的目标条件',
+    excerpt:'原文摘录', focusHint:'关联本轮或下一步的工作', sourceNote:'资料覆盖范围',
+    taskCount:'任务', epicCount:'工作组', planCount:'计划', completedCriteria:'已满足的目标条件',
+    noFeedback:'没有明确标为等待反馈的活动记录。', noOutcomes:'当前来源尚无已记录的成果。',
+    noCriteria:'其余条件请查看原计划。', unclosedHint:'未结记录也包含后续计划和尚待验收的工作。',
     participantLink:'无提示试玩链接', comparison:'对照版本',
     unbound:'报告对应版本未确认', invalidBinding:'请核对报告开头的试玩版本标识。',
     reportBuild:'报告版本', registeredBuild:'登记版本',
@@ -57,7 +71,7 @@ const homeWords = {
   }
 };
 let data, page = 'overview', detail = null, lang = 'en', timer;
-let workFilter = 'all', issueFilter = 'all';
+let workFilter = 'priority', issueFilter = 'all';
 const recoveryWords = {
   en: {
     reconnect:'Reconnect overview', disconnected:'Reconnection needed', retry:'Try again', opening:'Opening',
@@ -801,35 +815,42 @@ function homeItem(parent, title, body, source, state = '', gap = '', plan = '') 
 function awaitingFeedback(row) {
   return ['task','epic'].includes(row.kind) && row.status === 'active' && row.meta?.extensions?.awaiting_feedback === true;
 }
+function workStatus(row) {
+  const key = awaitingFeedback(row) ? 'waitFeedback' : isComplete(row) ? 'closed'
+    : isPlanned(row) ? 'later' : row.status === 'cancelled' ? 'cancelled' : isCurrent(row) ? 'unclosed' : '';
+  const badge = el('span', 'badge work-state', key ? t(key) : display(row.status || t('unknown')));
+  badge.dataset.state = key;
+  badge.title = display(row.status);
+  return badge;
+}
 function workItems(parent, rows, emptyLabel) {
-  if (!rows.length) parent.append(el('p', 'empty', t(emptyLabel)));
+  if (!rows.length && emptyLabel) parent.append(el('p', 'empty', t(emptyLabel)));
   for (const row of rows.slice(0, 4)) {
-    const state = String(row.status || '').toLowerCase();
-    const label = {active: 'phaseActive', in_progress: 'phaseActive', 'in-progress': 'phaseActive',
-      doing: 'phaseActive', planned: 'phaseNext', todo: 'phaseNext', open: 'phaseOpen'}[state];
-    homeItem(parent, row.title, '', row, awaitingFeedback(row) ? t('waitFeedback') : label ? t(label) : display(row.status));
+    const title = [row.meta?.id, row.title].filter(Boolean).join('  ');
+    homeItem(parent, title, '', row);
+    parent.lastElementChild.append(workStatus(row));
   }
 }
-function overview(main) {
+function workContext() {
   const narrative = data.narrative || {};
-  const working = section('work').filter(row => ['task','epic'].includes(row.kind) && isCurrent(row));
-  const underway = working.filter(row => ['active','doing','in_progress','in-progress'].includes(String(row.status).toLowerCase()));
-  main.append(el('h1', '', t('projectOverview')));
-  if (narrative.vision?.text) main.append(openingFact(narrative.vision, ''));
-  const activeReport = reportFor(currentTarget() || tool('review').find(item => item.current) || {});
-  const boundWork = activeReport && working.find(row => row.meta?.id === activeReport.group);
-  const related = boundWork && working.filter(row => row === boundWork ||
-    row.meta?.id === boundWork.meta?.epic || row.meta?.epic === boundWork.meta?.id);
-  const ordered = related?.length
-    ? [boundWork, ...related.filter(row => row !== boundWork)].filter(isCurrent)
-    : [...underway, ...working.filter(row => !underway.includes(row))];
-  // A lone survivor of an incomplete scan or an unrelated delivery cannot establish the goal.
+  const rows = section('work').filter(row => ['task','epic'].includes(row.kind));
+  const plans = section('work').filter(row => ['roadmap','development-plan'].includes(row.kind));
+  const open = rows.filter(isCurrent);
+  const underway = open.filter(row => !isPlanned(row) && !awaitingFeedback(row));
+  const report = reportFor(currentTarget() || tool('review').find(item => item.current) || {});
+  const bound = report?.group ? rows.filter(row => row.meta?.id === report.group) : [];
+  const boundWork = bound.length === 1 && underway.includes(bound[0]) ? bound[0] : null;
   const uncertain = data.diagnostics?.some(issue => !['incomplete', 'unsupported_format'].includes(issue.code)
     || issue.category === 'unreadable');
-  const currentWork = boundWork || (!activeReport && !uncertain && underway.length === 1
-    && !awaitingFeedback(underway[0]) ? underway[0] : null);
-  const objective = narrative.objective || (currentWork && {text: currentWork.title, source_id: currentWork.id})
-    || narrative.progress;
+  const single = !report && !uncertain && !narrative.parallel_tracks && open.length === 1 && underway.length === 1 ? underway[0] : null;
+  const current = boundWork || (!narrative.objective && !narrative.progress && single);
+  const objective = narrative.objective || narrative.progress || (current && {text:current.title, source_id:current.id});
+  const related = (objective?.work_ids || []).map(id => underway.find(row => row.id === id)).filter(Boolean);
+  // An arbitrary open task or a sibling sharing the same Epic is not today's work.
+  const focus = [...new Set([current, ...related].filter(Boolean))];
+  return {narrative, rows, plans, open, focus, objective, waiting:open.filter(awaitingFeedback)};
+}
+function goalSummary(main, objective, narrative) {
   if (objective?.text) {
     const line = el('div', 'objective-line');
     line.append(openingFact(objective, t(narrative.objective ? 'objective' : 'active')));
@@ -847,12 +868,25 @@ function overview(main) {
       }
       line.append(conditions);
     }
+    if (objective.next?.text) {
+      const next = el('div','next-step');
+      const source = factSource(objective.next);
+      next.append(el('strong','', t('next')), el('span','',objective.next.text));
+      if (source) next.append(button(t('source')+' ›', () => showSource(source), 'link'));
+      line.append(next);
+    }
     main.append(line);
   } else {
     const missing = el('p', 'muted', t('noObjective') + ' ');
-    missing.append(button(t('work') + ' ›', () => navigate('work'), 'link'));
+    if (page !== 'work') missing.append(button(t('work') + ' ›', () => navigate('work'), 'link'));
     main.append(missing);
   }
+}
+function overview(main) {
+  const {narrative, objective, focus, open, waiting} = workContext();
+  main.append(el('h1', '', objective?.stage || t('projectOverview')));
+  if (narrative.vision?.text) main.append(openingFact(narrative.vision, ''));
+  goalSummary(main, objective, narrative);
   delivery(main);
   const cols = el('div','columns'), left = el('section'), right = el('section');
   heading(left,t('scope'),'design');
@@ -864,27 +898,112 @@ function overview(main) {
     homeItem(left, system.title, system.text, factSource(system), label, system.gap, system.plan);
   }
   if (!narrative.systems?.length && !narrative.assessment?.length) left.append(el('p', 'empty', t('scopeEmpty')));
-  heading(right,t('active'),'work');
-  const waiting = ordered.filter(awaitingFeedback);
-  if (waiting.length < ordered.length || !waiting.length) workItems(right, ordered.filter(row => !awaitingFeedback(row)), 'activeEmpty');
+  heading(right,t('priority'),'work');
+  workItems(right, focus);
+  if (!focus.length && !objective?.next) right.append(el('p','empty',t(open.length ? 'unlinked' : 'activeEmpty')));
+  goalChecklist(right, objective, false);
   if (waiting.length) {
     const group = el('details', 'waiting-work');
     group.append(el('summary', '', t('waitFeedback') + ' · ' + waiting.length));
-    workItems(group, waiting, 'activeEmpty');
+    workItems(group, waiting);
+    if (waiting.length > 4) group.append(workLink('waitFeedback', waiting.length));
     right.append(group);
   }
-  if (objective?.next?.text) homeItem(right, t('next'), objective.next.text, factSource(objective.next));
+  const remaining = open.filter(row => !focus.includes(row) && !waiting.includes(row));
+  if (remaining.length) right.append(workLink('unclosed', open.length));
   const attention = el('div','details');
   heading(attention,t('attention'),'issues');
-  workItems(attention,section('issues').filter(row => !isComplete(row)), 'issuesEmpty');
+  workItems(attention,section('issues').filter(isCurrent), 'issuesEmpty');
   right.append(attention); cols.append(left,right); main.append(cols);
 }
+function isPlanned(row) { return ['planned','todo'].includes(String(row.status).toLowerCase()); }
 function isCurrent(row) { return ['open','active','in_progress','in-progress','doing','planned','todo','pending'].includes(String(row.status || '').toLowerCase()); }
 function isComplete(row) { return ['closed','complete','completed','done'].includes(String(row.status || '').toLowerCase()); }
-function filters(parent, selected, options, change) {
+function workLink(filter, count) {
+  return button(t(filter)+' · '+count+' ›', () => { workFilter=filter; navigate('work'); }, 'link work-link');
+}
+function goalChecklist(parent, goal, checked) {
+  const items = goal?.conditions?.filter(item => item.checked === checked) || [];
+  const total = checked ? goal?.conditions_met : goal?.condition_count - goal?.conditions_met;
+  if (!items.length && !total) return;
+  parent.append(el('h3', 'criteria-heading', t(checked ? 'completedCriteria' : 'nextConditions')));
+  const list = el('ul','criteria-list');
+  for (const item of items) list.append(el('li','',item.text));
+  if (items.length) parent.append(list);
+  if (total > items.length) {
+    const source = factSource(goal);
+    const note = el('p','muted',t('noCriteria')+' ');
+    if (source) note.append(button(t('source')+' ›',()=>showSource(source),'link'));
+    parent.append(note);
+  }
+}
+function workList(main, rows) {
+  const list = el('div', 'list work-list');
+  if (!rows.length) list.append(el('p','empty',t('empty')));
+  for (const row of rows) {
+    const item = el('div','row work-row');
+    item.dataset.identity = JSON.stringify(['work', row.id]);
+    const identity = el('div','work-identity');
+    identity.append(el('strong','',row.meta?.id || t(row.kind)));
+    identity.append(el('small','muted', [t(row.kind),row.meta?.epic].filter(Boolean).join(' · ')));
+    const body = el('div','work-body');
+    body.append(el('strong','',row.title));
+    if (row.excerpt) {
+      const note = el('p','',row.excerpt);
+      note.prepend(el('small','excerpt-label', t('excerpt')+' · '));
+      body.append(note);
+    }
+    item.append(identity, body, workStatus(row), button(t('source')+' ›',()=>showSource(row),'link'));
+    list.append(item);
+  }
+  main.append(list);
+}
+function workPage(main) {
+  const {rows, plans, open, waiting, narrative, focus, objective} = workContext();
+  if (objective?.stage) main.append(el('h2','stage-heading',objective.stage));
+  goalSummary(main,objective,narrative);
+  if (plans.length) {
+    const links = el('div','plan-links');
+    links.append(el('strong','',t('plans')));
+    for (const row of plans) links.append(button(row.title+' ›',()=>showSource(row),'link'));
+    main.append(links);
+  }
+  const subsets = {priority:focus, waitFeedback:waiting, later:open.filter(isPlanned),
+    unclosed:open, closed:rows.filter(isComplete), all:rows};
+  filters(main,workFilter,['priority','outcomes','waitFeedback','later','unclosed','closed','all'],
+    value => workFilter=value,subsets);
+  if (workFilter === 'outcomes') {
+    goalChecklist(main, objective, true);
+    for (const fact of narrative.assessment || []) main.append(openingFact(fact,t('assessment')));
+    const records = (narrative.systems || []).filter(system => system.kind === 'record');
+    for (const row of records) homeItem(main,row.title,row.text,factSource(row),t('outcomeRecord'),row.gap,row.plan);
+    if (!records.length && !narrative.assessment?.length && !objective?.conditions_met)
+      main.append(el('p','empty',t('noOutcomes')));
+    return;
+  }
+  const showing = subsets[workFilter];
+  if (workFilter === 'priority') {
+    goalChecklist(main, objective, false);
+    if (showing.length) main.append(el('h3','criteria-heading',t('focusHint')));
+    else { main.append(el('p','empty',t('unlinked'))); return; }
+  } else if (workFilter === 'waitFeedback' && !waiting.length) {
+    main.append(el('p','empty',t('noFeedback'))); return;
+  } else {
+    if (workFilter === 'unclosed') main.append(el('p','muted',t('unclosedHint')));
+    main.append(el('p','work-counts', [t('taskCount')+' '+showing.filter(row=>row.kind==='task').length,
+      t('epicCount')+' '+showing.filter(row=>row.kind==='epic').length].join('  ·  ')));
+  }
+  workList(main,showing);
+}
+function filters(parent, selected, options, change, subsets = {}) {
   const bar = el('div','filters');
   for (const value of options) {
     const control = button(t(value), () => { change(value); const state = interactionSnapshot(); render(); restoreInteraction(state); });
+    if (subsets[value]) {
+      control.setAttribute('aria-label',t(value));
+      control.append(el('span','filter-total',' '+subsets[value].length));
+    }
+    control.dataset.identity = 'filter-'+value;
     control.setAttribute('aria-pressed', String(selected === value)); bar.append(control);
   }
   parent.append(bar);
@@ -920,10 +1039,12 @@ function sourceDiagnostics(main) {
       (source.meta?.readable ? originals : unavailable).add(source);
     } else other.push(issue);
   }
-  const box = el('details','diagnostic');
+  // A readable external document limits structured coverage only. Keep real failures prominent.
+  const limited = originals.size && !unavailable.size && other.every(issue => issue.code === 'incomplete');
+  const box = el('details',limited ? 'coverage-note' : 'diagnostic');
   const invalid = other.filter(issue => issue.code === 'invalid_record');
   const omitted = invalid.length ? ' · ' + t('invalidRecords') + ' ' + invalid.length : '';
-  box.append(el('summary', '', t('diagnostics') + omitted));
+  box.append(el('summary', '', limited ? t('sourceNote') + ' · ' + originals.size : t('diagnostics') + omitted));
   if (unavailable.size) {
     box.append(el('strong', '', t('sourceUnavailable')), originalSourceList(unavailable));
   }
@@ -946,7 +1067,8 @@ function sourceDiagnostics(main) {
     if (issue.record_id) line.append(button(t('source') + ' ›', () => showSource({id: issue.record_id}), 'link'));
     box.append(line);
   }
-  main.append(box);
+  if (limited && page !== 'assets') $('#coverage').append(box);
+  else main.append(box);
 }
 function assetsPage(main) {
   const ledgers = originalLedgers(), assets = section('assets');
@@ -1142,6 +1264,7 @@ function render() {
   $('#notice [data-launch-feedback]')?.remove();
   renderChrome();
   const main = $('#main'); main.replaceChildren();
+  $('#coverage').replaceChildren();
   if (detail?.type === 'source') return sourceView(main,detail.row);
   if (detail?.type === 'asset') return assetView(main,detail.row);
   if (detail?.type === 'delivery') return deliveryView(main,detail.row);
@@ -1150,8 +1273,7 @@ function render() {
   if (page === 'overview') return overview(main);
   main.append(el('h1','',t(page)));
   if (page === 'work') {
-    filters(main,workFilter,['open','complete','all'],value => workFilter=value);
-    list(main,section('work').filter(row => workFilter === 'all' || (workFilter === 'complete' ? isComplete(row) : isCurrent(row))));
+    workPage(main);
   } else if (page === 'issues') {
     filters(main,issueFilter,['all','recorded','drafts'],value => issueFilter=value);
     if (issueFilter !== 'drafts') list(main,section('issues'));

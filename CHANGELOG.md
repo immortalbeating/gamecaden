@@ -2,6 +2,11 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## 0.8.1-dev.1 (unreleased)
+
+- Surface the current phase, next step and explicitly linked work. Separate recorded outcomes, planned work, pending feedback, open records and closure.
+- Keep original plans in reach and distinguish readable external sources from missing or invalid records.
+
 ## v0.8.0 — 2026-12-24
 
 - Optionally keep the overview and current review running after the browser closes. Start, inspect, restart or stop the session from the overview entry. A prepared change of current round releases the previous round to its usual idle timeout. Historical links and drafts keep their original addresses.

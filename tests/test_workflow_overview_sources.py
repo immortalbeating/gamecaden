@@ -273,6 +273,50 @@ class OverviewSourcesTests(unittest.TestCase):
         second.write_text("# Review\n<!-- gamecaden:overview-image -->\n[Outside](../../../../../../outside.png)\n[Remote](https://example.com/a.png)\n", encoding="utf-8")
         self.assertIsNone(next(row for row in self.adapter.summary()["sections"]["deliveries"] if row["meta"]["round"] == "r2")["image"])
 
+    def test_round_references_use_only_visible_exact_registered_paths(self):
+        roadmap = self.root / "game-workflow/roadmap.md"
+        roadmap.write_text(
+            "# Plan\n## History\n### Current goal\nAn old goal.\n### Next step\n[Old](tasks/T-001-copy.md)\n"
+            "## Current stage · M3\n### Current goal\nTest a crossing.\n"
+            "### Next step\nSee <!-- [old](tasks/T-001-copy.md) --> `[code](tasks/T-001-copy.md)`\n"
+            "[input](tasks/T-002-feedback.md#acceptance-ab), "
+            "[again](./tasks/T-002-feedback.md), [remote](https://example.com/tasks/T-001-copy.md) "
+            "and [unknown](archive/T-001-copy.md).\n", encoding="utf-8")
+        summary = self.adapter.summary()
+        objective = summary["narrative"]["objective"]
+        self.assertEqual((objective["stage"], objective["text"]), ("M3", "Test a crossing."))
+        work = {row["meta"].get("id"): row for row in summary["sections"]["work"]}
+        self.assertEqual(objective["work_ids"], [work["T-002"]["id"]])
+        self.assertNotIn("_links", objective)
+        self.assertIn("B 尚需检查", work["T-002"]["excerpt"])
+        self.assertEqual(work["T-002"]["status"], "active")
+
+    def test_current_stage_scopes_next_links_without_hiding_game_titles(self):
+        path = self.root / "game-workflow/roadmap.md"
+        original = ("# Historical strategy game\n## S1\n### Next step\n[Old](tasks/T-001-copy.md)\n"
+                    "## 当前阶段 · 历史展馆\n### 当前目标\n检查门厅。\n"
+                    "### 下一步\n请看 [门厅](tasks/T-002-feedback.md)。\n"
+                    "## Later\n### Next step\nDo not combine this work.\n")
+        path.write_text(original, encoding="utf-8")
+        goal = self.adapter.summary()["narrative"]["objective"]
+        self.assertEqual(goal["stage"], "历史展馆")
+        self.assertEqual(goal["next"]["text"], "请看 门厅。")
+        path.write_text(original + "## Current phase: Forest\n### Current goal\nExplore the path.\n",
+                        encoding="utf-8")
+        ambiguous = self.adapter.summary()["narrative"]
+        self.assertIsNone(ambiguous["objective"])
+        self.assertTrue(ambiguous["parallel_tracks"])
+
+    def test_work_excerpt_is_bounded_and_does_not_promote_prose(self):
+        path = self.root / "game-workflow/tasks/T-002-feedback.md"
+        header = path.read_text(encoding="utf-8").split("\n---\n")[0] + "\n---\n"
+        path.write_text(header + "# Test\n## S3 当前安排 · 2025\n已实施，仍需复核。\n"
+                        "## 历史\n### 当前结论\n已关闭。\n" + "x" * 40000, encoding="utf-8")
+        row = next(x for x in self.adapter.summary()["sections"]["work"] if x["meta"].get("id") == "T-002")
+        self.assertEqual(row["excerpt"], "已实施，仍需复核。")
+        self.assertEqual(row["status"], "active")
+        self.assertNotIn("awaiting_feedback", row["meta"].get("extensions", {}))
+
     def test_current_objective_conditions_and_roadmap_evidence(self):
         roadmap = self.root / "game-workflow/roadmap.md"
         roadmap.write_text(

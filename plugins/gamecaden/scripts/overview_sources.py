@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import posixpath
 from pathlib import Path
 import re
 import secrets
@@ -103,9 +104,9 @@ def clean_text(value):
     return " ".join(value.split()).strip()
 
 
-def narrative_lines(data):
+def narrative_lines(data, *, for_goal=False):
     result, section = [], ""
-    for line in source_lines(data):
+    for line in (goal_lines(data) if for_goal else current_lines(data)):
         if re.match(r"^\s*(?:<|>|\||---)", line):
             continue
         if re.match(r"^\s*#{1,6}\s", line):
@@ -120,15 +121,141 @@ def narrative_lines(data):
     return result
 
 
+HISTORICAL = re.compile(
+    r"^(?:历史(?:记录|版本|基线|阶段|里程碑|回顾|资料)?|旧版|示例|已归档|history|examples?|"
+    r"(?:historical|previous|archived)(?: (?:milestones?|goals?|stages?|phases?|versions?|results?|records?))?)"
+    r"(?:$|[\s·:：—-]+(?:$|[·:：—-]|[0-9]))", re.I,
+)
+STAGE = re.compile(r"^(?:current (?:stage|phase|milestone)|当前(?:阶段|里程碑))(?=[\s·:：—-])"
+                   r"[\s·:：—-]+([^\s·:：—-].*)$", re.I)
+LOCAL_LINK = re.compile(r"(?<!!)\[([^\]\n]{1,240})\]\((?:<([^>\n]{1,2048})>|([^\s()]{1,2048}))\)")
+
+
+def current_lines(data):
+    """Skip examples and retired sections, including nested apparent goals."""
+    hidden = 7
+    for line in source_lines(data):
+        heading = re.match(r"^ {0,3}(#{1,6})\s+(.+)$", line)
+        if heading and len(heading[1]) <= hidden:
+            hidden = len(heading[1]) if HISTORICAL.search(clean_text(heading[2])) else 7
+            if hidden != 7:
+                yield "# —"
+        if hidden == 7:
+            yield line
+
+
+def goal_lines(data):
+    """Use the same scope for the heading, checkboxes and next-step links."""
+    lines = list(current_lines(data))
+    start = end = depth = None
+    for index, line in enumerate(lines):
+        heading = re.match(r"^ {0,3}(#{1,6})\s+(.+)$", line)
+        if not heading:
+            continue
+        level, name = len(heading[1]), clean_text(heading[2])
+        if depth is not None and level <= depth and end is None:
+            end = index
+        if STAGE.fullmatch(name):
+            if start is not None:
+                return []  # Several current tracks cannot establish a single priority.
+            start, depth = index, level
+    return lines[start:end]
+
+
+def visible_links(line):
+    """Ignore comments and inline code examples when building navigation."""
+    visible = re.sub(r"<!--.*?(?:-->|$)|\x60+[^\x60]*(?:\x60+|$)", "", line)
+    return LOCAL_LINK.finditer(visible)
+
+
+def local_target(base, link):
+    """Only match a declared document link to a project-relative inventory path."""
+    try:
+        parts = urlsplit(link)
+        name = unquote(parts.path, errors="strict")
+    except (ValueError, UnicodeError):
+        return None
+    if (parts.scheme or parts.netloc or parts.query or not name or name.startswith("/")
+            or any(c in name for c in "\\:\0") or any(ord(c) < 32 for c in name)):
+        return None
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(base), name))
+    if any(part.lower() in {"..", ".git", ".game-workflow-io"} for part in path.split("/")):
+        return None
+    return path
+
+
+def work_excerpt(body):
+    """Display the author's words, never infer a lifecycle or sign-off from prose."""
+    if not body:
+        return None
+    # Bound processing for long working logs. An oversized document keeps its
+    # source action and can declare its summary near the beginning.
+    note = fallback = None
+    section = ""
+    for line in current_lines(body[:32000].encode("utf-8")):
+        if re.match(r"^ {0,3}#{1,6}\s", line):
+            section = clean_text(line)
+            continue
+        if not line.strip() or re.match(r"^\s*(?:<|>|\||---|- \[[ xX]\])", line):
+            continue
+        value = clean_text(line)
+        if not value:
+            continue
+        if len(value) > 180:
+            value = value[:179].rstrip() + "…"
+        if re.search(r"(?:[A-Za-z]:[/\\]|/(?:home|Users)/|\\{2}[\w.-]+\\|\b[0-9a-f]{32,}\b)", value, re.I):
+            continue
+        if re.match(r"^(?:当前结论|当前进展|current (?:status|result|progress))\b", value, re.I):
+            return value
+        label = re.sub(r"^(?:S|M)[- ]?\d+(?:\.\d+)*\s+", "", section, flags=re.I)
+        label = re.split(r"\s*(?:·|—|\s-\s)\s*", label, maxsplit=1)[0]
+        if re.fullmatch(r"当前续接|current continuation", label, re.I):
+            return value
+        if re.fullmatch(r"当前(?:进展|安排|结论|入口|实施与复核)|本轮结果|current (?:progress|status|plan)|(?:current )?results?", label, re.I):
+            note = note or value
+            section = ""
+        if not re.fullmatch(r"[\w\-./\\ ]+", value):
+            fallback = value
+    return note or (fallback if len(body) <= 32000 else None)
+
+
+def link_work(narrative, sections, rows):
+    """Resolve only unique, directly linked Tasks and Epics in the stated next step."""
+    goal = narrative.get("objective")
+    if not goal:
+        return
+    paths = {}
+    for row in sections["work"]:
+        if row["kind"] in ("task", "epic"):
+            paths.setdefault(row["path"], []).append(row["id"])
+    base = rows[goal["source_id"]][0]["path"]
+    selected = []
+    for link in goal.pop("_links", []):
+        matches = paths.get(local_target(base, link), ())
+        if len(matches) == 1 and matches[0] not in selected:
+            selected.append(matches[0])
+    if selected:
+        goal["work_ids"] = selected
+
+
 def objective_details(data, identity):
     section, level, conditions, next_text = None, None, [], None
     total = met = 0
-    for line in source_lines(data):
+    links = []
+    stage = None
+    seen_goal = False
+    for line in goal_lines(data):
         heading = re.match(r"^ {0,3}(#{1,6})\s+(.+?)\s*$", line)
         if heading:
             name = clean_text(heading[2])
             depth = len(heading[1])
+            if match := STAGE.fullmatch(name):
+                stage = match[1][:120]
             if CURRENT_GOAL.fullmatch(name):
+                if seen_goal:
+                    break
+                seen_goal = True
+                next_text, links = None, []
                 section, level = "objective", depth
             elif re.fullmatch(r"next(?: action| step)?|下一步|后续行动", name, re.I):
                 section, level = "next", depth
@@ -147,11 +274,21 @@ def objective_details(data, identity):
                     met += int(checked)
                     if len(conditions) < 8:
                         conditions.append({"text": value[:240], "checked": checked})
-        elif section == "next" and next_text is None:
+        elif section == "next":
             value = clean_text(line)
-            if value and not re.match(r"^\s*(?:<|>|\||---|```|~~~)", line):
+            if not value or re.match(r"^\s*(?:<|>|\||---|\x60{3}|~~~)", line):
+                if next_text is not None:
+                    section = None
+                continue
+            if next_text is None:
                 next_text = {"text": value[:240], "source_id": identity}
-    return {"conditions": conditions, "condition_count": total, "conditions_met": met, "next": next_text}
+            elif len(next_text["text"]) < 240:
+                next_text["text"] = (next_text["text"] + " " + value)[:240]
+            else:
+                continue
+            links.extend(m[2] or m[3] for m in visible_links(line) if len(links) < 20)
+    return {"conditions": conditions, "condition_count": total, "conditions_met": met, "next": next_text,
+            "_links": links, **({"stage": stage} if stage else {})}
 
 
 def roadmap_systems(data, identity, origin="roadmap"):
@@ -165,7 +302,7 @@ def roadmap_systems(data, identity, origin="roadmap"):
             hierarchy[depth] = section
             columns = None
             continue
-        if re.search(r"历史|旧版|示例|history|historical|previous|examples?", " ".join(hierarchy.values()), re.I):
+        if any(HISTORICAL.search(title) for title in hierarchy.values()):
             continue
         if not line.strip().startswith("|"):
             columns = None
@@ -218,7 +355,7 @@ def roadmap_systems(data, identity, origin="roadmap"):
 
 def roadmap_assessment(data, identity):
     active, level, result = False, 0, []
-    for line in source_lines(data):
+    for line in current_lines(data):
         heading = re.match(r"^ {0,3}(#{1,6})\s+(.+)", line)
         if heading:
             depth = len(heading[1])
@@ -436,8 +573,10 @@ class OverviewSources:
     def summary(self):
         try:
             model = WorkflowReadModel(self.root, workspace=self.model.workspace)
-            with model._collect_snapshot() as snapshot:
+            with model._collect_snapshot(include_records=True) as (snapshot, scanned):
                 guard = model._project()
+                work_bodies = {(str(r.path), r.id): r.body for r in scanned if r.kind in ("task", "epic")}
+                excerpt_budget = 2 * 1024 * 1024
                 inventory = self._reviews(guard)
                 reviews, review_diagnostics = inventory
                 sections = {key: [] for key in ("design", "work", "assets", "issues", "deliveries", "external_sources")}
@@ -493,6 +632,13 @@ class OverviewSources:
                     row = {"id": record["key"], "title": record["title"],
                            "status": meta.get("status") or "", "path": Path(record["path"]).relative_to(self.root).as_posix(),
                            "kind": kind, "meta": meta}
+                    if section == "work" and excerpt_budget > 0:
+                        body = work_bodies.get((record["path"], meta.get("id")))
+                        if body:
+                            excerpt_budget -= min(32000, len(body))
+                            excerpt = work_excerpt(body)
+                            if excerpt and excerpt != row["title"]:
+                                row["excerpt"] = excerpt
                     if section == "design" and previews < 128:
                         path = guard.path(row["path"], self.root)
                         if path.suffix.lower() == ".md" and path.stat().st_size <= 256 * 1024:
@@ -500,7 +646,8 @@ class OverviewSources:
                             if content_revision(data) != record["revision"]:
                                 raise SourceError("revision_conflict", "Design source changed during refresh", 409)
                             title, row["summary"] = document_preview(data)
-                            narrative_candidates.append((kind, row["id"], narrative_lines(data), data))
+                            narrative_candidates.append((kind, row["id"], narrative_lines(
+                                data, for_goal=kind in ("roadmap", "development-plan")), data))
                             row["title"] = title or row["title"]
                             previews += 1
                     sections[section].append(row)
@@ -584,6 +731,10 @@ class OverviewSources:
                 digest = content_revision(canonical(material).encode("utf-8"))
                 narrative = {"vision": None, "objective": None, "systems": [], "assessment": []}
                 progress = []
+                if any(sum(bool(STAGE.fullmatch(clean_text(line))) for line in current_lines(body)
+                           if re.match(r"^ {0,3}#{1,6}\s", line)) > 1
+                       for kind, _, _, body in narrative_candidates if kind in ("roadmap", "development-plan")):
+                    narrative["parallel_tracks"] = True
                 narrative_candidates.sort(key=lambda item: {"vision": 0, "spec": 1, "roadmap": 2, "development-plan": 3}.get(item[0], 4))
                 for kind, identity, lines, data in narrative_candidates:
                     for section, value in lines:
@@ -602,9 +753,12 @@ class OverviewSources:
                                   re.match(r"^(?:本轮交付|当前交付|this delivery\b|current delivery\b)", value, re.I)):
                             continue
                         narrative["objective"] = {**item, **objective_details(data, identity)}
+                link_work(narrative, sections, rows)
                 # Preserve an explicit progress note without promoting an active
                 # task, a past milestone, or one of several parallel tracks to a goal.
-                if narrative["objective"] is None and len(progress) == 1:
+                if len(progress) > 1:
+                    narrative["parallel_tracks"] = True
+                if narrative["objective"] is None and len(progress) == 1 and not narrative.get("parallel_tracks"):
                     narrative["progress"] = progress[0]
                 for kind, identity, lines, data in narrative_candidates:
                     if kind == "roadmap":

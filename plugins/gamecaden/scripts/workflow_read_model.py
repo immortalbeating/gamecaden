@@ -163,10 +163,13 @@ class WorkflowReadModel:
         return model
 
     @contextmanager
-    def _collect_snapshot(self):
+    def _collect_snapshot(self, *, include_records=False):
         """On a fresh reader, check once after the derived result is composed."""
         model = self._build_snapshot(validate=False)
-        yield copy.deepcopy(model["data"])
+        snapshot = copy.deepcopy(model["data"])
+        # A derived reader may take bounded excerpts from the same scan, without
+        # exposing payloads on the public list API or reopening every Task.
+        yield (snapshot, model["guard"].records) if include_records else snapshot
         self._check_model(model)
         self._snapshot_model = model
         self._snapshot_guard = model["guard"]

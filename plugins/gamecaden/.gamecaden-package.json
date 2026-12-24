@@ -1,17 +1,17 @@
 {
-  "digest": "57890e19c563286f20d3d7312740966050eed2d1359e4f8e4057523e6afee361",
+  "digest": "7497b4404b78777d03f885220a3349b96cdf39972068922ad8b01d4f324fa021",
   "files": {
     ".claude-plugin/plugin.json": {
-      "sha256": "07f29a0ce32a5307a010540fa41fd86e1f4bd1cd04be9c37ac394439928917d1",
-      "size": 328
+      "sha256": "8773ed6252b3a29796e75ab27e5105a61d13419ecabf05773146c0e276bb61f2",
+      "size": 334
     },
     ".codex-plugin/assets/gamecaden-icon.png": {
       "sha256": "9d67e49be31e95fe8330bde59a02aa2462d3d088f8c74bb7bdaf695bdb2f0ddf",
       "size": 1392298
     },
     ".codex-plugin/plugin.json": {
-      "sha256": "8b4b1c7a0cc34e48cdc03b226d0a897d692a8eb135aaacb319d36f5f87313339",
-      "size": 542
+      "sha256": "bed2f9edc80b0c04a19dd8f34c8809ae52987d8a8a02bcaaec6d2155291437c8",
+      "size": 548
     },
     "INSTALL.md": {
       "sha256": "3b36a7720d74b75dcebee8251ecdefad3f82d24f4befeaa8ef2ef51c1fa78838",
@@ -254,20 +254,20 @@
       "size": 301
     },
     "panels/overview/README.md": {
-      "sha256": "043b871ae259e516bebd8f8a94fc62f6d5e22a94559f64bdb215d8687ddfd958",
-      "size": 21831
+      "sha256": "1c050131f792f40ecd620ee088134f28d347d4a8bb16837d28a86e10a74b1693",
+      "size": 22816
     },
     "panels/overview/app.css": {
-      "sha256": "d6df34a9f5ecfacce8339cc01fff1d23be68eacd1b91da961c32447eb822404f",
-      "size": 13847
+      "sha256": "96b3f913a50cc2294e4da42e8c18af2f5471f45b0b658e2af9743a21cbecd472",
+      "size": 16114
     },
     "panels/overview/app.mjs": {
-      "sha256": "1c98d1b4df7bc508b5b492506e955ebeb0011ab30245698f99151c4f9970d724",
-      "size": 74757
+      "sha256": "7ca604e7f172c76dfef5642ec62811da8d2bb7093557c4aa0a7265c3bef33f95",
+      "size": 81790
     },
     "panels/overview/index.html": {
-      "sha256": "8ed49acddd255da7acac2047f9feb1b2a467684a87265455cc76d101985db4f0",
-      "size": 4779
+      "sha256": "c675ec0ececbf215e0e648d6d1167fe020c8d2e7c838297da2d8b9b1918c31fb",
+      "size": 4809
     },
     "panels/overview/playtest.html": {
       "sha256": "7e6723ec0fc7e854f51154b3be35e35f26226d5da8855b8be6bb35f8b2ef357c",
@@ -414,8 +414,8 @@
       "size": 23207
     },
     "plugin.json": {
-      "sha256": "36cd2c051066e7d78a77002b8531f3d28cf11d2d2d3f36dcf462de937827b011",
-      "size": 340
+      "sha256": "63ab857b293de28da4d29d3c739a469b94ddc1fb6d44ddfa4fb79ec72e8d1f63",
+      "size": 346
     },
     "profiles/README.md": {
       "sha256": "da97efd8a18d1edc63b94aba982bfae3c18069a6bd6ee2a4b586508f893fbcae",
@@ -530,8 +530,8 @@
       "size": 6470
     },
     "scripts/overview_sources.py": {
-      "sha256": "d2bc7e8d3d2f1fd153a1c1ec4f178f2d715b55aa0ff44139d9f282e93ea4460a",
-      "size": 41467
+      "sha256": "a6d544cd774b48c3f6da85aefe18e57de240cbb235fdf528c9912e5cb1a65be5",
+      "size": 48532
     },
     "scripts/requirements.txt": {
       "sha256": "11b2a74047560f68ffd8dbb229e654b6363c38b88222b3fbed499c2397395164",
@@ -570,8 +570,8 @@
       "size": 31746
     },
     "scripts/workflow_read_model.py": {
-      "sha256": "ca83c45535cbf08b810ce0c034e451a7f3f1ecfc4f6e199b4bb3c8d15ae30c70",
-      "size": 14635
+      "sha256": "c4b286d7793959147eaa749622e7c38a122a327a1846516f917ad1e7d4b8c75f",
+      "size": 14905
     },
     "scripts/workflow_relations.py": {
       "sha256": "f3c9fa1e0f407ab9752dd74967b265e432b1571273ecc4fc42cf75bfddd1b5e2",
@@ -904,5 +904,5 @@
   },
   "format_version": 1,
   "name": "gamecaden",
-  "version": "0.8.0"
+  "version": "0.8.1-dev.1"
 }
