@@ -665,6 +665,8 @@ function startApp(model, t, manifestSha, boundLink) {
         loadImage(url).then(image => {
           if (ui.thumbs.get(url) !== thumbnail) return;
           thumbnail.src = image.src;
+          thumbnail.width = image.width;
+          thumbnail.height = image.height;
           repaint();
         }).catch(() => {
           if (ui.thumbs.get(url) !== thumbnail) return;
@@ -682,9 +684,13 @@ function startApp(model, t, manifestSha, boundLink) {
     const src = ['sprite', 'image'].includes(m.kind) ? thumbSource(m.url) : m.poster ? thumbSource(m.poster) : '';
     if (['sprite', 'image'].includes(m.kind) && !src) return ui.thumbs.get(m.url)?.failed
       ? `<div class="thumb" title="${esc(t.mediaFailed)}">${icon('info')}</div>` : '<div class="thumb"></div>';
-    if (m.kind === 'sprite' && m.width && m.height) {
-      const s = 40 / Math.max(m.frameWidth, m.frameHeight);
-      return `<div class="thumb"><div class="sheet" style="background-image:url(&quot;${esc(src)}&quot;);background-size:${m.width * s}px ${m.height * s}px;width:${m.frameWidth * s}px;height:${m.frameHeight * s}px"></div></div>`;
+    const decoded = ui.thumbs.get(m.url);
+    if (m.kind === 'sprite' && decoded &&
+        [m.frameWidth, m.frameHeight, m.frameCount].every(n => Number.isSafeInteger(n) && n > 0) &&
+        m.frameWidth <= decoded.width && m.frameHeight <= decoded.height &&
+        m.frameCount <= Math.floor(decoded.width / m.frameWidth) * Math.floor(decoded.height / m.frameHeight)) {
+      const scale = Math.max(m.frameWidth, m.frameHeight);
+      return `<div class="thumb"><div class="sheet" style="background-image:url(&quot;${esc(src)}&quot;);background-size:calc(var(--thumb-size) * ${decoded.width / scale}) calc(var(--thumb-size) * ${decoded.height / scale});width:calc(var(--thumb-size) * ${m.frameWidth / scale});height:calc(var(--thumb-size) * ${m.frameHeight / scale})"></div></div>`;
     }
     if (m.kind === 'sprite' || m.kind === 'image') return `<div class="thumb"><img src="${esc(src)}" alt=""></div>`;
     if (m.kind === 'layers') return `<div class="thumb">${m.layers.map(l => { const source = thumbSource(l.url); return source ? `<img class="stack" src="${esc(source)}" alt="">` : ''; }).join('')}</div>`;
@@ -2200,6 +2206,20 @@ function startApp(model, t, manifestSha, boundLink) {
     if (location.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(location.hostname)) return;
     try {
       const response = await fetch(`/api/review-rounds?manifestSha256=${encodeURIComponent(manifestSha)}`, { cache: 'no-store' });
+      if (response.status === 409) {
+        const reason = await response.json();
+        if (reason?.error === 'review_incompatible') {
+          const row = $('.round-switch', app);
+          const status = $('.round-switch-status', row);
+          const {overview, review:client} = reason.versions || {};
+          status.textContent = [t.clientMismatch, overview && t.overviewLabel+' '+overview,
+            client && t.clientLabel+' '+client].filter(Boolean).join(' · ');
+          row.replaceChildren(status);
+          row.hidden = false;
+          app.classList.add('has-rounds');
+        }
+        return;
+      }
       if (!response.ok) return;
       const value = await response.json();
       const rounds = value.rounds;

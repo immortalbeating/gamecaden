@@ -22,6 +22,16 @@ Each launched build offers a feedback action beside its own play control. This a
 
 For a local Web build whose service stops when idle, its project adapter can call the project's existing noninteractive launcher on a verified play request. Check the registered target, local service identity and port ownership, start or reuse that service, then verify the served build ID before returning the URL. Opening the overview and checking a snapshot should work independently of that service. Exercise cold start, reuse and an occupied port when adopting this arrangement.
 
+### Browsing assets
+
+An available registered review with media candidates adds an on-demand catalog on Assets. The overview lists the number of review items, groups and versions or views. A catalog can include reference material and historical comparisons. These counts describe the registered materials only. They do not establish outstanding decisions, approval or in-game use. Questions without media stay in Review.
+
+Choose a group or media type, search item and version labels or IDs, and switch between a grid and a list. Select a version to open that exact item in the independent review tool. Returning to the catalog keeps filters, the page and version choice in the current tab. Entries sharing a prepared manifest and client use one catalog. Select earlier registrations separately. Original ledgers remain available, including readable external documents that have no structured adapter. Explicit asset and candidate bindings can link a version back to its native ledger entry.
+
+The overview uses local PNG, JPEG and WebP files whose hashes are present and checked. It samples one frame for animation thumbnails. Other material opens in the review tool. The host loads previews on demand from verified manifest members, using project-scoped version handles rather than accepting file paths. When registration changes, refresh the snapshot and choose again. Opening Assets never starts a review service.
+
+The tools area identifies a review prepared with a different or unknown toolkit. An unpinned entry can still open a compatible older client. A pinned mismatch blocks opening. To update a stock client, follow the [client refresh procedure](../../INSTALL.md#pinned-project-entry) with the previous package. Preserve local customizations, ports and review bindings. Merely opening a panel does not modify the client.
+
 ### Source scope and refresh cost
 
 Roadmap milestones may have a planned outcome, a recorded judgment with outstanding conditions, or a separate overall assessment. The overview preserves those distinctions and links back to the source. Registered external files are grouped by source instead of counted as structured records. The Assets page links registered original ledgers even when they have no structured asset rows. Opening a supported original text is bounded to 8 MiB and checks its source revision.

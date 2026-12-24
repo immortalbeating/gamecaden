@@ -25,6 +25,7 @@ import webbrowser
 
 import gamecaden_project as project_tools
 import review_entry
+import overview_catalog
 from overview_panels import Endpoint, ReviewHeartbeat, current_review, inspect_panels
 from overview_actions import (ActionError, CURRENT_PLATFORM, NO_WINDOW, OverviewActions, bounded_bytes,
                               checked, loopback_port_available, project_path, read_targets, report_path)
@@ -35,7 +36,8 @@ from workflow_storage import atomic_write, file_revision
 PANEL = Path(__file__).resolve().parents[1] / "panels" / "overview"
 ENTRY_SCHEMA = "gamecaden.overview-entry.v1"
 CONFIG = "overview-entry.json"
-STATIC = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"),
+STATIC = {"/catalog.mjs": ("catalog.mjs", "text/javascript"),
+          "/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"),
           "/app.mjs": ("app.mjs", "text/javascript"), "/playtest": ("playtest.html", "text/html"),
           "/playtest.mjs": ("playtest.mjs", "text/javascript")}
 ENTRY_ERRORS = (ActionError, SourceError, WorkflowError, OSError, ValueError, KeyError, TypeError)
@@ -266,7 +268,15 @@ class OverviewSession:
         checked(sources.root == self.entry.root, "The workspace belongs to another project.")
         model = sources.summary()
         reports = {row["path"]: row for row in model["sections"]["deliveries"]}
-        tools = self.actions.describe(reports)
+        manifests = {}
+        tools = self.actions.describe(reports, manifests=manifests)
+        catalog = overview_catalog.Catalog(self.entry.root, self.media_secret)
+        for target, declaration in zip(tools["review"], self.actions.targets["review"]):
+            if target["status"] != "ready":
+                continue
+            review = manifests[declaration["entry"], declaration["manifest_sha256"]]
+            target["catalog"] = overview_catalog.summary(declaration, review)
+            target["clientMismatch"] = bool(self.entry.toolkit and review.config.get("toolkit") != self.entry.toolkit)
         binding = [os.path.normcase(str(self.entry.root)), model["project"]["id"]]
         project = {**model["project"], "key": hashlib.sha256(encode(binding)).hexdigest()}
         for target in tools["play"]:
@@ -279,6 +289,7 @@ class OverviewSession:
         self.entry.check_revision()
         self.sources = sources
         self.snapshot = snapshot
+        self.library = catalog
         self.reports = reports
         return self.snapshot
 
@@ -293,7 +304,30 @@ class OverviewSession:
 
     def media(self, identity, revision_id):
         self.check_snapshot(revision_id)
+        if identity.startswith("review-"):
+            selection = self.library.selection(identity[7:])
+            report = self.reports.get(selection.target.get("report"))
+            if report:
+                self.sources.read(report["id"], revision_id)
+            else:
+                self.sources.check_revision(revision_id)
+            result = self.library.preview(identity[7:])
+            self.entry.check_revision()
+            return result
         return self.sources.media(identity, revision_id)
+
+    def catalog(self, identity, revision_id):
+        self.check_snapshot(revision_id)
+        public = next((row for row in self.snapshot["tools"]["review"] if row["id"] == identity), None)
+        checked(public and public.get("catalog"), "Review catalog unavailable.", "target_missing", 404)
+        target = next(row for row in self.actions.targets["review"] if row["id"] == identity)
+        self.actions.check_report("review", target, self.reports)
+        review = self.actions.load_review(target)
+        checked(overview_catalog.summary(target, review) == public["catalog"],
+                "Refresh the overview to use this catalog.", "review_changed")
+        self.sources.check_revision(revision_id)
+        self.entry.check_revision()
+        return self.library.read(target, review)
 
     def playtest(self, key):
         """Give a participant just enough to request the normal, revision-checked launch."""
@@ -303,7 +337,7 @@ class OverviewSession:
         return {"language": snapshot["language"], "id": target["id"],
                 "revision": snapshot["revision"], "token": self.token}
 
-    def launch(self, tool, identity, revision_id):
+    def launch(self, tool, identity, revision_id, *, selection=None):
         self.check_snapshot(revision_id)
         group = "graph" if tool == "graph-refresh" else tool
         row = next((row for row in self.actions.targets.get(group, []) if row["id"] == identity), None)
@@ -311,6 +345,13 @@ class OverviewSession:
             self.sources.read(self.reports[row["report"]]["id"], revision_id)
         elif row:
             self.sources.check_revision(revision_id)
+        if selection is not None:
+            checked(tool == "review" and row, "Select a registered review.", "invalid_request", 400)
+            candidate = self.library.selection(selection, identity)
+            self.actions.check_report("review", row, self.reports)
+            self.library.check_selection(candidate)
+            self.entry.check_revision()
+            return self.actions.review(row, selection=candidate)
         return self.actions.launch(tool, identity, self.reports)
 
 
@@ -389,11 +430,12 @@ class OverviewHandler(review_entry.PanelHandler):
                             "Provide an image ID and snapshot revision.", "invalid_request", 400)
                     data, mime = session.media(values["id"][0], values["revision"][0])
                     return self.reply(200, data, mime)
-                if parsed.path == "/api/source":
+                if parsed.path in ("/api/catalog", "/api/source"):
                     values = parse_qs(parsed.query, max_num_fields=2, strict_parsing=True)
                     checked(set(values) == {"id", "revision"} and all(len(item) == 1 for item in values.values()),
                             "Provide a source ID and snapshot revision.", "invalid_request", 400)
-                    return self.json(session.source(values["id"][0], values["revision"][0]))
+                    read = session.catalog if parsed.path == "/api/catalog" else session.source
+                    return self.json(read(values["id"][0], values["revision"][0]))
             return self.error(ActionError("not_found", "The route is unavailable.", 404))
         except ENTRY_ERRORS as exc:
             return self.error(exc)
@@ -414,10 +456,13 @@ class OverviewHandler(review_entry.PanelHandler):
             with session.lock:
                 if self.path == "/api/refresh" and not value:
                     return self.json(session.refresh())
-                if self.path == "/api/launch" and set(value) == {"tool", "id", "revision"} and all(
-                    isinstance(item, str) for item in value.values()
-                ):
-                    return self.json(session.launch(value["tool"], value["id"], value["revision"]))
+                if self.path == "/api/launch" and all(isinstance(item, str) for item in value.values()):
+                    fields = {"tool", "id", "revision"}
+                    if set(value) == fields:
+                        return self.json(session.launch(value["tool"], value["id"], value["revision"]))
+                    if set(value) == fields | {"selection"} and value["tool"] == "review":
+                        return self.json(session.launch("review", value["id"], value["revision"],
+                                                        selection=value["selection"]))
             return self.error(ActionError("invalid_request", "The action or its fields are invalid.", 400))
         except subprocess.TimeoutExpired:
             return self.error(ActionError("launch_timeout", "The target did not answer in time. Check its native diagnostics."))

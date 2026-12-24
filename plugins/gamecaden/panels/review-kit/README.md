@@ -1,5 +1,9 @@
 # Review kit
 
+When a nearby overview and a registered review have different toolkit stamps, the review shows both available versions and leaves round switching unavailable. The user can still inspect the current materials. A client refresh requires a separate maintenance action.
+
+Animation thumbnails in the queue and version strip use the decoded sheet dimensions and declared frame layout. A valid grid shows one frame even when the manifest omits the full sheet dimensions. The stage keeps the original timing, bounds and pivot.
+
 A static, build-free page for reviewing project content. A project supplies its own manifest and files. Browser checks and exported feedback are review aids; original project records remain authoritative. The former live panel and HTTP host are retired. See [review entry maintenance](../../shared/delivery.md#review-entry-maintenance) for responsibility, source checks and writeback.
 
 When using your own static server, serve the kit's `.mjs` and `.js` files with `Content-Type: text/javascript`. The prepared review service sets this header independently of the host's file associations.

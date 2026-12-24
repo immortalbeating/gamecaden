@@ -8,6 +8,12 @@ const deliveryWords = {
 };
 const homeWords = {
   en: {
+    catalog:'Review materials', catalogLoading:'Reading registered versions…', catalogChanged:'Refresh the snapshot to check the current review registration.',
+    catalogOnly:'Original ledger available. Its entries are not indexed here.', nativeAssets:'Ledger entries',
+    noCatalog:'No review catalog is linked. Browse the registered sources below.', itemCount:'review items',
+    reviewMismatch:'Review client differs from the overview. Preview a client refresh before updating.',
+    clientBlocked:'The review client does not match this project binding. Refresh the prepared client.',
+    client:'Review client', differentBuild:'Different client build', unconfirmedUse:'Selection alone does not confirm in-game use.',
     priority:'This round', unclosed:'Open records', outcomes:'Outcomes', later:'Planned', closed:'Closed',
     unlinked:'No active work is explicitly linked to this round.', plans:'Plans', otherWork:'Other open records',
     epic:'Work group', task:'Task', cancelled:'Cancelled', nextConditions:'Remaining goal conditions',
@@ -39,6 +45,11 @@ const homeWords = {
     met: 'Met', outstanding: 'Pending', toTry: 'To experience'
   },
   'zh-CN': {
+    catalog:'审阅材料', catalogLoading:'正在读取登记版本…', catalogChanged:'请更新摘要并核对当前审阅入口。',
+    catalogOnly:'采用台账可读原文，尚未建立条目索引。', nativeAssets:'资产台账条目',
+    noCatalog:'尚未关联审阅目录，可查看已登记的原始资料。', itemCount:'个审阅项',
+    reviewMismatch:'审阅客户端与总览版本不一致。更新前请先预检客户端。', clientBlocked:'审阅客户端与项目绑定不一致，请更新已准备的客户端。',
+    client:'审阅客户端', differentBuild:'客户端构建不同', unconfirmedUse:'指定用途仍需通过实际游戏确认使用情况。',
     priority:'本轮重点', unclosed:'未结记录', outcomes:'已有成果', later:'后续安排', closed:'已关闭',
     unlinked:'尚无明确关联本轮的活动记录。', plans:'计划原文', otherWork:'其他未结记录',
     epic:'工作组', task:'任务', cancelled:'已取消', nextConditions:'未满足的目标条件',
@@ -200,6 +211,7 @@ function recovery(error) {
     revision_conflict:'sourceChanged', content_changed:'sourceChanged', metadata_changed:'sourceChanged',
     report_missing:'sourceChanged', report_changed:'sourceChanged', target_missing:'sourceChanged'
   };
+  if (error.code === 'review_incompatible') return {text:t('clientBlocked'),action:'refresh'};
   const reason = codes[error.code];
   const session = ['offline','expired','foreign','entryChanged'].includes(reason);
   const snapshot = reason === 'sourceChanged';
@@ -284,6 +296,7 @@ function toolButton(label, kind, target, cls = '') {
   if (kind === 'play' && ['report_build_invalid', 'report_build_mismatch'].includes(target.code)) control.disabled = true;
   control.dataset.toolKey = toolKey(kind, target.id);
   control.dataset.toolAction = kind;
+  if (target.selection) control.dataset.versionKey = target.selection;
   control.dataset.toolFingerprint = target.fingerprint || '';
   return control;
 }
@@ -298,7 +311,8 @@ function clearFailure(key) {
 function placeFailure(key, failure) {
   if (!failure.trigger.isConnected) {
     const controls = [...document.querySelectorAll('[data-tool-action]')].filter(node =>
-      node.dataset.toolKey === key && node.dataset.toolAction === failure.kind);
+      node.dataset.toolKey === key && node.dataset.toolAction === failure.kind &&
+      node.dataset.versionKey === failure.target.selection);
     const next = controls.find(node => Boolean(node.closest('aside')) === failure.inTools) || controls[0];
     if (!next) return;
     failure.trigger = next;
@@ -377,7 +391,8 @@ function back() {
 function nav() {
   const root = $('#nav'); root.replaceChildren();
   for (const key of ['overview','design','work','assets','issues','deliveries']) {
-    const hasAdditional = (key === 'issues' && projectDrafts().length) || (key === 'assets' && originalLedgers().length);
+    const hasAdditional = (key === 'issues' && projectDrafts().length) ||
+      (key === 'assets' && (originalLedgers().length || catalogTargets().length || tool('review').some(x=>x.status==='unavailable')));
     if (key !== 'overview' && key !== page && !section(key).length && !hasAdditional) continue;
     const item = button(t(key), () => navigate(key));
     if (page === key) item.setAttribute('aria-current', 'page');
@@ -431,6 +446,7 @@ function renderTools() {
         option.dataset.identity = JSON.stringify(['review', target.id, target.fingerprint]);
         if (target.current) option.append(el('small', 'badge', t('currentRound')));
         picker.append(option);
+        clientNote(picker, target);
       }
       root.append(picker);
       continue;
@@ -455,10 +471,24 @@ function renderTools() {
     const entry = el('div', 'tool-entry');
     entry.append(item);
     if (key === 'graph') entry.append(graphFacts(preferred));
+    if (key === 'review') clientNote(entry, preferred);
     root.append(entry);
   }
 }
+function clientNote(entry,target) {
+  if (!target.clientMismatch && target.code !== 'review_incompatible') return;
+  const conflict = el('details','client-note');
+  const version=target.catalog?.version, overview=data.toolkit?.version;
+  const label=version && version===overview ? t('differentBuild')+' · '+version :
+    t('client')+' '+(version || t('unknown'))+' ≠ '+t('overview')+' '+(overview || t('unknown'));
+  conflict.append(el('summary','',label),
+    el('p','',t(target.code==='review_incompatible' ? 'clientBlocked':'reviewMismatch')));
+  entry.append(conflict);
+}
 function targetStatus(target) {
+  if (target.code === 'review_incompatible') return t('clientBlocked');
+  if (target.code === 'review_changed' || target.code === 'review_missing') return t('reviewChanged');
+  if (target.catalog?.count) return target.catalog.count+' '+t('itemCount');
   if (target.code === 'report_build_mismatch') {
     return `${t('reportBuild')} ${target.reportBuild} ≠ ${t('registeredBuild')} ${target.baseline}`;
   }
@@ -526,7 +556,7 @@ async function launch(kind, target, trigger) {
         } catch { /* Some browser hosts restrict access to their new tab. */ }
       }
     }
-    const result = await request('/api/launch', {method:'POST', headers:{'Content-Type':'application/json','X-Gamecaden-Token':data.token}, body:JSON.stringify({tool:kind,id:target.id,revision:data.revision})});
+    const result = await request('/api/launch', {method:'POST', headers:{'Content-Type':'application/json','X-Gamecaden-Token':data.token}, body:JSON.stringify({tool:kind,id:target.id,revision:data.revision,selection:target.selection})});
     if (data.token !== sessionToken || data.project?.key !== launchProjectKey ||
         !tool(group).some(row => row.id === target.id && row.fingerprint === target.fingerprint)) {
       if (reserved && !reserved.closed) reserved.close();
@@ -1070,11 +1100,89 @@ function sourceDiagnostics(main) {
   if (limited && page !== 'assets') $('#coverage').append(box);
   else main.append(box);
 }
+const catalogViews = new Map();
+let catalogTarget = '';
+function catalogTargets() {
+  const targets = tool('review').filter(row=>row.catalog?.count && row.status==='ready');
+  const unique = new Map();
+  for (const target of targets) {
+    if (target.current || !unique.has(target.catalog.key)) unique.set(target.catalog.key,target);
+  }
+  return [...unique.values()].sort((a,b)=>Number(Boolean(b.current))-Number(Boolean(a.current)));
+}
+function openAsset(row) {
+  detail={type:'asset',row};
+  render(); $('#main').focus();
+}
+async function openCatalog(container,target) {
+  const current = data;
+  const key = target.catalog.key;
+  let state = catalogViews.get(key);
+  if (!state) {
+    state={mode:'grid', query:'', group:'',kind:'',start:0,item:'',version:'',chosen:new Map()};
+    catalogViews.set(key,state);
+  }
+  const active = ()=>current===data && container.isConnected && page==='assets';
+  try {
+    const [{showCatalog}, catalog] = await Promise.all([
+      import('./catalog.mjs'), request('/api/catalog?'+new URLSearchParams({id:target.id,revision:current.revision}))]);
+    if (!active()) return;
+    if (catalog.key !== key || catalog.clientRevision !== target.catalog.clientRevision) throw Object.assign(new Error(t('catalogChanged')),{code:'review_changed'});
+    showCatalog(container,catalog,{state,target,el,button,lang,toolButton,revision:current.revision,
+      linkedAsset(item,candidate) {
+        const entries = tool('review').filter(x=>x.asset && x.catalog?.key===key && x.item===item && x.candidate===candidate);
+        const rows = section('assets').filter(row=>entries.some(e=>e.asset===row.meta?.id) &&
+          row.meta?.candidates?.some(c=>c.id===candidate));
+        if (rows.length===1) return {title:rows[0].title,open:()=>openAsset(rows[0])};
+      }});
+    restoreFailures();
+  } catch (error) {
+    if (!active()) return;
+    const issue=recovery(error);
+    rememberConnection(issue);
+    container.replaceChildren(el('p','diagnostic', issue.action==='retry' ? t('catalogChanged') : issue.text),
+      button(t('refresh'),()=>refreshSnapshot(),'link'));
+  }
+}
 function assetsPage(main) {
-  const ledgers = originalLedgers(), assets = section('assets');
-  if (assets.length || !ledgers.length) list(main, assets, 0, row => {detail={type:'asset',row}; render(); $('#main').focus();});
+  const ledgers = originalLedgers(), assets = section('assets'), catalogs = catalogTargets();
+  if (catalogs.length) {
+    const target = catalogTarget ? catalogs.find(row=>row.catalog.key===catalogTarget) : catalogs[0];
+    const head=el('div','catalog-head');
+    head.append(el('h2','',t('catalog')));
+    if (catalogs.length>1 || !target) {
+      const select=el('select');
+      select.setAttribute('aria-label',t('chooseReview'));
+      if (!target) select.append(new Option(t('chooseReview'),''));
+      for (const item of catalogs) {
+        const label=[item.title,item.current ? t('currentRound') : item.report || item.id].filter(Boolean).join(' · ');
+        select.append(new Option(label,item.catalog.key));
+      }
+      select.value=target?.catalog.key || '';
+      select.addEventListener('change',()=>{ catalogTarget=select.value; render(); $('#main .catalog-head select')?.focus(); });
+      head.append(select);
+    } else head.append(el('span','muted',target.catalog.title));
+    const region=el('section','catalog',t('catalogLoading'));
+    main.append(head,region);
+    if (target) {
+      catalogTarget = target.catalog.key;
+      openCatalog(region,target);
+    } else region.replaceChildren(el('p','diagnostic',t('reviewChanged')));
+  } else if (ledgers.length) {
+    main.append(el('p','muted',t('noCatalog')));
+  }
+  const failures = new Set(tool('review').filter(x=>x.status==='unavailable').map(target=>
+    target.title+' · '+(target.code==='review_incompatible' ? t('clientBlocked') : t('reviewChanged'))));
+  for (const error of failures) main.append(el('p','diagnostic',error));
+  if (assets.length) {
+    heading(main,t('nativeAssets'));
+    list(main,assets.map(row=>({...row,summary:[row.meta?.id,row.meta?.purpose,
+      t('candidates')+' '+(row.meta?.candidates?.length || 0),
+      t('uses')+' '+(row.meta?.selected_uses?.length || 0)].filter(Boolean).join(' · ')})),0,openAsset);
+  } else if (!ledgers.length && !catalogs.length && !tool('review').length) main.append(el('p','empty',t('empty')));
   if (ledgers.length) {
     heading(main, t('originalLedgers'));
+    if (ledgers.some(row=>row.meta.readable)) main.append(el('p','muted',t('catalogOnly')));
     main.append(originalSourceList(ledgers));
   }
 }
@@ -1088,14 +1196,21 @@ function assetView(main,row) {
   if (!candidates.length) main.append(el('p','empty',t('empty')));
   for (const candidate of candidates) {
     const box = el('div','version'); box.append(el('strong','',candidate.id || t('unknown')));
-    for (const value of [candidate.version, candidate.manifest]) if (value) box.append(el('p','muted',display(value)));
+    for (const value of [candidate.version?.value, candidate.manifest?.path || candidate.manifest?.id])
+      if (value) box.append(el('p','muted',value));
     for (const entry of tool('review').filter(x => meta.id && candidate.id && x.asset === meta.id && x.candidate === candidate.id)) box.append(toolButton(`${t('review')} · ${entry.title || entry.id}`, 'review', entry));
     main.append(box);
   }
   heading(main,t('uses'));
   const uses = Array.isArray(meta.selected_uses) ? meta.selected_uses : [];
   if (!uses.length) main.append(el('p','empty',t('empty')));
-  for (const use of uses) main.append(el('p','version',display(use)));
+  if (uses.length) main.append(el('p','muted',t('unconfirmedUse')));
+  for (const use of uses) {
+    const item=el('div','version');
+    item.append(el('strong','',[use.purpose || use.use_id,use.candidate_id].filter(Boolean).join(' · ')),
+      el('p','muted',[use.runtime_id,use.consumer,use.baseline].filter(Boolean).join(' · ')));
+    main.append(item);
+  }
 }
 function deliveryView(main,row) {
   main.append(button('← '+t('back'),back,'link'),el('h1','',row.title || row.id),el('p','muted',display(row.path)));

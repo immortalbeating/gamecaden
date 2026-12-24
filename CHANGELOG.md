@@ -2,6 +2,11 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## 0.8.2-dev.1 (unreleased)
+
+- Browse registered review materials from Assets, filter groups and media, preview verified local images and open an exact version. Keep adopted ledgers and review counts distinct.
+- Surface prepared review client mismatches. Use decoded sprite dimensions in queue and version thumbnails.
+
 ## 0.8.1-dev.1 (unreleased)
 
 - Surface the current phase, next step and explicitly linked work. Separate recorded outcomes, planned work, pending feedback, open records and closure.

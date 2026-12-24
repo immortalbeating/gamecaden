@@ -1040,7 +1040,11 @@ def serve(entry, expected=None):
                     query = urllib.parse.parse_qs(parsed.query)
                     if len(query.get('manifestSha256', [])) != 1:
                         raise ValueError('missing review manifest')
-                    view = registered_rounds(root, entry, query['manifestSha256'][0])[0]
+                    try:
+                        view = registered_rounds(root, entry, query['manifestSha256'][0])[0]
+                    except ReviewToolkitMismatch as exc:
+                        self.send_json({'error': 'review_incompatible', 'versions': exc.versions}, 409)
+                        return
                     self.send_json({**view, 'token': token})
                     return
                 if self.path == '/api/round-feedback':
@@ -1169,6 +1173,14 @@ def registered_path(root, relative):
     return root / relative
 
 
+class ReviewToolkitMismatch(ValueError):
+    def __init__(self, overview, review):
+        super().__init__('The overview and review were prepared by different toolkits.')
+        self.versions = {name: value.get('version', '')[:64] for name, value in
+                         (('overview', overview), ('review', review))
+                         if isinstance(value, dict) and isinstance(value.get('version'), str)}
+
+
 def registered_rounds(root, entry, manifest_sha):
     """Use a nearby prepared overview, without discovering other project folders."""
     source = bounded_project_file(root, entry / MANIFEST, 8 * 1024 * 1024)
@@ -1221,7 +1233,7 @@ def registered_rounds(root, entry, manifest_sha):
         current_config = bounded_project_file(root, entry / CONFIG, 65536)
         current = json.loads(current_config)
         if current.get('toolkit') and prepared.get('toolkit') and current['toolkit'] != prepared['toolkit']:
-            raise ValueError('The overview and review were prepared by different toolkits.')
+            raise ReviewToolkitMismatch(prepared['toolkit'], current['toolkit'])
         cycles = review_cycles(json.loads(source), current, manifest_sha)
         revision = digest(config + b'\0' + raw + b'\0' + source + b'\0' + current_config)
         view = {'selected': selected['id'], 'revision': revision, 'rounds': choices}

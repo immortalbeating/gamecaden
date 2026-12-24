@@ -93,6 +93,85 @@ class WorkspaceBrowser(unittest.TestCase):
         page.set_viewport_size({"width": 360, "height": 640})
         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
+    def test_catalog_search_versions_and_exact_review_handoff(self):
+        import subprocess
+        import time
+        import review_entry
+        from test_workflow_overview_catalog import register_catalog
+        from playwright.sync_api import expect
+        entry = register_catalog(self.root, self.targets, older=True)
+        service = subprocess.Popen([sys.executable, "-B", str(entry / "review_entry.py"), "serve", "--entry", str(entry)],
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.addCleanup(service.wait, 5)
+        self.addCleanup(service.terminate)
+        config, _, sha = review_entry.read_config(entry)
+        deadline = time.monotonic() + 8
+        while not review_entry.health(config, sha):
+            if time.monotonic() >= deadline:
+                self.fail("Review fixture failed to start")
+            time.sleep(.05)
+        page = self.open_panel(page_name="assets")
+        expect(page.locator(".catalog-head select")).to_have_count(0)
+        expect(page.locator(".catalog-item")).to_have_count(2)
+        expect(page.locator(".catalog-item").first).to_contain_text("Landing sign")
+        page.locator(".catalog-preview img").first.evaluate("(img) => img.decode()")
+        page.get_by_role("button", name="List", exact=True).click()
+        search = page.get_by_role("searchbox")
+        search.fill("unknown")
+        expect(page.locator(".catalog-count")).to_have_text("No matching items.")
+        page.get_by_text("Clear filters").click()
+        page.get_by_label("All groups").select_option("g:cards")
+        expect(page.locator(".catalog-item")).to_have_count(1)
+        search.fill("landing")
+        page.locator(".catalog-item").click()
+        expect(page.locator(".catalog-detail")).to_contain_text("For comparison")
+        expect(page.get_by_text("Ledger record · 受击闪光")).to_be_visible()
+        page.get_by_role("button", name="After", exact=True).click()
+        expect(page.get_by_text("Ledger record · 受击闪光")).to_have_count(0)
+        with page.expect_popup() as opened:
+            page.get_by_role("button", name="Review this version").click()
+        review = opened.value
+        expect(review.locator(".item-title")).to_have_text("Landing sign")
+        expect(review.locator(".version.on")).to_contain_text("After")
+        expect(review.locator(".round-switch-status")).to_contain_text("0.1.0")
+        expect(review.locator(".round-switch select")).to_have_count(0)
+        review.close()
+        page.get_by_role("button", name="‹ Back to catalog").click()
+        expect(search).to_have_value("landing")
+        expect(page.locator(".catalog-item")).to_be_focused()
+        expect(page.locator(".as-list")).to_be_visible()
+        page.locator(".catalog-item").click()
+        expect(page.get_by_role("button", name="After", exact=True)).to_have_attribute("aria-pressed", "true")
+        page.set_viewport_size({"width": 360, "height": 670})
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        with page.expect_response(lambda response: "/api/catalog?" in response.url):
+            page.get_by_role("button", name="Refresh snapshot").click()
+        expect(page.get_by_role("button", name="After", exact=True)).to_have_attribute("aria-pressed", "true")
+        (entry / review_entry.MANIFEST).write_bytes((entry / review_entry.MANIFEST).read_bytes() + b" ")
+        page.get_by_role("button", name="Review this version").click()
+        expect(page.locator(".catalog-detail .tool-feedback")).to_contain_text("changed")
+
+    def test_review_only_sources_have_a_catalog_and_label_old_clients(self):
+        from test_workflow_overview_catalog import register_catalog
+        from playwright.sync_api import expect
+        import yaml
+        source = self.wf / "workspace.yaml"
+        doc = yaml.safe_load(source.read_text(encoding="utf-8"))
+        doc["sources"] = [s for s in doc["sources"] if s["role"] != "asset-ledger"]
+        source.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        register_catalog(self.root, self.targets, older=True)
+        requests = []
+        page = self.open_panel("zh-CN")
+        page.on("request", lambda req: requests.append(req.url))
+        page.get_by_role("navigation").get_by_text("素材库").click()
+        expect(page.locator(".catalog-item")).to_have_count(2)
+        expect(page.locator(".client-note").first).to_contain_text("0.1.0")
+        page.get_by_role("combobox", name="全部类型").select_option("data")
+        page.locator(".catalog-item").click()
+        expect(page.get_by_role("button", name="打开参考资料")).to_be_visible()
+        self.assertEqual(sum("/api/catalog?" in u for u in requests), 1)
+        self.assertFalse(any("/api/launch" in u for u in requests))
+
     def test_multiple_open_items_do_not_imply_priority(self):
         from playwright.sync_api import expect
         page = self.open_panel()

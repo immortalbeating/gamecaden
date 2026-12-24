@@ -1,6 +1,7 @@
 """Resolve explicitly registered overview targets and open their native entries."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import hashlib
 import http.client
 import json
@@ -16,6 +17,16 @@ from urllib.parse import urlencode, urlsplit
 import review_entry
 from workflow_formats import WorkflowError, canonical, json_load
 from workflow_storage import STATE_NAME
+
+
+@dataclass(frozen=True)
+class VerifiedReview:
+    entry: Path
+    config_sha: str
+    config: dict
+    manifest: dict
+    items: dict
+    report: str | None
 
 
 class ActionError(Exception):
@@ -232,9 +243,9 @@ class OverviewActions:
         self.processes = {}
         self.expected_toolkit = None
 
-    def describe(self, reports, *, verify=False, report=None):
+    def describe(self, reports, *, verify=False, report=None, manifests=None):
         result = {}
-        manifests = {}
+        manifests = {} if manifests is None else manifests
         for tool, rows in self.targets.items():
             result[tool] = []
             for row in rows:
@@ -384,14 +395,15 @@ class OverviewActions:
         key = row["entry"], row["manifest_sha256"]
         if key not in manifests:
             manifests[key] = self.load_review(row)
-        entry, config_sha, items, round_report = manifests[key]
+        review = manifests[key]
+        round_report = review.report
         if round_report and "report" in row:
             checked(round_report == row["report"], "The review belongs to another delivery report.", "review_changed")
         if "item" in row:
-            item = items.get(row["item"])
+            item = review.items.get(row["item"])
             checked(item is not None and ("candidate" not in row or row["candidate"] in item),
                     "The registered review item or candidate is unavailable.", "candidate_missing")
-        return entry, config_sha, round_report
+        return review.entry, review.config_sha, round_report
 
     def load_review(self, row):
         entry = project_path(self.root, row["entry"])
@@ -421,10 +433,15 @@ class OverviewActions:
             report = project_path(root, binding["report"])
             checked(hashlib.sha256(bounded_bytes(report)).hexdigest() == binding["reportSha256"],
                     "The review report changed after preparation.", "review_changed")
-        return entry, config_sha, items, binding["report"] if binding else None
+        return VerifiedReview(entry, config_sha, config, data, items, binding["report"] if binding else None)
 
-    def review(self, row):
+    def review(self, row, *, selection=None):
+        if selection:
+            checked(row == selection.target, "The review registration changed.", "review_changed")
+            row = {**row, "item": selection.item, "candidate": selection.candidate}
         entry, config_sha, _ = self.review_path(row)
+        if selection:
+            checked(config_sha == selection.config_sha, "The review client changed.", "review_changed")
         result = review_entry.ensure_entry(entry, python=sys.executable, expected_config=config_sha)
         query = urlencode({"manifestSha256": row["manifest_sha256"]})
         fragment = urlencode({key: row[key] for key in ("item", "candidate") if key in row})

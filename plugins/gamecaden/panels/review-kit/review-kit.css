@@ -72,7 +72,7 @@ textarea { width: 100%; min-height: 72px; resize: vertical; padding: 8px 10px; b
 .row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .sub { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
 .row .marks { display: flex; gap: 6px; align-items: center; }
-.thumb { width: 40px; height: 40px; border-radius: 4px; background: #2b2b2b; overflow: hidden; display: grid; place-items: center; color: var(--text-3); position: relative; }
+.thumb { --thumb-size: 40px; width: var(--thumb-size); height: var(--thumb-size); border-radius: 4px; background: #2b2b2b; overflow: hidden; display: grid; place-items: center; color: var(--text-3); position: relative; }
 .thumb img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
 .thumb .sheet { width: 40px; height: 40px; background-repeat: no-repeat; image-rendering: pixelated; }
 .thumb .stack { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -129,7 +129,7 @@ textarea { width: 100%; min-height: 72px; resize: vertical; padding: 8px 10px; b
 .versions { display: flex; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--panel); overflow-x: auto; }
 .version { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--raised); cursor: pointer; white-space: nowrap; }
 .version.on { border-color: var(--accent); }
-.version .thumb { width: 32px; height: 32px; }
+.version .thumb { --thumb-size: 32px; }
 
 .section { padding: 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
 .section h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-2); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
