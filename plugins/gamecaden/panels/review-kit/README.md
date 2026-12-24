@@ -60,6 +60,8 @@ The existing left queue expands in place. Use `topic` for sibling questions, `gr
 
 `batch` is an optional, specific description of the authorized action on a decision topic. It enables a draft preview for matching items of the same type, group, set, topic, batch identity and scope on a prepared round. Use it only when the listed versions, uses and aspects can be decided together. A common filename, set or topic grants no authority. The list excludes hidden items, previously submitted opinions, existing drafts, deferred answers, positionless questions and unverified evidence. Media also require one candidate, a passing bound check and a versioned source. Inspect the named members, uncheck exceptions and confirm to write the remaining drafts. Undo affects local drafts only. Submission rechecks individual items and reports withheld feedback. A deferral is an observation, never an approval. A group action that conflicts with another reviewer needs a fresh review.
 
+The queue counts a completed draft or a submitted answer once, even in a fresh browser. Deferral leaves the question pending. A note by itself answers only an open question. Submitted opinions include notes and deferrals, so their count can overlap the other counts. The top progress indicator tracks the local draft. Receipts never preselect answers or grant approval.
+
 ## Response modes and candidates
 
 For new report questions, place a single-line response marker above the marked table and leave that row's Other options cell blank. IDs are stable machine identifiers; labels and details follow the project language. The [runnable anonymous example](../../examples/v1/response-review/README.md) includes all five modes and a companion manifest.

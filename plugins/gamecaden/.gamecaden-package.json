@@ -1,5 +1,5 @@
 {
-  "digest": "59f013a2f791b5127528b0727e846280f5cc0621fa7eb98471260e13a7caf810",
+  "digest": "57890e19c563286f20d3d7312740966050eed2d1359e4f8e4057523e6afee361",
   "files": {
     ".claude-plugin/plugin.json": {
       "sha256": "07f29a0ce32a5307a010540fa41fd86e1f4bd1cd04be9c37ac394439928917d1",
@@ -278,16 +278,16 @@
       "size": 1804
     },
     "panels/review-kit/README.md": {
-      "sha256": "329e276b6a267696f2b6bfb1ccb14e8fdb2c933148a4766ea91d3e1b27284387",
-      "size": 29950
+      "sha256": "38d48c323b2210b38b47303f920f065d236244f07d897e2a02fb1837100c6d15",
+      "size": 30321
     },
     "panels/review-kit/analysis.mjs": {
       "sha256": "e4947178312e471091f7556031f8092eb7a5c9318ab719d019bad89eb4b8b9c3",
       "size": 26427
     },
     "panels/review-kit/app.mjs": {
-      "sha256": "3b971470305c9ac8712759357a091cd6d39863bac205e382f94c3d57b16574fd",
-      "size": 141010
+      "sha256": "e1bfb48ab274d937246572bc5bc7f857c1a99390b8c73d819f1e44a03c9b6f9f",
+      "size": 141653
     },
     "panels/review-kit/audio-view.mjs": {
       "sha256": "8cb81dd42051f54571b1b8c9c10498932a91b350b4656b2ac943ef338adf4f0d",

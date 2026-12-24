@@ -303,7 +303,8 @@ function startApp(model, t, manifestSha, boundLink) {
   };
 
   let receiver = null, pendingSubmission = null;
-  const receiptMarks = new Map(), roundHistory = new Map();
+  const receiptMarks = new Map(), receiptAnswers = new Set(), roundHistory = new Map();
+  const openQuestions = new Set(items.filter(i => i.question?.response?.mode === 'open').map(i => i.id));
   let visitPrevious = null;
   const app = $('#app');
   app.innerHTML = `
@@ -471,6 +472,9 @@ function startApp(model, t, manifestSha, boundLink) {
     return kind === 'choose' ? 'choice' : kind;
   }
 
+  // A reply survives a browser change. It never populates the draft or grants approval.
+  const hasReply = item => receiptAnswers.has(item.id) || Boolean(decisionOf(item));
+
   function adoptSavedDraft(stored, externalChanges) {
     if (externalChanges) {
       ui.undo = ui.undo.filter(step => step.batch
@@ -594,9 +598,9 @@ function startApp(model, t, manifestSha, boundLink) {
     if (f.status === 'issues') return ['fail', 'warn', 'error'].includes(checkStatus(item));
     const decision = decisionOf(item);
     if (f.status === 'sent') return receiptMarks.has(item.id);
-    if (f.status === 'answered') return Boolean(decision);
+    if (f.status === 'answered') return hasReply(item);
     if (f.status === 'revise') return ['revise', 'adjust', 'mixed'].includes(decision);
-    return f.status === 'open' ? !decision : decision === f.status;
+    return f.status === 'open' ? !hasReply(item) : decision === f.status;
   }
   // Regions are stored in source pixels, so only views that draw the source unchanged accept them.
   const annotatable = media => media.kind !== 'layers' && (media.kind !== 'image' || ['single', 'lit'].includes(viewer.get().mode));
@@ -638,10 +642,10 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function heading(r) {
     const { members, node, depth, top, expanded } = r;
-    const answered = members.reduce((n, item) => n + Boolean(decisionOf(item)), 0);
+    const answered = members.reduce((n, item) => n + hasReply(item), 0);
     const count = members.some(i => i.reviewRequest && ['decision', 'experience', 'recheck'].includes(requestKind(i)))
       ? `${answered}/${members.length}` : members.length;
-    const blocked = members.some(i => i.reviewRequest?.blocks && !decisionOf(i));
+    const blocked = members.some(i => i.reviewRequest?.blocks && !hasReply(i));
     return `<button class="group-head queue-branch" type="button" data-branch="${node.index}" aria-expanded="${expanded}"
         title="${esc(node.label)}" style="top:${top}px;--depth:${depth}">
         <span class="fold-arrow" aria-hidden="true">${expanded ? '▾' : '▸'}</span>
@@ -1381,7 +1385,8 @@ function startApp(model, t, manifestSha, boundLink) {
     const counts = $('.review-counts', app);
     counts.hidden = !(queue.scoped || items.some(i => i.question));
     if (!counts.hidden) {
-      const values = [[copy.waiting, subjects.length - decided], [copy.answered, decided],
+      const answered = subjects.filter(hasReply).length;
+      const values = [[copy.waiting, subjects.length - answered], [copy.answered, answered],
         [copy.sent, receiptMarks.size], [copy.references, items.length - reviewable.length]];
       updateSurface(counts, values.map(([label, n]) => `<span>${esc(label)} <b>${n}</b></span>`).join(''));
     }
@@ -1982,13 +1987,18 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function renderSubmittedFeedback(submissions) {
     receiptMarks.clear();
+    receiptAnswers.clear();
     for (const { feedback, handling } of submissions) {
       for (const entry of feedback?.entries || []) {
         receiptMarks.set(entry.itemId, handling && Object.hasOwn(handling, entry.itemId) ? t.handled : t.submitted);
+        if (entry.deferred) receiptAnswers.delete(entry.itemId);
+        else if (entry.answer || entry.decision || (openQuestions.has(entry.itemId) && entry.note?.trim())) {
+          receiptAnswers.add(entry.itemId);
+        }
       }
     }
     renderTopbar();
-    if (ui.filter.status === 'sent') buildRows(); else paintRows();
+    if (['sent', 'answered', 'open'].includes(ui.filter.status)) buildRows(); else paintRows();
     const history = $('[data-round-history]', app);
     const list = $('ul', history);
     list.replaceChildren();

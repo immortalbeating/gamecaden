@@ -43,9 +43,9 @@ In an adopted project, also try a direct project handoff, a chat-only request, a
 
 ## 0.8.0 release validation — 2026-12-24
 
-With Python 3.12.3 and Node.js 24.16.0 in an isolated Linux checkout, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 349 of 356 core cases, 69 of 70 distribution cases, all 37 JavaScript cases and the independent build comparison. All eight Windows-only cases and three overview graph checks passed separately on Windows with Python 3.14.5. The Windows Chromium run of `python -B -X utf8 scripts/check.py --suite panels` passed all 110 cases without skips.
+With Python 3.12.3 and Node.js 24.16.0 in an isolated Linux checkout, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 349 of 356 core cases, 69 of 70 distribution cases, all 37 JavaScript cases and the independent build comparison. All eight Windows-only cases and three overview graph checks passed separately on Windows with Python 3.14.5. The Windows Chromium run of `python -B -X utf8 scripts/check.py --suite panels` passed all 111 cases without skips.
 
-These checks cover managed sessions, round changes, retained drafts, candidate previews, multiple selection, checklist exceptions, paragraph comments, media ranges and receipt recovery. A temporary installation upgraded from 0.7.2, repeated without change and rolled back to its original package. The packaged example recorded the intended single and multiple choices in a local test receipt. These checks do not establish human approval, game adoption or how a model will classify future requests.
+These checks cover managed sessions, round changes, retained drafts, receipt counts in a fresh browser, candidate previews, multiple selection, checklist exceptions, paragraph comments, media ranges and receipt recovery. A temporary installation upgraded from 0.7.2, repeated without change and rolled back to its original package. The packaged example recorded the intended single and multiple choices in a local test receipt. These checks do not establish human approval, game adoption or how a model will classify future requests.
 
 ## 0.7.0 release validation — 2026-12-23
 

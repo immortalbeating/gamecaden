@@ -187,6 +187,31 @@ class ReviewAnswersBrowser(unittest.TestCase):
         page.wait_for_function("!document.querySelector('[data-act=submit-round]').disabled")
         self.assertEqual(len(self.receiver()['submissions']), 1)
 
+    def test_submitted_replies_in_fresh_browser_do_not_become_drafts(self):
+        page = self.page
+        page.locator('[data-qr-choice=a]').check()
+        self.select('open', '[data-response-host]')
+        page.locator('[data-act=note]').fill('Open response')
+        self.select('confirm', '[data-kind=adjust]')
+        page.locator('[data-act=note]').fill('Note only')
+        self.select('multiple', '[data-qr-choice=b]')
+        page.locator('[data-act=defer]').click()
+        page.locator('[data-act=submit-round]').click()
+        page.wait_for_function("document.querySelector('.round-status').textContent.includes('Submitted')")
+        other = self.browser.new_context()
+        self.addCleanup(other.close)
+        fresh = other.new_page()
+        fresh.goto(self.origin + '/entry/index.html#item=single')
+        fresh.locator('[data-qr-choice=a]').wait_for()
+        fresh.wait_for_function("document.querySelectorAll('.review-counts b')[2]?.textContent === '4'")
+        self.assertEqual(fresh.locator('.review-counts b').all_inner_texts(), ['4', '2', '4', '0'])
+        self.assertEqual(fresh.locator('.progress .count').inner_text(), '0/6')
+        self.assertEqual(fresh.locator('[data-qr-choice]:checked').count(), 0)
+        fresh.locator('[data-value=answered]').click()
+        self.assertEqual(fresh.locator('.queue-count').inner_text(), '2 / 6')
+        fresh.locator('[data-value=open]').click()
+        self.assertEqual(fresh.locator('.queue-count').inner_text(), '4 / 6')
+
     def test_existing_legacy_draft_is_restored_and_submitted(self):
         manifest_bytes = (self.entry / 'review-manifest.json').read_bytes()
         manifest = json.loads(manifest_bytes)
