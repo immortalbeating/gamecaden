@@ -7,6 +7,7 @@ import { checkCandidate, cachedResult, loadImage, fileDigests } from './media.mj
 import { sha256Hex, parsePalette } from './analysis.mjs';
 import { reviewDigest, draftState } from './review-identity.mjs';
 import { renderQuestion } from './question-materials.mjs';
+import { renderResponse, responseSummary, responseProblem } from './question-response.mjs';
 import { batchChoices } from './review-batch.mjs';
 import { createQueue, validateRequest, requestKind, sameBatch } from './review-queue.mjs';
 
@@ -106,7 +107,25 @@ function normalize(manifest, base) {
       return { ...c, media };
     });
     if (!candidates.length && !raw.question) continue;
-    if (raw.question && (candidates.length || typeof raw.question.position !== 'string' || !Array.isArray(raw.question.options) || raw.question.options.some(o => typeof o !== 'string') || typeof raw.question.impact !== 'string')) throw new Error(`Invalid question: ${raw.id}`);
+    if (raw.question && (typeof raw.question.position !== 'string' || !Array.isArray(raw.question.options) || raw.question.options.some(o => typeof o !== 'string') || typeof raw.question.impact !== 'string')) throw new Error(`Invalid question: ${raw.id}`);
+    if (raw.question?.response) {
+      const { mode, choices = [], rows = [], recommended = [], exclusive = [], min = 1,
+        max = mode === 'single' ? 1 : choices?.length } = raw.question.response;
+      const validIds = list => Array.isArray(list) && list.every(x => typeof x?.id === 'string' && x.id.trim() && typeof x.label === 'string' && x.label.trim()) &&
+        new Set(list.map(x => x.id)).size === list.length;
+      if (!['confirm', 'single', 'multiple', 'open', 'checklist'].includes(mode) ||
+          !validIds(choices) || !validIds(rows) || Boolean(choices.length) !== ['single', 'multiple'].includes(mode) ||
+          Boolean(rows.length) !== (mode === 'checklist') ||
+          raw.question.options.length || (mode === 'confirm' && !raw.question.position.trim()) ||
+          choices.some(x => x.candidate !== undefined && !candidateIds.has(x.candidate))) throw Error(`Invalid response: ${raw.id}`);
+      const ids = new Set(choices.map(x => x.id));
+      if ([recommended, exclusive].some(a => !Array.isArray(a) || new Set(a).size !== a.length || a.some(id => !ids.has(id))) ||
+          (choices.length && (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max < min || max > choices.length ||
+            (mode === 'single' && max !== 1) || (min > 1 && choices.length - exclusive.length < min) ||
+            recommended.length > max || (recommended.length > 1 && recommended.some(id => exclusive.includes(id)))))) {
+        throw Error(`Invalid choice limits: ${raw.id}`);
+      }
+    }
     const rawRefs = raw.refs || [];
     if (!Array.isArray(rawRefs) || rawRefs.some(ref => !ref || typeof ref !== 'object' || (ref.primary !== undefined && typeof ref.primary !== 'boolean'))) throw new Error(`Invalid primary reference: ${raw.id}`);
     const selected = rawRefs.filter(ref => ref.primary === true);
@@ -125,7 +144,9 @@ function normalize(manifest, base) {
     items.push({
       ...raw, candidates, index: items.length,
       refs,
-      search: [raw.id, raw.title, raw.subtitle, raw.set, ...(raw.tags || [])].join(' ').toLowerCase()
+      search: [raw.id, raw.title, raw.subtitle, raw.set, ...(raw.tags || []),
+        ...candidates.map(c => c.label), ...(raw.question?.response?.choices || []).map(c => c.label),
+        ...(raw.question?.response?.rows || []).flatMap(r => [r.label, r.before, r.after])].join(' ').toLowerCase()
     });
   }
   // Keep each group contiguous in the queue, in the manifest's group order.
@@ -228,10 +249,11 @@ function syncChildren(parent, next) {
     if (old.localName === 'textarea') {
       if (old.defaultValue !== fresh.defaultValue) old.defaultValue = fresh.defaultValue;
       if (old.value !== fresh.value) old.value = fresh.value;
-    } else if (!old.hasAttribute('data-readout')) {
+    } else if (!old.hasAttribute('data-readout') && !old.hasAttribute('data-response-host')) {
       const selected = old.localName === 'select' && (fresh.dataset.act === 'question-option' || fresh.querySelector('[selected]')) ? fresh.value : null;
       syncChildren(old, fresh);
       if (old.localName === 'input' && old.value !== fresh.value) old.value = fresh.value;
+      if (old.localName === 'input' && old.type === 'radio') old.checked = fresh.checked;
       if (selected !== null && old.value !== selected) old.value = selected;
     }
   }
@@ -239,6 +261,14 @@ function syncChildren(parent, next) {
 
 function startApp(model, t, manifestSha, boundLink) {
   const { review, items } = model;
+  const language = document.documentElement.lang;
+  const copy = language.startsWith('zh')
+    ? { waiting:'待回复', answered:'已作答', sent:'已交意见', references:'仅查阅', adjusted:'同意并调整', materials:'问题与材料',
+        preview:'预览', verify:'校验完整文件', partial:'未完成', choose:'已选方案', rows:'逐项判断', comments:'段落意见',
+        mixed:'逐项有异议', region:'区域', candidateHint:'切换预览不会改变选择。', open:'意见', stale:'当前草稿与材料版本不同，请重新确认。' }
+    : { waiting:'Pending', answered:'Answered', sent:'Submitted', references:'Reference', adjusted:'With changes', materials:'Question & sources',
+        preview:'Preview', verify:'Verify full file', partial:'Incomplete', choose:'Selected', rows:'Row decisions', comments:'Paragraph notes',
+        mixed:'Exceptions', region:'Region', candidateHint:'Switching previews keeps your answer.', open:'Opinion', stale:'Review the current material version before confirming this draft.' };
   const groups = new Map(model.groups.map(g => [g.id, g]));
   const queue = createQueue(items, groups, t.actions);
   const storageKey = `gamecaden.review-kit:${review.id || 'review'}:${review.round ?? ''}`;
@@ -306,15 +336,17 @@ function startApp(model, t, manifestSha, boundLink) {
             <option value="all">${esc(t.actionsTitle)}</option>${queue.categories.map(kind => `<option value="${kind}">${esc(t.actions[kind])} · ${queue.counts.get(kind)}</option>`).join('')}
           </select>` : ''}
           <select class="field" ${!model.groups.length ? 'hidden' : ''} data-act="group" autocomplete="off" aria-label="${esc(t.allGroups)}"><option value="all">${esc(t.allGroups)}</option>${model.groups.map(g => `<option value="${esc(g.id)}">${esc(g.label || g.id)}</option>`).join('')}</select>
-          <div class="seg" data-act="status">${['all', 'open', 'accept', 'revise', 'reject', 'issues', ...(items.some(i => i.reviewPolicy === 'reference') ? ['reference'] : [])].map(s => `<button type="button" data-value="${s}" ${pressed(s === 'all')}>${esc(t['filter' + s[0].toUpperCase() + s.slice(1)])}</button>`).join('')}</div>
+          <div class="seg" data-act="status">${['all', 'open', 'accept', 'revise', 'reject', 'issues', ...(items.some(i => i.reviewPolicy === 'reference') ? ['reference'] : []), ...(items.some(i => i.question) ? ['answered', 'sent'] : [])].map(s => `<button type="button" data-value="${s}" ${pressed(s === 'all')}>${esc(t['filter' + s[0].toUpperCase() + s.slice(1)] || copy[s])}</button>`).join('')}</div>
+          <div class="review-counts" hidden></div>
           <div class="queue-tools"><span class="mono queue-count"></span>
             ${queue.nodes.length ? `<button type="button" class="link-btn" data-act="fold">${esc(t.fold)}</button>` : ''}
-            <button type="button" class="link-btn" data-act="run-all" ${items.some(i => !i.question) ? '' : 'hidden'}>${esc(t.runAllChecks)}</button></div>
+            <button type="button" class="link-btn" data-act="run-all" ${items.some(i => i.candidates.length) ? '' : 'hidden'}>${esc(t.runAllChecks)}</button></div>
         </div>
         <div class="queue-list" tabindex="-1"><div class="spacer-box"></div></div>
         </div>
       </aside>
       <main class="stage-col">
+        <div class="question-heading" hidden></div>
         <div class="viewbar"></div>
         <div class="stage">
           <canvas class="stage-canvas"></canvas>
@@ -377,7 +409,11 @@ function startApp(model, t, manifestSha, boundLink) {
     onAnnotate: rect => {
       const item = ui.current;
       if (!item) return;
-      mutate(item, entry => entry.annotations.push({ ...rect, text: '' }));
+      mutate(item, entry => {
+        if (item.question) (entry.regions ||= []).push({candidateId:candidateOf(item).id, ...rect, text:''});
+        else entry.annotations.push({ ...rect, text: '' });
+      });
+      viewer.annotations(currentAnnotations());
       setAnnotating(false);
       renderInspector();
       renderTimeline();
@@ -392,7 +428,8 @@ function startApp(model, t, manifestSha, boundLink) {
   const videoView = createVideoView(videoViewElement, t, {
     onStamp(stamp) {
       const note = $('[data-act="note"]', inspector);
-      if (!note || note.readOnly) return;
+      if (!note || note.readOnly || note.disabled) return;
+      if (ui.current.question) stamp = `[${candidateOf(ui.current).id}] ${stamp}`;
       note.value = `${note.value}${note.value && !note.value.endsWith('\n') ? '\n' : ''}${stamp} `;
       note.dispatchEvent(new Event('input', { bubbles: true }));
       note.focus();
@@ -419,7 +456,20 @@ function startApp(model, t, manifestSha, boundLink) {
   const isReference = item => item.reviewPolicy === 'reference';
   const reviewable = items.filter(item => !isReference(item));
   const sourceValid = source => source && typeof source.path === 'string' && source.path.trim() && !/[\x00-\x1f]/.test(source.path) && !/^(?:[a-z]:|[\\/])/i.test(source.path) && !source.path.split(/[\\/]/).includes('..') && typeof source.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(source.sha256);
-  const decisionOf = item => { if (isReference(item)) return null; const { entry, stale, pending } = entryState(item); return entry && !stale && !pending ? (item.question ? (entry.answer?.kind === 'revise' ? 'revise' : entry.answer ? 'accept' : null) : entry.decision) : null; };
+  const problemFor = (item, entry) => item.question?.response && entry?.answer
+    ? responseProblem(item, entry.answer, entry.note || '', language) : '';
+  function decisionOf(item) {
+    if (isReference(item)) return null;
+    const { entry, stale, pending } = entryState(item);
+    if (!entry || stale || pending || entry.deferred) return null;
+    if (!item.question) return entry.decision;
+    if (problemFor(item, entry)) return null;
+    if (!entry.answer) return item.question.response?.mode === 'open' && entry.note?.trim() ? 'opinion' : null;
+    const { kind, rows } = entry.answer;
+    if (kind === 'rows') return rows.some(row => row.kind !== 'keep') ? 'mixed' : 'accept';
+    if (kind === 'keep') return 'accept';
+    return kind === 'choose' ? 'choice' : kind;
+  }
 
   function adoptSavedDraft(stored, externalChanges) {
     if (externalChanges) {
@@ -480,7 +530,8 @@ function startApp(model, t, manifestSha, boundLink) {
         : (existing || { answer: null, note: '', manifestSha256: manifestSha });
       if (record) { delete entry.deferred; delete entry.batch; delete entry.batchId; }
       change(entry);
-      if (!entry.answer && !entry.note && !entry.deferred) delete draft.entries[item.id]; else draft.entries[item.id] = entry;
+      if (!entry.answer && !entry.note && !entry.deferred && !entry.comments?.length && !entry.regions?.length) delete draft.entries[item.id]; else draft.entries[item.id] = entry;
+      if (ui.undo.length > 100) ui.undo.shift();
       save(item.id); renderTopbar(); if (ui.filter.status !== 'all') buildRows(); else paintRows(); return;
     }
     if (record) { ui.undo.push({ id: item.id, before: clone(draft.entries[item.id]) }); if (ui.undo.length > 100) ui.undo.shift(); }
@@ -542,12 +593,15 @@ function startApp(model, t, manifestSha, boundLink) {
     if (isReference(item)) return false;
     if (f.status === 'issues') return ['fail', 'warn', 'error'].includes(checkStatus(item));
     const decision = decisionOf(item);
+    if (f.status === 'sent') return receiptMarks.has(item.id);
+    if (f.status === 'answered') return Boolean(decision);
+    if (f.status === 'revise') return ['revise', 'adjust', 'mixed'].includes(decision);
     return f.status === 'open' ? !decision : decision === f.status;
   }
   // Regions are stored in source pixels, so only views that draw the source unchanged accept them.
   const annotatable = media => media.kind !== 'layers' && (media.kind !== 'image' || ['single', 'lit'].includes(viewer.get().mode));
   const checkKey = (item, candidate = candidateOf(item)) => JSON.stringify([item.id, candidate?.id]);
-  const checkStatus = item => item.question ? null : cachedResult(checkKey(item))?.status || null;
+  const checkStatus = item => cachedResult(checkKey(item))?.status || null;
   // A shared dependency refresh can evict another candidate's result. Its old object cannot remain ready.
   const verificationFor = (item, candidate = candidateOf(item)) =>
     candidate?.checkResult && candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
@@ -619,7 +673,7 @@ function startApp(model, t, manifestSha, boundLink) {
     return ui.thumbs.get(url).src;
   }
   function thumb(item, candidate = candidateOf(item)) {
-    if (item.question) return `<div class="thumb">${icon('text')}</div>`;
+    if (item.question && !candidate) return `<div class="thumb">${icon('text')}</div>`;
     const m = candidate.media;
     const src = ['sprite', 'image'].includes(m.kind) ? thumbSource(m.url) : m.poster ? thumbSource(m.poster) : '';
     if (['sprite', 'image'].includes(m.kind) && !src) return ui.thumbs.get(m.url)?.failed
@@ -639,8 +693,12 @@ function startApp(model, t, manifestSha, boundLink) {
     const { entry, stale } = entryState(item);
     const check = checkStatus(item);
     if (entry?.deferred && !stale && !isReference(item)) return `<span class="block-mark">${esc(t.deferred)}</span>`;
-    const questionDecision = item.question && entry?.answer ? `<span class="dot ${entry.answer.kind === 'revise' ? 'revise' : 'accept'}"></span>` : '';
-    if (item.question) return stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : questionDecision;
+    if (item.question) {
+      if (stale) return `<span class="dot ring" title="${esc(t.stale)}"></span>`;
+      const state = decisionOf(item);
+      const label = ({adjust:copy.adjusted, choice:copy.choose, mixed:copy.mixed, opinion:copy.open})[state] || t[state] || copy.partial;
+      return state || entry?.answer ? `<span class="dot ${esc(state || 'ring')}" title="${esc(label)}" aria-label="${esc(label)}"></span>` : '';
+    }
     const decision = isReference(item) ? '' : stale ? `<span class="dot ring" title="${esc(t.stale)}"></span>` : entry?.decision ? `<span class="dot ${entry.decision}" title="${esc(t[entry.decision])}"></span>` : '';
     const checkDot = check && check !== 'pass' && check !== 'info' ? `<span class="dot ${check}" title="${esc(t.checks)}: ${esc(t[check] || check)}"></span>` : '';
     return checkDot + decision;
@@ -713,13 +771,29 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function select(item, resetView = true) {
     ui.current = item;
+    ui.reading = false;
     if (resetView) { ui.compareWith = null; ui.compare = 'off'; setAnnotating(false); }
     reflectSelection(item);
     reveal(item);
     paintRows();
     renderStage();
     renderInspector();
-    if (!item.question) runChecks(item);
+    checkPreview(item);
+  }
+
+  function checkPreview(item) {
+    const candidate = candidateOf(item);
+    if (candidate && !candidate.media.stream) void runChecks(item);
+  }
+
+  function previewCandidate(item, index) {
+    if (ui.current !== item || !item.candidates[index]) return;
+    ui.reading = false;
+    setAnnotating(false);
+    ui.candidate.set(item.id, index);
+    reflectSelection(item);
+    renderStage(); renderInspector(); paintRows();
+    checkPreview(item);
   }
 
   function specFor(item) {
@@ -761,13 +835,17 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   const visual = kind => ['sprite', 'image', 'layers', 'tilemap'].includes(kind);
+  const reading = item => Boolean(item?.question && (!item.candidates.length || (item === ui.current && ui.reading)));
+  const comparisons = (item, candidate) => item.candidates.filter(c => c !== candidate &&
+    visual(c.media.kind) && visual(candidate.media.kind));
   function currentAnnotations() {
     const item = ui.current, { entry, stale } = entryState(item);
+    if (item.question && !stale && !isReference(item)) return (entry?.regions || []).filter(n => n.candidateId === candidateOf(item)?.id);
     return entry && !isReference(item) && !item.question && !stale && entry.candidateId === candidateOf(item)?.id ? entry.annotations : [];
   }
 
   function renderCycle(item) {
-    const element = item.question ? $('.question-view .cycle-context', host) : $('.cycle-context', inspector);
+    const element = reading(item) ? $('.question-view .cycle-context', host) : $('.cycle-context', inspector);
     if (!element) return;
     const link = roundHistory.get(item.id);
     const cycle = item.reviewCycle || link?.cycle;
@@ -788,13 +866,30 @@ function startApp(model, t, manifestSha, boundLink) {
     disposeQuestion?.();
     disposeQuestion = null;
     const item = ui.current, candidate = candidateOf(item);
-    if (item.question) {
+    const heading = $('.question-heading', app);
+    heading.hidden = !item.question || !candidate;
+    if (!heading.hidden) {
+      updateSurface(heading, `<div><strong>${esc(item.title || item.id)}</strong>
+        <small>${esc(ui.reading ? copy.materials : [copy.preview, candidate.label || candidate.id, copy.candidateHint].join(' · '))}</small></div>
+        <button class="btn" data-act="question-view" aria-pressed="${Boolean(ui.reading)}">${esc(ui.reading ? t.candidates : copy.materials)}</button>`, item);
+    }
+    if (reading(item)) {
       ++ui.stageGeneration; audioView.stop(); videoView.stop(); viewer.clear();
       readout.hidden = badge.hidden = message.hidden = true; $('.comparison-labels', stage).hidden = true;
       host.hidden = false;
-      disposeQuestion = renderQuestion(host, item, t, document.documentElement.lang);
+      const {entry, stale} = entryState(item);
+      disposeQuestion = renderQuestion(host, item, t, language, {
+        disabled: !canEdit(item) || stale,
+        comments: stale ? [] : clone(entry?.comments || []),
+        onComments: comments => {
+          if (ui.current !== item || entryState(item).stale) return;
+          mutate(item, draft => { draft.comments = clone(comments); });
+          renderInspector();
+        }
+      });
       renderCycle(item);
-      viewbar.hidden = timeline.hidden = versions.hidden = true; return;
+      viewbar.hidden = timeline.hidden = true;
+      renderVersions(); return;
     }
     const media = candidate.media;
     // Every stage render starts a generation; asynchronous previews only commit if it is still current.
@@ -808,7 +903,8 @@ function startApp(model, t, manifestSha, boundLink) {
     host.hidden = true;
     stage.classList.toggle('annotating', ui.annotating);
     if (visual(media.kind)) {
-      const other = item.candidates.find(c => c.id === ui.compareWith && c !== candidate) || item.candidates.find(c => c !== candidate);
+      const choices = comparisons(item, candidate);
+      const other = choices.find(c => c.id === ui.compareWith) || choices[0];
       // Switching the reviewed candidate must keep the reference distinct from it.
       ui.compareWith = other?.id || null;
       if (!other) ui.compare = 'off';
@@ -846,7 +942,7 @@ function startApp(model, t, manifestSha, boundLink) {
         }).catch(fail);
       } else if (media.kind === 'video') {
         host.replaceChildren(videoViewElement);
-        videoView.show(media).catch(fail);
+        videoView.show(media, candidate.checkResult?.verification).catch(fail);
       } else if (media.kind === 'embed') {
         // A project-supplied preview page (e.g. a skeletal or engine runtime the kit cannot redistribute), same-origin only.
         if (!media.url) { fail(new Error(t.embedOrigin)); return; }
@@ -881,7 +977,7 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function renderViewbar() {
     const item = ui.current, candidate = candidateOf(item);
-    if (item.question) { viewbar.hidden = true; viewbar.replaceChildren(); return; }
+    if (reading(item)) { viewbar.hidden = true; viewbar.replaceChildren(); return; }
     const media = candidate.media, s = viewer.get();
     viewbar.hidden = !visual(media.kind) && !['text', 'model'].includes(media.kind);
     if (viewbar.hidden) { viewbar.replaceChildren(); return; }
@@ -905,7 +1001,7 @@ function startApp(model, t, manifestSha, boundLink) {
       return;
     }
     const sprite = media.kind === 'sprite', image = media.kind === 'image', spec = specFor(item);
-    const others = item.candidates.filter(c => c !== candidate);
+    const others = comparisons(item, candidate);
     const modes = image ? [['single', t.viewSingle],
       ...(spec.tileX || spec.tileY ? [['tile', t.viewTile], ['offset', t.viewOffset]] : []),
       ...(media.normalUrl ? [['lit', t.viewLit]] : []),
@@ -967,7 +1063,7 @@ function startApp(model, t, manifestSha, boundLink) {
   function renderTimeline() {
     const item = ui.current;
     if (!item) return;
-    if (item.question) { timeline.hidden = true; return; }
+    if (reading(item)) { ui.transport = null; timeline.hidden = true; return; }
     const candidate = candidateOf(item), media = candidate.media;
     const frames = media.kind === 'sprite' ? media.frameCount : 0;
     timeline.hidden = frames < 2;
@@ -1022,9 +1118,11 @@ function startApp(model, t, manifestSha, boundLink) {
     versions.hidden = item.candidates.length < 2;
     if (versions.hidden) return;
     const current = candidateOf(item), { entry, stale } = entryState(item);
+    const selected = new Set(!stale && entry?.answer?.kind === 'choice'
+      ? (item.question.response?.choices || []).filter(x => entry.answer.ids.includes(x.id)).map(x => x.candidate) : []);
     updateSurface(versions, `<span class="faint" style="align-self:center">${esc(t.candidates)}</span>` + item.candidates.map((c, i) => `
-      <button type="button" class="version${c === current ? ' on' : ''}" data-candidate="${i}">
-        ${thumb(item, c)}<span>${esc(c.label || c.id)}</span>${entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${entry.decision}"></span>` : ''}
+      <button type="button" class="version${c === current && !reading(item) ? ' on' : ''}" data-candidate="${i}">
+        ${thumb(item, c)}<span>${esc(c.label || c.id)}</span>${selected.has(c.id) ? `<span class="dot choice" title="${esc(copy.choose)}"></span>` : entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${esc(entry.decision)}"></span>` : ''}
       </button>`).join(''), item);
   }
 
@@ -1061,7 +1159,7 @@ function startApp(model, t, manifestSha, boundLink) {
   });
 
   function setAnnotating(on) {
-    if (on && (!ui.current || !canEdit(ui.current))) return;
+    if (on && (!ui.current || reading(ui.current) || !canEdit(ui.current))) return;
     ui.annotating = on;
     viewer.set({ annotating: on });
     // A region binds to the frame on screen, so drawing happens on a paused frame.
@@ -1093,29 +1191,101 @@ function startApp(model, t, manifestSha, boundLink) {
     </div>`;
   }
 
+  function evidenceNotes(item, entry) {
+    return [
+      ...(entry.comments || []).map(c => `${item?.refs?.[c.ref]?.label || copy.comments} · ¶${c.block + 1} “${c.quote}” — ${c.note}`),
+      ...(entry.regions || []).map(r => `${r.candidateId} · ${copy.region} ${r.frame == null ? '' : 'F'+(r.frame+1)} [${r.x},${r.y} ${r.w}×${r.h}] ${r.text}`)
+    ];
+  }
+
+  function answerLabel(item, answer) {
+    if (!answer) return '';
+    if (item?.question?.response) {
+      const label = responseSummary(item, answer, language);
+      if (answer.kind !== 'choice') return label;
+      const versions = item.question.response.choices.filter(c => answer.ids.includes(c.id) && c.candidate)
+        .map(c => item.candidates.find(v => v.id === c.candidate)).filter(Boolean)
+        .map(c => [c.id, (c.media.sha256 || c.source?.sha256)?.slice(0, 12)].filter(Boolean).join(' · '));
+      return versions.length ? `${label} (${versions.join(', ')})` : label;
+    }
+    return answer.option || ({keep:t.questionKeep, revise:t.questionRevise})[answer.kind] || answer.kind;
+  }
+
+  function syncResponse(item, host, entry, disabled) {
+    const key = JSON.stringify([item.id, entry?.answer, disabled]);
+    if (host.responseKey === key) return;
+    host.responseKey = key;
+    renderResponse(host, {item, entry, disabled, language,
+      onAnswer: answer => {
+        if (item !== ui.current || !canEdit(item)) return;
+        host.responseKey = JSON.stringify([item.id, answer, disabled]);
+        mutate(item, draft => { draft.answer = clone(answer); });
+        if (item !== ui.current) return;
+        renderVersions();
+        const actions = $('.question-secondary-actions', inspector);
+        if (actions) actions.outerHTML = secondaryActions(item, canEdit(item) ? '' : 'disabled');
+        showResponseProblem(item);
+      },
+      onPreview: id => previewCandidate(item, item.candidates.findIndex(c => c.id === id))
+    });
+  }
+
+  function showResponseProblem(item) {
+    const field = $('[data-response-problem]', inspector);
+    if (!field) return;
+    field.textContent = problemFor(item, draft.entries[item.id]);
+    field.hidden = !field.textContent;
+  }
+
   function renderQuestionInspector(item) {
     const { entry, stale } = entryState(item);
     const answer = stale ? null : entry?.answer;
     const disabled = matches(item) && !isReference(item) ? '' : 'disabled';
+    const candidate = candidateOf(item), mediaVisible = candidate && !reading(item);
+    const modern = item.question.response;
+    const checks = mediaVisible && cachedResult(checkKey(item));
+    const regions = mediaVisible ? currentAnnotations() : [];
     const options = item.question.options.map((option, index) =>
-      `<option value="${index}" ${answer?.kind === 'choose' && answer.option === option ? 'selected' : ''}>${esc(option)}</option>`).join('');
+      `<label><input type="radio" name="legacy-choice" data-act="question-option" value="${index}" ${disabled}
+        ${answer?.kind === 'choose' && answer.option === option ? 'checked' : ''}><span>${esc(option)}</span></label>`).join('');
     updateSurface(inspector, `
+      ${mediaVisible ? `<section class="section question-context">
+        <div class="cycle-context" hidden></div>
+        ${item.question.position ? `<p>${esc(item.question.position)}</p>` : ''}
+        ${item.question.impact ? `<small>${esc(t.questionImpact)} · ${esc(item.question.impact)}</small>` : ''}
+        ${item.reviewRequest?.blocks ? `<div class="notice">${esc(t.blocks)} · ${esc(item.reviewRequest.blocks)}</div>` : ''}
+      </section>` : ''}
       <section class="section">
-        ${isReference(item) ? `<div class="notice">${esc(t.referenceNotice)}</div>` : stale ? `<div class="notice">${esc(t.stale)}</div>` : ''}
+        ${isReference(item) ? `<div class="notice">${esc(t.referenceNotice)}</div>` : stale ? `<div class="notice">${esc(copy.stale)}
+          <button type="button" class="link-btn" data-act="reconfirm-note" ${disabled}>${language.startsWith('zh') ? '将原备注用于本版，重新作答' : 'Keep note and review this version'}</button></div>` : ''}
         <h3>${esc(t.review)}</h3>
-        <div class="decisions question-decisions">
+        ${modern ? '<div data-response-host></div><div class="notice" role="status" data-response-problem hidden></div>' : `<div class="decisions question-decisions">
           ${item.question.position.trim() ? `<button type="button" class="decision accept" data-answer="keep" ${disabled} ${pressed(answer?.kind === 'keep')}>${esc(t.questionKeep)}</button>` : ''}
           <button type="button" class="decision revise" data-answer="revise" ${disabled} ${pressed(answer?.kind === 'revise')}>${esc(t.questionRevise)}</button>
-        </div>
+        </div>`}
         ${secondaryActions(item, disabled)}
         <p class="question-draft-hint">${esc(t.questionDraftHint)}</p>
-        ${options ? `<label>${esc(t.questionChoose)}<select class="field" data-act="question-option" ${disabled}>
-          <option value="">${esc(t.questionChoosePlaceholder)}</option>${options}</select></label>` : ''}
-        <label>${esc(t.questionNote)}<textarea data-act="note" ${disabled}>${esc(entry?.note || '')}</textarea></label>
+        ${!modern && options ? `<fieldset class="question-alternatives"><legend>${esc(t.questionChoose)}</legend>${options}</fieldset>` : ''}
+        <label>${esc(t.questionNote)}<textarea data-act="note" ${disabled}>\n${esc(entry?.note || '')}</textarea></label>
+        ${!stale && entry?.comments?.length ? `<details class="comment-list"><summary>${esc(copy.comments)} · ${entry.comments.length}</summary>${evidenceNotes(item, {comments: entry.comments}).map(v => `<p>${esc(v)}</p>`).join('')}</details>` : ''}
+        ${regions.length ? `<div class="notes">${regions.map((r,i) => `<div class="note">
+          <button type="button" class="num" data-note="${i}">${i+1}</button>
+          <div><div class="meta">${esc(candidate.id)} · ${esc(r.w)}×${esc(r.h)}</div><textarea maxlength="4096" data-region-text="${i}" ${disabled} placeholder="${esc(t.annotationPlaceholder)}">\n${esc(r.text)}</textarea></div>
+          <button class="icon-btn" type="button" data-region-remove="${i}" ${disabled} title="${esc(t.removeAnnotation)}">${icon('reject')}</button>
+        </div>`).join('')}</div>` : ''}
       </section>
+      ${mediaVisible ? `<section class="section" data-section="checks"><h3>${esc(t.checks)}
+        <button type="button" class="link-btn" data-act="rerun">${candidate.media.stream ? esc(copy.verify) : icon('run')}</button></h3>
+        <div data-checks class="checks"><div class="faint">${esc(t.pending)}</div></div></section>` : ''}
       <section class="section"><h3>${esc(t.generalNote)}</h3>
         <textarea data-act="general" placeholder="${esc(t.generalPlaceholder)}">${esc(draft.general)}</textarea>
       </section>`, item);
+    if (modern) {
+      syncResponse(item, $('[data-response-host]', inspector), stale ? null : entry, !!disabled);
+      showResponseProblem(item);
+    }
+    if (mediaVisible) renderCycle(item);
+    if (checks) renderChecks(checks);
   }
 
   function renderInspector() {
@@ -1173,7 +1343,7 @@ function startApp(model, t, manifestSha, boundLink) {
           </div>`).join('') || `<div class="faint">${esc(ui.compare === 'off' ? t.noAnnotations : t.annotationsCompare)}</div>`}</div>
       </section>` : ''}
       <section class="section" data-section="checks">
-        <h3>${esc(t.checks)}<button type="button" class="link-btn" data-act="rerun">${icon('run')}</button></h3>
+        <h3>${esc(t.checks)}<button type="button" class="link-btn" data-act="rerun">${media.stream ? esc(copy.verify) : icon('run')}</button></h3>
         <div class="checks" data-checks><div class="faint">${esc(t.pending)}</div></div>
       </section>
       <section class="section" data-section="info">
@@ -1208,6 +1378,13 @@ function startApp(model, t, manifestSha, boundLink) {
     const decided = subjects.filter(i => decisionOf(i)).length;
     $('.progress .bar span', app).style.width = `${subjects.length ? (decided / subjects.length) * 100 : 0}%`;
     $('.progress .count', app).textContent = catalogOnly ? String(decided) : `${decided}/${subjects.length}`;
+    const counts = $('.review-counts', app);
+    counts.hidden = !(queue.scoped || items.some(i => i.question));
+    if (!counts.hidden) {
+      const values = [[copy.waiting, subjects.length - decided], [copy.answered, decided],
+        [copy.sent, receiptMarks.size], [copy.references, items.length - reviewable.length]];
+      updateSurface(counts, values.map(([label, n]) => `<span>${esc(label)} <b>${n}</b></span>`).join(''));
+    }
     $('.progress', app).title = `${t.catalogProgress} ${reviewable.filter(i => decisionOf(i)).length}/${reviewable.length} · ${t.allItems} ${items.length}`;
     const state = $('.draft-state', app);
     state.classList.toggle('unavailable', !storageOk || storageConflict);
@@ -1217,14 +1394,58 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   // ---------- export ----------
+  // The answer references choices, not the last previewed candidate. Keep the
+  // submitted order stable even when a reviewer revisits a row or checkbox.
+  function orderedAnswer(item, answer) {
+    if (answer?.kind === 'choice') {
+      const keys = item.question.response.choices.map(c => c.id);
+      return {kind:'choice', ids:[...answer.ids].sort((a,b) => keys.indexOf(a) - keys.indexOf(b))};
+    }
+    if (answer?.kind === 'rows') {
+      const order = new Map(item.question.response.rows.map((r,i) => [r.id,i]));
+      return {kind:'rows', rows:[...answer.rows].sort((a,b) => order.get(a.id)-order.get(b.id))};
+    }
+    return answer;
+  }
+
+  function selectedEvidence(item, entry) {
+    if (!item.question) return item.candidates.filter(c => c.id === entry.candidateId);
+    if (entry.manifestSha256 !== manifestSha || problemFor(item, entry)) return [];
+    const ids = new Set((entry.regions || []).map(r => r.candidateId));
+    if (entry.answer?.kind === 'choice') {
+      for (const choice of item.question.response.choices) {
+        if (choice.candidate && entry.answer.ids.includes(choice.id)) ids.add(choice.candidate);
+      }
+    } else if (entry.answer) return item.candidates;
+    return item.candidates.filter(c => ids.has(c.id));
+  }
+
   function feedback(observations) {
+    const withheld = [];
     const entries = items.flatMap(item => {
       if (isReference(item)) return [];
       const entry = draft.entries[item.id];
       if (!entry) return [];
       const scope = entry.manifestSha256 !== manifestSha ? {} :
         entry.deferred ? { deferred: true } : entry.batch ? { batch: entry.batch, batchId: entry.batchId } : {};
-      if (item.question) return [{ itemId: item.id, ...scope, answer: entry.manifestSha256 === manifestSha ? entry.answer : null, note: entry.note || '' }];
+      if (item.question) {
+        const current = entry.manifestSha256 === manifestSha;
+        const issue = current && problemFor(item, entry);
+        const unavailable = selectedEvidence(item, entry).find(c => {
+          const proof = observations.get(c)?.verification;
+          const inline = ['text','data'].includes(c.media.kind);
+          return !sourceValid(c.source) || !proof || proof.state === 'failed' ||
+            (proof.state !== 'bound' && !(inline && !proof.files.length)) ||
+            proof.files.some(f => !f.expectedSha256);
+        });
+        if (issue || unavailable) {
+          withheld.push(`${item.id} · ${issue || (unavailable.id + ' · ' + t.bindingFailed)}`);
+          return [];
+        }
+        return [{itemId:item.id, ...scope, answer:current ? orderedAnswer(item,entry.answer) : null, note:entry.note || '',
+          ...(current && entry.comments?.length ? {comments:entry.comments} : {}),
+          ...(current && entry.regions?.length ? {regions:entry.regions} : {})}];
+      }
       const candidate = item.candidates.find(c => c.id === entry.candidateId);
       const observation = observations.get(candidate);
       const { stale, pending } = draftState(entry, candidate && (observation || {}), sessionId);
@@ -1235,7 +1456,7 @@ function startApp(model, t, manifestSha, boundLink) {
         annotations: entry.annotations.map(n => ({ frame: n.frame ?? null, x: n.x, y: n.y, w: n.w, h: n.h, text: n.text })),
         checks: observation?.status || null, stale: stale || pending, updatedAt: entry.updatedAt }];
     });
-    return { schema: FEEDBACK_SCHEMA, review: { id: review.id, title: review.title, round: review.round ?? null, baseline: review.baseline || null },
+    return { schema: FEEDBACK_SCHEMA, ...(withheld.length ? {withheld} : {}), review: { id: review.id, title: review.title, round: review.round ?? null, baseline: review.baseline || null },
       manifestSha256: manifestSha, exportedAt: new Date().toISOString(), storage: 'browser-draft', writtenBack: false, general: draft.general, entries };
   }
 
@@ -1265,7 +1486,17 @@ function startApp(model, t, manifestSha, boundLink) {
     section(t.exportPending, data.entries.filter(e => e.verification.state === 'pending'));
     section(t.exportFailed, data.entries.filter(e => e.verification.state === 'failed'));
     section(t.staleExport, data.entries.filter(e => e.stale === true && !['pending', 'failed'].includes(e.verification.state)));
-    if (questionEntries.length) { lines.push(`## ${t.review}`, ''); questionEntries.forEach(e => lines.push(`- **${e.itemId}**: ${e.deferred ? t.deferred : e.answer?.kind || '–'}${e.batch ? ` · ${e.batch}` : ''}${e.answer?.option ? ` · ${e.answer.option}` : ''}${e.note ? ` — ${e.note.replace(/\n/g, ' ')}` : ''}`)); lines.push(''); }
+    if (questionEntries.length) {
+      lines.push(`## ${t.review}`, '');
+      for (const entry of questionEntries) {
+        const item = items.find(i => i.id === entry.itemId);
+        const summary = entry.deferred ? t.deferred : answerLabel(item, entry.answer);
+        lines.push(`- **${entry.itemId}** · ${[summary, entry.batch, entry.note].filter(Boolean).join(' — ').replace(/\n/g, '\n  ')}`);
+        for (const note of evidenceNotes(item, entry)) lines.push('  - ' + note.replace(/\n/g, '\n    '));
+      }
+      lines.push('');
+    }
+    if (data.withheld?.length) lines.push(`## ${t.withheld}`, '', ...data.withheld, '');
     if (data.general) lines.push(`## ${t.generalNote}`, '', data.general, '');
     return lines.join('\n');
   }
@@ -1317,8 +1548,9 @@ function startApp(model, t, manifestSha, boundLink) {
         if (isReference(item)) continue;
         const entry = draft.entries[item.id];
         if (!entry) continue;
-        const candidate = item.candidates.find(c => c.id === entry.candidateId);
-        if (candidate && !observations.has(candidate)) queue.push({item, candidate});
+        for (const candidate of selectedEvidence(item, entry)) {
+          if (!observations.has(candidate)) queue.push({item, candidate});
+        }
       }
       if (!queue.length) {
         renderTopbar();
@@ -1351,6 +1583,10 @@ function startApp(model, t, manifestSha, boundLink) {
           candidate.digest = digest;
           candidate.verification = verification;
           candidate.checkResult = result;
+          if (candidate.media.stream && item === ui.current && candidateOf(item) === candidate && !reading(item)) {
+            videoView.showVerification(verification);
+            renderInspector();
+          }
         }
       }
       // Another tab may have saved a different selection while the files were being read.
@@ -1361,11 +1597,14 @@ function startApp(model, t, manifestSha, boundLink) {
   function renderExport(snapshot) {
     const dialog = $('[data-dialog="export"]', app);
     const text = ui.exportMode === 'json' ? JSON.stringify(snapshot, null, 2) : markdown(snapshot);
+    const counts = ['accept', 'revise', 'reject'].map(status => [t[status], snapshot.entries.filter(e => e.decision === status).length]);
+    if (items.some(item => item.question)) counts.unshift([copy.answered, snapshot.entries.filter(e => e.answer).length]);
+    if (snapshot.withheld?.length) counts.push([t.withheld, snapshot.withheld.length]);
     updateSurface(dialog, `
       <div class="dialog-head"><h2>${esc(t.exportTitle)}</h2>
         <div class="seg">${[['json', t.exportJson], ['md', t.exportMarkdown]].map(([id, label]) => `<button type="button" data-export-mode="${id}" ${pressed(ui.exportMode === id)}>${esc(label)}</button>`).join('')}</div>
         <button type="button" class="icon-btn" data-close title="${esc(t.close)}">${icon('reject')}</button></div>
-      <div class="dialog-body"><div class="export-summary">${['accept', 'revise', 'reject'].map(status => `<span>${esc(t[status])} <strong>${snapshot.entries.filter(e => e.decision === status).length}</strong></span>`).join('')}<span>${esc(t.staleExport)} <strong>${snapshot.entries.filter(e => e.stale && !['pending', 'failed'].includes(e.verification?.state)).length}</strong></span></div><div class="review-summary">${snapshot.entries.filter(e => e.decision === 'revise' || e.decision === 'reject').map(e => `<p><strong>${esc(e.title)}</strong> · ${esc(e.candidateId)}${e.note ? ` — ${esc(e.note)}` : ''}</p>`).join('')}</div><div class="muted">${esc(t.exportNotice)}</div><pre>${esc(text)}</pre></div>
+      <div class="dialog-body"><div class="export-summary">${counts.map(([label, count]) => `<span>${esc(label)} <strong>${count}</strong></span>`).join('')}<span>${esc(t.staleExport)} <strong>${snapshot.entries.filter(e => e.stale && !['pending', 'failed'].includes(e.verification?.state)).length}</strong></span></div><div class="review-summary">${snapshot.entries.filter(e => e.decision === 'revise' || e.decision === 'reject').map(e => `<p><strong>${esc(e.title)}</strong> · ${esc(e.candidateId)}${e.note ? ` — ${esc(e.note)}` : ''}</p>`).join('')}</div><div class="muted">${esc(t.exportNotice)}</div><pre>${esc(text)}</pre></div>
       <div class="dialog-foot"><span class="faint copy-state"></span><span class="spacer"></span>
         <button type="button" class="btn" data-export="copy">${esc(t.copy)}</button>
         <button type="button" class="btn primary" data-export="download">${icon('download')}${esc(t.download)}</button></div>`);
@@ -1413,7 +1652,7 @@ function startApp(model, t, manifestSha, boundLink) {
     if (ui.running) return;
     ui.running = true;
     // Status filters depend on check results and must not hide unchecked work from this action.
-    const queue = items.filter(item => !item.question && (ui.filter.kind === 'all' || requestKind(item) === ui.filter.kind) && (ui.filter.group === 'all' || item.group === ui.filter.group) && (!ui.filter.q || item.search.includes(ui.filter.q)));
+    const queue = items.filter(item => item.candidates.length && (ui.filter.kind === 'all' || requestKind(item) === ui.filter.kind) && (ui.filter.group === 'all' || item.group === ui.filter.group) && (!ui.filter.q || item.search.includes(ui.filter.q)));
     const button = $('[data-act="run-all"]', app);
     let done = 0;
     const worker = async () => {
@@ -1458,6 +1697,17 @@ function startApp(model, t, manifestSha, boundLink) {
       return changeFilter();
     }
     if (!item) return;
+    if (d.act === 'question-view') {
+      setAnnotating(false);
+      ui.reading = !ui.reading;
+      renderStage();
+      return renderInspector();
+    }
+    if (d.act === 'reconfirm-note' && item.question && entryState(item).stale) {
+      mutate(item, entry => { entry.answer = null; });
+      renderStage();
+      return renderInspector();
+    }
     if (d.act === 'previous') return void visitPrevious?.(item);
     if (d.act === 'batch') return void openBatch(item);
     if (d.act === 'undo-batch' && ui.undo.at(-1)?.batch) return undo();
@@ -1469,9 +1719,14 @@ function startApp(model, t, manifestSha, boundLink) {
         else { entry.decision = null; entry.method = null; }
         if (next) entry.deferred = true;
       });
+      renderVersions();
       return renderInspector();
     }
-    if (d.answer) { mutate(item, entry => { entry.answer = d.answer === 'clear' || entry.answer?.kind === d.answer ? null : {kind: d.answer}; }); return renderInspector(); }
+    if (d.answer) {
+      mutate(item, entry => { entry.answer = d.answer === 'clear' || entry.answer?.kind === d.answer ? null : {kind: d.answer}; });
+      renderVersions();
+      return renderInspector();
+    }
     if (d.decision) {
       mutate(item, entry => { delete entry.deferred; delete entry.batch; delete entry.batchId; entry.decision = entry.decision === d.decision ? null : d.decision; if (entry.decision !== 'revise') entry.method = null; });
       return renderInspector();
@@ -1483,6 +1738,13 @@ function startApp(model, t, manifestSha, boundLink) {
       return renderInspector();
     }
     if (d.note !== undefined) return viewer.highlight(Number(d.note));
+    if (d.regionRemove !== undefined) {
+      const row = currentAnnotations()[Number(d.regionRemove)];
+      if (row) mutate(item, entry => { entry.regions = entry.regions.filter(r => r !== row); });
+      viewer.annotations(currentAnnotations());
+      renderTimeline();
+      return renderInspector();
+    }
     if (d.noteRemove !== undefined) {
       mutate(item, entry => entry.annotations.splice(Number(d.noteRemove), 1));
       viewer.annotations(currentAnnotations());
@@ -1530,10 +1792,7 @@ function startApp(model, t, manifestSha, boundLink) {
       return renderInspector();
     }
     if (d.candidate !== undefined) {
-      ui.candidate.set(item.id, Number(d.candidate));
-      reflectSelection(item);
-      renderStage(); renderInspector(); paintRows();
-      return void runChecks(item);
+      return previewCandidate(item, Number(d.candidate));
     }
     if (d.time === 'play') return viewer.play();
     if (d.time === 'prev') return viewer.step(-1);
@@ -1552,12 +1811,25 @@ function startApp(model, t, manifestSha, boundLink) {
       return viewer.set({ slice });
     }
     if (!item) return;
-    if (d.act === 'note') return mutate(item, entry => { entry.note = target.value; }, false);
+    if (d.act === 'note') {
+      mutate(item, entry => { entry.note = target.value; }, false);
+      if (item.question?.response) showResponseProblem(item);
+      return;
+    }
+    if (d.regionText !== undefined) {
+      const region = currentAnnotations()[Number(d.regionText)];
+      if (region) mutate(item, () => { region.text = target.value; }, false);
+      return;
+    }
     if (d.noteText !== undefined) return mutate(item, entry => { if (entry.annotations[Number(d.noteText)]) entry.annotations[Number(d.noteText)].text = target.value; }, false);
   });
   app.addEventListener('change', event => {
     const d = event.target.dataset;
-    if (d.act === 'question-option' && ui.current?.question) { const option = ui.current.question.options[Number(event.target.value)]; mutate(ui.current, entry => { entry.answer = event.target.value === '' ? null : { kind: 'choose', option }; }); return renderInspector(); }
+    if (d.act === 'question-option' && ui.current?.question) {
+      const option = ui.current.question.options[Number(event.target.value)];
+      if (option) mutate(ui.current, entry => { entry.answer = {kind:'choose', option}; });
+      return renderInspector();
+    }
     if (d.act === 'group' || d.act === 'kind') { ui.filter[d.act] = event.target.value; return changeFilter(); }
     if (d.view === 'compare-with') { ui.compareWith = event.target.value; return ui.compare === 'off' ? renderViewbar() : renderStage(); }
     if (d.view === 'clip') return void modelView().then(view => view.play(event.target.value));
@@ -1597,7 +1869,7 @@ function startApp(model, t, manifestSha, boundLink) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); return undo(); }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const item = ui.current, key = event.key.toLowerCase();
-    const kind = item ? candidateOf(item)?.media.kind : null;
+    const kind = item && !reading(item) ? candidateOf(item)?.media.kind : null;
     const act = {
       arrowdown: () => move(1), j: () => move(1), arrowup: () => move(-1), k: () => move(-1),
       a: () => item && $('[data-decision="accept"]', inspector)?.click(),
@@ -1609,7 +1881,7 @@ function startApp(model, t, manifestSha, boundLink) {
       f: () => (kind === 'model' ? modelView().then(view => view.view('iso')) : viewer.fit()),
       g: () => { viewer.set({ grid: !viewer.get().grid }); renderViewbar(); },
       r: () => visual(kind) && ui.compare === 'off' && annotatable(candidateOf(item).media) && setAnnotating(!ui.annotating),
-      c: () => { if (visual(kind) && item?.candidates.length > 1) { setAnnotating(false); ui.compare = ui.compare === 'off' ? 'side' : 'off'; ui.compareWith ||= item.candidates.find(c => c !== candidateOf(item))?.id; renderStage(); renderInspector(); } },
+      c: () => { if (visual(kind) && comparisons(item, candidateOf(item)).length) { setAnnotating(false); ui.compare = ui.compare === 'off' ? 'side' : 'off'; renderStage(); renderInspector(); } },
       escape: () => setAnnotating(false),
       '?': openHelp
     }[key] || (/^[1-8]$/.test(key) && visual(kind) ? () => { viewer.zoomTo(Number(key)); renderViewbar(); } : null);
@@ -1715,7 +1987,8 @@ function startApp(model, t, manifestSha, boundLink) {
         receiptMarks.set(entry.itemId, handling && Object.hasOwn(handling, entry.itemId) ? t.handled : t.submitted);
       }
     }
-    paintRows();
+    renderTopbar();
+    if (ui.filter.status === 'sent') buildRows(); else paintRows();
     const history = $('[data-round-history]', app);
     const list = $('ul', history);
     list.replaceChildren();
@@ -1738,10 +2011,10 @@ function startApp(model, t, manifestSha, boundLink) {
       if (!feedback) continue;
       for (const entry of feedback.entries || []) {
         const answer = entry.answer;
-        const answers = { keep: t.questionKeep, revise: t.questionRevise };
-        const value = entry.deferred ? t.deferred : answer?.option || answers[answer?.kind] || t[entry.decision];
+        const item = items.find(i => i.id === entry.itemId);
+        const value = entry.deferred ? t.deferred : answerLabel(item, answer) || t[entry.decision];
         const label = [entry.itemId, entry.candidateId].filter(Boolean).join(' · ');
-        add(label, value, entry.note, handling[entry.itemId]);
+        add(label, value, [entry.note, ...evidenceNotes(item, entry)].filter(Boolean).join('\n'), handling[entry.itemId]);
       }
       if (feedback.general) add(t.generalNote, '', feedback.general, handling['@general']);
     }
@@ -1827,7 +2100,8 @@ function startApp(model, t, manifestSha, boundLink) {
       if (beforeCheck !== JSON.stringify(draft)) throw Error(t.draftChanged);
       data.review = { id: review.id, round: review.round ?? null, baseline: review.baseline || null };
 
-      const withheld = [];
+      const withheld = data.withheld || [];
+      delete data.withheld;
       data.entries = data.entries.filter(entry => {
         const item = items.find(row => row.id === entry.itemId);
         if (item && !item.question && !sourceValid(entry.source)) {
@@ -1838,6 +2112,8 @@ function startApp(model, t, manifestSha, boundLink) {
           withheld.push(`${entry.itemId}: ${t.stale}`);
           return false;
         }
+        const issue = item && problemFor(item, entry);
+        if (issue) { withheld.push(`${entry.itemId}: ${issue}`); return false; }
         return true;
       });
       guardBatchSubmission(data, submissionReceiver, submissionBinding);
@@ -1864,12 +2140,18 @@ function startApp(model, t, manifestSha, boundLink) {
       }
       const comparable = entry => {
         const copy = { ...entry };
+        if (copy.answer?.kind === 'rows' || copy.answer?.kind === 'choice') {
+          const item = items.find(i => i.id === copy.itemId);
+          if (item?.question?.response) copy.answer = orderedAnswer(item, copy.answer);
+        }
         delete copy.updatedAt;
         return JSON.stringify(copy);
       };
       data.entries = data.entries.filter(entry => {
         const prior = previous.get(entry.itemId);
-        if (prior && entry.answer === null && !entry.deferred && entry.note === prior.note) return false;
+        if (prior && entry.answer === null && !entry.deferred && entry.note === prior.note &&
+            JSON.stringify(entry.comments || []) === JSON.stringify(prior.comments || []) &&
+            JSON.stringify(entry.regions || []) === JSON.stringify(prior.regions || [])) return false;
         return comparable(entry) !== comparable(prior || {});
       });
       if (data.general === previousGeneral) data.general = '';

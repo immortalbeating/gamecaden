@@ -101,7 +101,7 @@
           }
         }
       ],
-      "oneOf": [{ "required": ["candidates"], "not": { "required": ["question"] } }, { "required": ["question"], "not": { "required": ["candidates"] } }],
+      "anyOf": [{ "required": ["candidates"] }, { "required": ["question"] }],
       "properties": {
         "reviewCycle": {
           "type": "object", "required": ["type", "subject"], "additionalProperties": false,
@@ -150,9 +150,30 @@
         "meta": { "type": "object" },
         "spec": { "$ref": "#/$defs/spec" },
         "refs": { "type": "array", "items": { "$ref": "#/$defs/ref" } },
-        "question": { "type": "object", "required": ["position", "options", "impact"], "properties": { "position": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "impact": { "type": "string" } }, "additionalProperties": false },
+        "question": { "type": "object", "required": ["position", "options", "impact"], "properties": { "position": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "impact": { "type": "string" }, "response": { "$ref": "#/$defs/response" } }, "additionalProperties": false,
+          "allOf": [{ "if": { "required": ["response"] }, "then": { "properties": { "options": { "maxItems": 0 } } } }] },
         "candidates": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/candidate" } }
       }
+    },
+    "response": {
+      "type": "object", "required": ["mode"], "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["confirm", "single", "multiple", "checklist", "open"] },
+        "choices": { "type": "array", "items": { "type": "object", "required": ["id", "label"], "additionalProperties": false,
+          "properties": { "id": { "type": "string", "minLength": 1 }, "label": { "type": "string", "minLength": 1 }, "detail": { "type": "string" }, "candidate": { "type": "string", "minLength": 1 } } } },
+        "recommended": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "exclusive": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "min": { "type": "integer", "minimum": 1 }, "max": { "type": "integer", "minimum": 1 },
+        "rows": { "type": "array", "items": { "type": "object", "required": ["id", "label", "before", "after"], "additionalProperties": false,
+          "properties": { "id": { "type": "string", "minLength": 1 }, "label": { "type": "string", "minLength": 1 }, "before": { "type": "string" }, "after": { "type": "string" } } } }
+      },
+      "allOf": [
+        { "if": { "properties": { "mode": { "enum": ["single", "multiple"] } } }, "then": { "required": ["choices"], "properties": { "choices": { "minItems": 1 } } } },
+        { "if": { "properties": { "mode": { "const": "checklist" } } }, "then": { "required": ["rows"], "properties": { "rows": { "minItems": 1 } } } },
+        { "if": { "properties": { "mode": { "enum": ["confirm", "checklist", "open"] } } }, "then": { "properties": { "choices": { "maxItems": 0 } }, "not": { "anyOf": [{ "required": ["recommended"] }, { "required": ["exclusive"] }, { "required": ["min"] }, { "required": ["max"] }] } } },
+        { "if": { "properties": { "mode": { "enum": ["confirm", "single", "multiple", "open"] } } }, "then": { "properties": { "rows": { "maxItems": 0 } } } },
+        { "if": { "properties": { "mode": { "const": "single" } } }, "then": { "properties": { "max": { "maximum": 1 } } } }
+      ]
     },
     "candidate": {
       "type": "object",
@@ -163,6 +184,7 @@
         "sha256": { "type": "string", "description": "File digest for file media (must equal media.sha256 when both are given); an explicit content identity for other kinds." },
         "source": { "$ref": "#/$defs/ref" },
         "media": {
+          "allOf": [{ "if": { "required": ["stream"] }, "then": { "properties": { "kind": { "const": "video" }, "stream": { "type": "boolean" } } } }],
           "oneOf": [
             {
               "type": "object",
@@ -230,7 +252,7 @@
               "type": "object",
               "required": ["kind", "url"],
               "properties": {
-                "kind": { "const": "video" }, "url": { "type": "string", "description": "A format the browser decodes (WebM, MP4/H.264)." }, "sha256": { "type": "string" }, "bytes": { "type": "integer" },
+                "stream": { "type": "boolean" }, "kind": { "const": "video" }, "url": { "type": "string", "description": "A format the browser decodes (WebM, MP4/H.264)." }, "sha256": { "type": "string" }, "bytes": { "type": "integer" },
                 "width": { "type": "integer" }, "height": { "type": "integer" }, "fps": { "type": "number", "exclusiveMinimum": 0, "description": "Frame stepping rate; 30 is assumed when absent." },
                 "durationMs": { "type": "number", "exclusiveMinimum": 0 }, "loop": { "type": "boolean" }, "poster": { "type": "string" }
               }

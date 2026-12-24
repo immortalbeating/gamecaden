@@ -108,7 +108,8 @@ class OverviewRecoveryBrowser(unittest.TestCase):
                 link = facilitator.get_by_role('link', name='Hint-free playtest link').get_attribute('href')
                 self.assertRegex(link, r'^/playtest#[a-f0-9]{64}$')
 
-                player = browser.new_page(viewport={'width': 320, 'height': 700})
+                # A retired link fails before the host can supply the project language.
+                player = browser.new_page(locale='en-US', viewport={'width': 320, 'height': 700})
                 player.route('http://127.0.0.1:4173/**', lambda route: route.fulfill(body='test destination'))
                 requests = []
                 player.on('request', lambda req: requests.append(req.url))

@@ -95,7 +95,7 @@ def prepare_identity(root, package, tool):
     binding = bound_package(root, package)
     if binding:
         _, data, _ = binding
-        for name in ('gamecaden_project.py', TOOLS[tool]):
+        for name in ('gamecaden_project.py', TOOLS[tool], *(['overview_panels.py'] if tool == 'overview' else [])):
             check_file(package / 'scripts' / name, data['files']['scripts/' + name])
         prefix = 'panels/review-kit/' if tool == 'review' else 'panels/overview/'
         for key, record in data['files'].items():
@@ -143,6 +143,14 @@ def check_entry(root, package, data, entry, tool, *, deep=False):
             raise ValueError('The overview launcher was prepared from a different installation.')
         if 'sha256:' + hashlib.sha256(raw).hexdigest() != config.get('launcher_revision'):
             raise ValueError('The overview launcher changed. Reconcile the project launcher first.')
+        launchers = config.get('panelLaunchers', {})
+        valid = {stem + Path(name).suffix for stem in ('open-current-review', 'stop-panels')}
+        if not isinstance(launchers, dict) or not set(launchers) <= valid:
+            raise ValueError('Invalid panel launcher bindings.')
+        for extra, revision in launchers.items():
+            raw = project_path(root, entry / extra).read_bytes()
+            if 'sha256:' + hashlib.sha256(raw).hexdigest() != revision:
+                raise ValueError('A managed panel launcher changed. Reconcile the project launcher first.')
     return config
 
 
@@ -180,6 +188,8 @@ def dispatch(root, tool, args):
         raise ValueError('The configured project Python is unavailable.')
     script = package / 'scripts' / TOOLS[tool]
     check_file(script, data['files']['scripts/' + script.name])
+    if tool == 'overview' and 'scripts/overview_panels.py' in data['files']:
+        check_file(package / 'scripts/overview_panels.py', data['files']['scripts/overview_panels.py'])
     # The forwarded parsers accept abbreviated options. Make the authority
     # parameters unambiguous before forwarding any project operation.
     protected = ('--root', '--entry') if tool in ('review', 'overview') else ('--project-root',)

@@ -10,7 +10,8 @@ export async function batchChoices({ subject, visible, draft, receiver, review, 
     if (!sameBatch(subject, item) || Object.hasOwn(draft.entries, item.id) || submitted.has(item.id)) continue;
     const { batch, batchId } = item.reviewRequest;
     if (item.question) {
-      if (!item.question.position.trim() || item.refs.some(ref => !ref.url || !ref.sha256)) continue;
+      if ((item.question.response && item.question.response.mode !== 'confirm') || item.candidates?.length ||
+          !item.question.position.trim() || item.refs.some(ref => !ref.url || !ref.sha256)) continue;
       const value = { answer: { kind: 'keep' }, note: '', batch, batchId, manifestSha256: manifestSha };
       choices.push({ item, value, detail: item.question.position });
       entries.push({ itemId: item.id, answer: value.answer, note: '', batch, batchId });

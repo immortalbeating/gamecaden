@@ -11,7 +11,6 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import http.client
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -19,12 +18,14 @@ import secrets
 import shlex
 import subprocess
 import sys
-from threading import RLock
+from threading import RLock, Thread
 import time
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 import gamecaden_project as project_tools
+import review_entry
+from overview_panels import Endpoint, ReviewHeartbeat, current_review, inspect_panels
 from overview_actions import (ActionError, CURRENT_PLATFORM, NO_WINDOW, OverviewActions, bounded_bytes,
                               checked, loopback_port_available, project_path, read_targets, report_path)
 from overview_sources import OverviewSources, SourceError
@@ -70,6 +71,8 @@ class PreparedEntry:
         self.delivery_root = project_path(self.root, config["delivery_root"])
         self.language = config["language"]
         self.port = config["port"]
+        self.keep_running = config.get("keepRunning", False)
+        checked(type(self.keep_running) is bool, "Invalid overview lifetime setting.")
         self.platform = config["platform"]
         checked(type(self.port) is int and 1024 <= self.port <= 65535 and self.language in {"en", "zh-CN"}
                 and self.platform == CURRENT_PLATFORM, "Prepare this entry for the current platform and language.")
@@ -105,16 +108,16 @@ class PreparedEntry:
                     "The target declaration changed. Prepare and reopen the overview.", "entry_changed")
 
 
-def launcher_text(platform, script):
+def launcher_text(platform, script, command="open"):
     python = os.path.abspath(sys.executable)  # Preserve the selected virtual environment on POSIX.
     if platform == "windows":
         def cmd_path(path):
             return '"' + str(path).replace("%", "%%") + '"'
         return ("@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul\r\n"
-                f'{cmd_path(python)} -B -X utf8 {cmd_path(script)} open --entry "%~dp0."\r\n'
+                f'{cmd_path(python)} -B -X utf8 {cmd_path(script)} {command} --entry "%~dp0."\r\n'
                 'set "result=%errorlevel%"\r\nif not "%result%"=="0" pause\r\nexit /b %result%\r\n')
     return ("#!/bin/sh\nexec " + shlex.quote(python) + " -B -X utf8 " +
-            shlex.quote(str(script)) + ' open --entry "$(dirname "$0")"\n')
+            shlex.quote(str(script)) + ' ' + command + ' --entry "$(dirname "$0")"\n')
 
 
 def prepare(args):
@@ -146,8 +149,6 @@ def prepare(args):
         config["toolkit"] = stamp
         config["launcherScript"] = str(Path(__file__).resolve())
     key = int(entry_key(root, entry_rel)[:8], 16)
-    config["port"] = args.port or (35000 + key % 20000)
-    checked(1024 <= config["port"] <= 65535, "Choose a local port in the range 1024–65535.")
     name = {"windows": "open-project.cmd", "macos": "open-project.command", "linux": "open-project.sh"}[args.platform]
     path = project_path(root, entry_rel + "/" + name)
     config_file = project_path(root, entry_rel + "/" + CONFIG)
@@ -159,14 +160,46 @@ def prepare(args):
         previous = json_load(bounded_bytes(config_file, 65536).decode("utf-8"))
         checked(isinstance(previous, dict) and previous.get("schema") == ENTRY_SCHEMA and previous.get("entry") == entry_rel
                 and previous.get("root") == str(root), "The destination contains an unrelated configuration.")
+    config["port"] = args.port if args.port is not None else previous.get("port", 35000 + key % 20000)
+    checked(type(config["port"]) is int and 1024 <= config["port"] <= 65535,
+            "Choose a local port in the range 1024–65535.")
+    keep = getattr(args, "keep_running", None)
+    if keep is None:
+        keep = previous.get("keepRunning", False)
+    checked(type(keep) is bool, "Invalid overview lifetime setting.")
+    if keep:
+        current_review(targets["review"])
+        config["keepRunning"] = True
+    if previous and (previous.get("port") != config["port"] or previous.get("toolkit") != stamp):
+        prior = Endpoint(previous["port"], review_entry.panel_key("overview", root, entry, previous.get("toolkit")))
+        checked(prior.request()["state"] not in {"running", "stopping"},
+                "Stop the previous overview before changing its address or toolkit.", "entry_running")
     checked(launcher_rev is None or launcher_rev in {desired_launcher_rev, previous.get("launcher_revision")},
             "An existing launcher differs. Preserve it and use a new entry location.")
     config["launcher_revision"] = desired_launcher_rev
     guard = lambda value: project_path(root, value.relative_to(root).as_posix())
-    if launcher_rev != desired_launcher_rev:
-        atomic_write(path, launcher, launcher_rev, guard)
-        if args.platform != "windows":
-            path.chmod(0o755)
+    launchers = [(path, launcher, launcher_rev)]
+    extras = {}
+    previous_launchers = previous.get("panelLaunchers", {})
+    checked(isinstance(previous_launchers, dict), "Invalid panel launcher bindings.")
+    if keep or previous_launchers:
+        for stem, command in (("open-current-review", "open --current-review"), ("stop-panels", "stop")):
+            extra = project_path(root, entry_rel + "/" + stem + path.suffix)
+            if stem == "open-current-review" and extra.name not in previous_launchers and not (
+                    keep and current_review(targets["review"])):
+                continue
+            data = launcher_text(args.platform, Path(__file__).resolve(), command).encode()
+            old_rev = file_revision(extra)
+            checked(old_rev is None or old_rev in {revision(data), previous_launchers.get(extra.name)},
+                    f"Preserve the customized {extra.name} launcher before preparing panels.")
+            launchers.append((extra, data, old_rev))
+            extras[extra.name] = revision(data)
+        config["panelLaunchers"] = extras
+    for destination, data, old_rev in launchers:
+        if revision(data) != old_rev:
+            atomic_write(destination, data, old_rev, guard)
+            if args.platform != "windows":
+                destination.chmod(0o755)
     atomic_write(config_file, encode(config), config_rev, guard)
     return {"entry": str(entry), "launcher": str(path), "port": config["port"], "toolkit": stamp}
 
@@ -240,7 +273,8 @@ class OverviewSession:
             if target["status"] != "unavailable":
                 target["playtestKey"] = hashlib.sha256(encode([project["key"], target["fingerprint"]])).hexdigest()
         snapshot = {**model, "project": project, "language": self.entry.language,
-                    "token": self.token, "entryKey": self.entry.key, "toolkit": self.entry.toolkit, "tools": tools,
+                    "token": self.token, "entryKey": self.entry.key, "entryIdentity": self.entry.identity,
+                    "toolkit": self.entry.toolkit, "tools": tools,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         self.entry.check_revision()
         self.sources = sources
@@ -280,11 +314,7 @@ class OverviewSession:
         return self.actions.launch(tool, identity, self.reports)
 
 
-class OverviewHandler(BaseHTTPRequestHandler):
-    def setup(self):
-        super().setup()
-        self.connection.settimeout(5)
-
+class OverviewHandler(review_entry.PanelHandler):
     def log_message(self, *_):
         pass
 
@@ -336,12 +366,16 @@ class OverviewHandler(BaseHTTPRequestHandler):
                 name, content_type = STATIC[parsed.path]
                 return self.reply(200, (PANEL / name).read_bytes(), content_type)
             if parsed.path == "/__overview_health__" and not parsed.query:
+                retiring = self.server.retiring
                 try:
                     session.entry.check_config()
                 except (ActionError, OSError):
-                    self.server.retiring = True
+                    retiring = True
+                    if not self.server.managed:
+                        self.server.retiring = True
                 return self.json({"identity": session.entry.identity, "entry_key": session.entry.key,
-                                  "retiring": self.server.retiring, "idleSeconds": self.server.idle_seconds, "toolkit": session.entry.toolkit}, 409 if self.server.retiring else 200)
+                                  "retiring": retiring, "idleSeconds": self.server.idle_seconds,
+                                  "toolkit": session.entry.toolkit}, 409 if retiring else 200)
             with session.lock:
                 if parsed.path == "/api/overview" and not parsed.query:
                     return self.json(session.overview())
@@ -364,7 +398,7 @@ class OverviewHandler(BaseHTTPRequestHandler):
         except ENTRY_ERRORS as exc:
             return self.error(exc)
 
-    def do_POST(self):
+    def handle_action(self):
         session = self.server.session
         origin = f"http://127.0.0.1:{self.server.server_port}"
         if not (self.headers_valid() and self.headers.get_all("Origin") == [origin] and
@@ -391,16 +425,71 @@ class OverviewHandler(BaseHTTPRequestHandler):
             return self.error(exc)
 
 
-class OverviewServer(ThreadingHTTPServer):
-    daemon_threads = True
-    timeout = 1
-
+class OverviewServer(review_entry.PanelServer):
     def __init__(self, session, idle_seconds=900):
         self.idle_seconds = idle_seconds
         self.session = session
-        self.last = time.monotonic()
         self.retiring = False
-        super().__init__(("127.0.0.1", session.entry.port), OverviewHandler)
+        self.managed = False
+        self.heartbeat = ReviewHeartbeat()
+        self.control_lock = RLock()
+        self.worker = None
+        endpoint = Endpoint.overview(session.entry)
+        super().__init__(("127.0.0.1", endpoint.port), OverviewHandler, endpoint.key)
+
+    def panel_status(self):
+        return {"keepRunning": self.managed, "currentReview": self.heartbeat.current,
+                "reviewError": self.heartbeat.error}
+
+    def start_panels(self):
+        with self.control_lock:
+            if self.stopping.is_set() or self.retiring:
+                return
+            self.managed = True
+            self.maintain(force=True)
+            if self.worker is None:
+                self.worker = Thread(target=self.watch_entry, name="overview-current-review")
+                self.worker.start()
+
+    def maintain(self, *, force=False):
+        try:
+            # Only a successfully prepared configuration can replace the live session.
+            # Never infer the current round from a directory or an unbound targets edit.
+            old = self.session.entry
+            try:
+                old.check_config()
+            except (ActionError, OSError):
+                try:
+                    entry = PreparedEntry(old.path)
+                    checked(Endpoint.overview(entry) == Endpoint.overview(old),
+                            "The overview address or toolkit changed. Reopen the matching entry.")
+                    replacement = OverviewSession(entry)
+                    entry.check_revision()
+                    self.session = replacement
+                    self.heartbeat = ReviewHeartbeat()
+                except ENTRY_ERRORS:
+                    self.retiring = True
+                    raise
+            if force or time.monotonic() >= self.heartbeat.due:
+                self.heartbeat.update(self.session)
+        except ENTRY_ERRORS as exc:
+            self.heartbeat = ReviewHeartbeat()
+            self.heartbeat.error = str(exc)
+            self.heartbeat.due = time.monotonic() + 5
+
+    def watch_entry(self):
+        while not self.stopping.wait(max(.1, min(1, self.heartbeat.due - time.monotonic()))):
+            with self.control_lock:
+                if not self.stopping.is_set():
+                    self.maintain()
+
+    def server_close(self):
+        self.stopping.set()
+        with self.control_lock:
+            worker = self.worker
+        if worker:
+            worker.join()
+        super().server_close()
 
 
 def health_record(entry):
@@ -421,17 +510,23 @@ def health(entry):
     return data.get("identity") == entry.identity and data.get("retiring") is False
 
 
-def open_entry(entry, no_browser):
+def open_entry(entry, no_browser, *, keep_running=False, open_review=False):
     entry.check_revision()
+    managed = keep_running or entry.keep_running
+    if managed or open_review:
+        targets = entry.targets()
+        row = current_review(targets["review"])
+        checked(not open_review or row, "Register a current review target first.", "review_missing")
     data = health_record(entry)
+    if data.get("entry_key") == entry.key and data.get("retiring") is True:
+        for _ in range(40):
+            time.sleep(.1)
+            data = health_record(entry)
+            if not data.get("retiring"):
+                break
     reused = data.get("identity") == entry.identity and data.get("retiring") is False
     if not reused:
-        if data.get("entry_key") == entry.key and data.get("retiring") is True:
-            for _ in range(30):
-                if not health_record(entry).get("retiring"):
-                    break
-                time.sleep(.1)
-        checked(loopback_port_available(entry.port),
+        checked(loopback_port_available(entry.port, panel=True),
                 "The port belongs to another entry or service. Prepare again with an unused port.", "port_conflict")
         entry.targets()
         process = subprocess.Popen(
@@ -450,10 +545,39 @@ def open_entry(entry, no_browser):
             time.sleep(.1)
         else:
             raise ActionError("overview_timeout", "The overview did not become ready. Check the entry or run serve for diagnostics.")
-    url = f"http://127.0.0.1:{entry.port}/"
+    result = {"url": f"http://127.0.0.1:{entry.port}/", "reused": reused}
+    if managed:
+        result.update(Endpoint.overview(entry).activate(entry.identity))
+    if open_review:
+        checked(not result.get("reviewError"), f"The overview is running. {result.get('reviewError')}",
+                "review_unavailable")
+        entry.check_revision()
+        actions = OverviewActions(entry.root, targets)
+        if entry.pinned:
+            actions.expected_toolkit = entry.toolkit
+        result["url"] = actions.review(row)["url"]
     if not no_browser:
+        url = result["url"]
         checked(webbrowser.open(url), "The browser did not open. Open " + url, "browser_unavailable")
-    return {"url": url, "reused": reused}
+    return result
+
+
+def manage_entry(entry, command):
+    if command == "status":
+        return inspect_panels(entry), 0
+    if command == "restart":
+        # Reject a stale or ambiguous declaration before stopping a working session.
+        entry.check_revision()
+        current_review(entry.targets()["review"])
+    if command in {"stop", "restart"}:
+        status = inspect_panels(entry, stop=True)
+        remaining = [row for row in status["reviews"] if row["state"] != "stopped"]
+        if command == "stop":
+            return status, int(bool(remaining))
+    result = open_entry(entry, True, keep_running=True)
+    if command == "restart" and remaining:
+        result["skippedReviews"] = remaining
+    return result, int(bool(result["reviewError"]))
 
 
 def main():
@@ -468,9 +592,18 @@ def main():
     preparation.add_argument("--language", choices=("en", "zh-CN"), default="en")
     preparation.add_argument("--platform", choices=("windows", "macos", "linux"), default=CURRENT_PLATFORM)
     preparation.add_argument("--port", type=int)
+    preparation.add_argument("--keep-running", action=argparse.BooleanOptionalAction, default=None,
+                             help="Keep the overview and current review running when opened")
     opener = commands.add_parser("open")
     opener.add_argument("--entry", required=True)
     opener.add_argument("--no-browser", action="store_true")
+    opener.add_argument("--keep-running", action="store_true", help="Keep both panels running for this session")
+    opener.add_argument("--current-review", action="store_true", help="Open the registered current review")
+    for name, help_text in (("start", "Keep the overview and current review running without opening a browser"),
+                            ("status", "Inspect registered panels without extending idle time"),
+                            ("stop", "Stop this overview and its registered review services"),
+                            ("restart", "Stop registered panels and start the overview and current review")):
+        commands.add_parser(name, help=help_text).add_argument("--entry", required=True)
     server = commands.add_parser("serve")
     server.add_argument("--entry", required=True)
     server.add_argument("--idle-seconds", type=int, default=900)
@@ -484,7 +617,12 @@ def main():
         if args.command == "prepare":
             print(json.dumps(prepare(args)))
         elif args.command == "open":
-            print(json.dumps(open_entry(PreparedEntry(args.entry), args.no_browser)))
+            print(json.dumps(open_entry(PreparedEntry(args.entry), args.no_browser,
+                                        keep_running=args.keep_running, open_review=args.current_review)))
+        elif args.command in {"start", "status", "stop", "restart"}:
+            result, code = manage_entry(PreparedEntry(args.entry), args.command)
+            print(json.dumps(result))
+            return code
         elif args.command == "preflight":
             result = OverviewSession(PreparedEntry(args.entry)).preflight(args.report, require_graph=args.require_graph)
             print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -494,7 +632,8 @@ def main():
             checked(args.idle_seconds > 0, "Invalid idle timeout.")
             with OverviewServer(session, args.idle_seconds) as server:
                 print(f"http://127.0.0.1:{server.server_port}/", flush=True)
-                while not server.retiring and time.monotonic() - server.last < server.idle_seconds:
+                while server.running(not server.retiring and (
+                        server.managed or time.monotonic() - server.last < server.idle_seconds)):
                     server.handle_request()
     except ENTRY_ERRORS as exc:
         print(json.dumps({"error": getattr(exc, "code", "entry_error"), "message": str(exc)}), file=sys.stderr)

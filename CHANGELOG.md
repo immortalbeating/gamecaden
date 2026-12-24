@@ -2,6 +2,14 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## v0.8.0 — 2026-12-24
+
+- Optionally keep the overview and current review running after the browser closes. Start, inspect, restart or stop the session from the overview entry. A prepared change of current round releases the previous round to its usual idle timeout. Historical links and drafts keep their original addresses.
+- Ask for confirmation, one choice, multiple compatible choices, individual row decisions or open feedback. Show recommendations without preselecting them. Preserve exceptions and comments, including conditional agreement, in drafts, exports and receipts.
+- Link choices to versioned candidates within a question. Compare and annotate previews independently of the answer. Separate pending answers, answered drafts, submitted opinions and reference material.
+- Navigate document sections, compare changed blocks and comment on paragraphs. Play large standalone videos on demand from a local entry. Streaming previews remain distinct from full verification.
+- Include a runnable five-question example, preparation guidance and preview diagnostics. Existing reports, receipts and browser draft keys remain usable.
+
 ## v0.7.2 — 2026-12-24
 
 - Route project handoffs through flow. Continue from the original Task, give a short brief in chat when asked, or save a focused transfer snapshot.

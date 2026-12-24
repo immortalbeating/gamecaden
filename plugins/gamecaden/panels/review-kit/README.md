@@ -11,7 +11,7 @@ When using your own static server, serve the kit's `.mjs` and `.js` files with `
 | `question-materials.mjs`, `question-materials.css` | On-demand local reading, playback and side-by-side document comparison |
 | `viewer.mjs` | Canvas stage: integer zoom, pan, frames, onion skin, pivot/bounds/grid, alpha/semi-transparent/off-palette views, tile/half-offset/normal-lighting/nine-slice/target-size image views, side/wipe/diff/flicker comparison, region annotations, backdrops |
 | `audio-view.mjs` | Waveform or log-frequency spectrogram of the decoded file, playback, loop and burst test |
-| `video-view.mjs` | Video playback from the verified bytes, frame stepping at the declared rate, speed, actual-pixel zoom, timestamps into the note |
+| `video-view.mjs` | Video playback, optional streaming, frame stepping at the declared rate, speed, actual-pixel zoom, timestamps into the note |
 | `tilemap.mjs` | Tiled JSON maps: embedded/external tilesets, CSV or base64 (gzip/zlib) data, flips, infinite chunks, group/image/object layers, rendered per layer |
 | `text-view.mjs` | Rich-text rendering in the game font and box size; layout measurement |
 | `model-view.mjs` | glTF/GLB, FBX and OBJ viewer (shaded, clay, wireframe, normals; grid, bounds, camera presets, turntable, clips); loaded only when a model is opened |
@@ -60,6 +60,27 @@ The existing left queue expands in place. Use `topic` for sibling questions, `gr
 
 `batch` is an optional, specific description of the authorized action on a decision topic. It enables a draft preview for matching items of the same type, group, set, topic, batch identity and scope on a prepared round. Use it only when the listed versions, uses and aspects can be decided together. A common filename, set or topic grants no authority. The list excludes hidden items, previously submitted opinions, existing drafts, deferred answers, positionless questions and unverified evidence. Media also require one candidate, a passing bound check and a versioned source. Inspect the named members, uncheck exceptions and confirm to write the remaining drafts. Undo affects local drafts only. Submission rechecks individual items and reports withheld feedback. A deferral is an observation, never an approval. A group action that conflicts with another reviewer needs a fresh review.
 
+## Response modes and candidates
+
+For new report questions, place a single-line response marker above the marked table and leave that row's Other options cell blank. IDs are stable machine identifiers; labels and details follow the project language. The [runnable anonymous example](../../examples/v1/response-review/README.md) includes all five modes and a companion manifest.
+
+```md
+<!-- gamecaden:review:response {"item":"Q1","mode":"single","choices":[{"id":"a","label":"Soft","candidate":"soft-v1"},{"id":"b","label":"Bright","candidate":"bright-v1"}],"recommended":["b"]} -->
+<!-- gamecaden:review:candidates {"item":"Q1"} -->
+```
+
+| Mode | Use |
+|---|---|
+| `confirm` | Agree, agree with adjustments, request changes, reject or defer a stated proposal. An adjustment needs a note. |
+| `single` | Choose one option; recommendation is a label, not a preselection. |
+| `multiple` | Choose compatible options; optional `min`, `max` and `exclusive` constrain selection. A nonempty `exclusive` requires `min` of 1 (the default). |
+| `checklist` | Judge each stable row separately, with optional `before` and `after` values and individual notes. |
+| `open` | Record an observation without an approval decision. |
+
+For the candidates marker, pass `--manifest` containing a candidates-only item with the same ID. Each choice's optional `candidate` references a candidate ID from that item. Preview buttons open the corresponding material; switching or comparing candidates never selects an answer. Answers retain the selected IDs and checked versions. When choices refer to candidates, submission checks the selected candidates' source and media bindings. Keep a recoverable original for every version. Reports without response markers continue to use the legacy question controls; existing drafts are retained and checked against their original identity, not silently converted into approval.
+
+Document materials support chapter navigation, side-by-side comparison and comments on individual displayed paragraphs. Comments retain the reference, block, quoted text and source SHA-256; changed source bytes invalidate their binding. A comment alone is an observation. The local receiver records feedback in the round receipt; resolve and update the original source through its revision checks before treating anything as adopted. Submission, acceptance, runtime use and release authorization remain separate.
+
 ## Follow-up reviews
 
 A new delivery can reuse the same subject with a different question. On an unchanged baseline, submit only the additional opinion. For revised content, prepare a new round and keep the original report, frozen manifest and receipt intact. A repair does not by itself require another human decision. See [when to open another round](../../shared/delivery.md#when-to-open-another-round).
@@ -81,9 +102,13 @@ Optionally add a single-line cycle marker for one item above the six-column tabl
 
 The center pane presents the question, rationale, effect and available local evidence. Inspect the first supported file, select another, or compare two. The reader handles bounded local images, simple Markdown, text, passive HTML including embedded images, and supported browser audio/video without autoplay. It does not run document scripts or retrieve remote resources. Unsupported material keeps its original link. Keep playable experiences and full project-specific pages available through the separate link.
 
-For explicitly requested questions prepared from a report, the helper binds local evidence of up to 8 MiB per file once per distinct path. The inline reader allows up to 2 MiB for text and 4 MiB for supported media. Complex documents can also reach line, nesting or element limits. New answered questions with bound evidence are checked again at preflight and submission. Larger or external files remain links and cannot enable batch agreement. A legacy link alone does not identify the linked bytes. Opening a catalog never measures the entire folder.
+For explicitly requested questions prepared from a report, the helper binds local evidence of up to 8 MiB per file once per distinct path. The inline reader allows up to 2 MiB for text and 4 MiB for supported non-streamed media. Complex documents can also reach line, nesting or element limits. New answered questions with bound evidence are checked again at preflight and submission. Larger or external files may remain links and cannot enable batch agreement. A legacy link alone does not identify the linked bytes. Opening a catalog never measures the entire folder.
+
+Local video can also be streamed using range requests when the server supports them. A streamed preview and its full-file checksum are separate states: playback or seeking alone does not verify the bytes. A video candidate may opt into `media.stream: true`; the professional viewer supplies speed, frame stepping and timestamp notes, with full verification separately available. Check browser codec support and the actual preview. A recording does not replace a hands-on playtest.
 
 ## Connection and recovery
+
+The prepared helper defaults to 900 idle seconds. Set a positive `--idle-seconds` when preparing a review to choose its idle period. For extended access, the [overview session](../overview/README.md#keep-the-panels-running) can keep the explicitly marked current review running, including while the browser is closed. Other rounds start on demand and retain their own idle periods and addresses. A direct link to a stopped round needs its launcher or the round selector first.
 
 A visible prepared page sends an inexpensive health request at intervals of at most one minute, adjusted for shorter idle periods. A background tab can expire. If the service stops, relaunch the same local entry and return to the original tab. Resume with the same project, address, configuration and manifest. A reconnection submits nothing and opens no other round. New clients send the receipt revision with their submission. A conflicting revision requires checking the latest history. Unchanged retries use the same submission identity. A retired source manifest can leave an existing frozen receipt readable while blocking new submissions. Static hosting still supports local drafts and export.
 
@@ -136,7 +161,7 @@ An item may declare `reviewPolicy: "reference"`. It remains browsable and can be
 
 For each candidate, provide a project-relative `source.path` and a 64-digit hexadecimal `source.sha256` for preflight. Missing or malformed source metadata displays a warning before feedback is entered; preview and independent draft export still work. Preflight also checks current source bytes before any writeback.
 
-Run `python scripts/review_entry.py diagnose --entry <prepared-entry>` for an explicit read-only JSON diagnostic. It streams file hashes on demand and distinguishes the prepared round binding and its report/manifest sources, declared baseline refs, item policies, candidate source versions, and declared media. `match`, `changed`, `unavailable`, missing/invalid metadata and nonlocal/outside paths describe only the inspected evidence. An unbound standalone entry has no recorded round binding to compare. Media without expected hashes cannot establish baseline drift. This command neither changes feedback nor replaces preflight or reviewer acceptance; it is not run when the overview loads.
+Run `python scripts/review_entry.py diagnose --entry <prepared-entry>` for an explicit read-only JSON diagnostic. It streams file hashes on demand and distinguishes the prepared round binding and its report/manifest sources, declared baseline refs, item policies, candidate source versions, and declared media. Questions report `requestKind` (`unclassified` when absent), `responseMode` (`legacy` when absent), and `referenceWarnings`. `match`, `changed`, `unavailable`, missing/invalid metadata and nonlocal/outside paths describe only the inspected evidence. An unbound standalone entry has no recorded round binding to compare. Media without expected hashes cannot establish baseline drift. This command neither changes feedback nor replaces preflight or reviewer acceptance; it is not run when the overview loads.
 
 ## Decisions and feedback
 

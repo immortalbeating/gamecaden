@@ -191,7 +191,7 @@ class ReviewQuestionsBrowser(ReviewBrowserFixture):
         self.assertEqual(self.page.locator('.question-view a').inner_text(), 'Evidence')
         self.assertEqual(self.page.locator('.inspector h2').count(), 0)
         self.assertIn('primary', self.page.locator('[data-act=submit-round]').get_attribute('class'))
-        self.page.locator('[data-act=question-option]').select_option('1')
+        self.page.locator('[data-act=question-option][value="1"]').check()
         self.page.locator('[data-act=note]').fill('Comment')
         self.page.locator('[data-act=submit-round]').click()
         self.page.wait_for_function("document.querySelector('.round-status').textContent.includes('Submission failed')")

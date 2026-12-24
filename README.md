@@ -4,9 +4,11 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.7.2**. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.8.0**. The former address remains a GitHub compatibility redirect.
 
-**New in 0.7.2.** Ask to [hand over project work](plugins/gamecaden/skills/flow/references/handoff.md) for a focused snapshot, or request a brief in chat. Ordinary continuation starts with the original Task. This release includes the 0.7.1 [follow-up reviews](plugins/gamecaden/panels/review-kit/README.md#follow-up-reviews), draft cancellation and [pinned panel tools](plugins/gamecaden/INSTALL.md#pinned-project-entry).
+**New in 0.8.0.** [Keep the overview and current review available](plugins/gamecaden/panels/overview/README.md#keep-the-panels-running), open earlier rounds on demand and stop both panels from one entry. [Choose how to answer](plugins/gamecaden/panels/review-kit/README.md#response-modes-and-candidates), compare candidates, comment on paragraphs and preview standalone videos. Try the [five-question example](plugins/gamecaden/examples/v1/response-review/README.md).
+
+**Project handoff.** Ask to [hand over project work](plugins/gamecaden/skills/flow/references/handoff.md) for a focused snapshot, or request a brief in chat. Ordinary continuation starts with the original Task. See also the [follow-up reviews](plugins/gamecaden/panels/review-kit/README.md#follow-up-reviews), draft cancellation and [pinned panel tools](plugins/gamecaden/INSTALL.md#pinned-project-entry).
 
 **Review.** [Consolidate the questions](plugins/gamecaden/shared/delivery.md#consolidated-review) that change the next step. Browse topics and sets inside the original queue, compare local evidence in the center, and keep individual exceptions in a scoped draft. [Try the working example](plugins/gamecaden/examples/v1/review-entry/README.md#try-grouped-questions). A visible panel checks its local connection without scanning the project.
 

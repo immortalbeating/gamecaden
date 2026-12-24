@@ -2,9 +2,11 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.7.2**。原账号地址保留 GitHub 兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.8.0**。原账号地址保留 GitHub 兼容跳转。
 
-**0.7.2 交接**　在已接入 Gamecaden 的项目中，“进行交接”通过 flow 生成一份[项目交接快照](plugins/gamecaden/skills/flow/references/handoff.md)。“在聊天里给下一位一段话”只回复摘要。“继续之前的工作”从原 Task 恢复。明确指定其他技能、交付形式或位置时按指定处理。也可直接说“用 Gamecaden flow 交接 T-012”。本版一并包含 0.7.1 的[返修复审与延伸审核](plugins/gamecaden/panels/review-kit/README.md#follow-up-reviews)、取消本次选择和[面板版本核对](plugins/gamecaden/INSTALL.md#pinned-project-entry)。
+**0.8.0 面板更新**　可选[常驻总览与当前审核](plugins/gamecaden/panels/overview/README.md#keep-the-panels-running)，历史轮次按需打开。审核支持[确认、单选、多选、逐项判断和开放意见](plugins/gamecaden/panels/review-kit/README.md#response-modes-and-candidates)。对比候选时保留原选择，长文可定位批注，独立视频可分段预览。参见[五题示例](plugins/gamecaden/examples/v1/response-review/README.md)。
+
+**项目交接**　在已接入 Gamecaden 的项目中，“进行交接”通过 flow 生成一份[项目交接快照](plugins/gamecaden/skills/flow/references/handoff.md)。“在聊天里给下一位一段话”只回复摘要。“继续之前的工作”从原 Task 恢复。明确指定其他技能、交付形式或位置时按指定处理。也可直接说“用 Gamecaden flow 交接 T-012”。另见[返修复审与延伸审核](plugins/gamecaden/panels/review-kit/README.md#follow-up-reviews)、取消本次选择和[面板版本核对](plugins/gamecaden/INSTALL.md#pinned-project-entry)。
 
 **审阅**　[集中整理需要回答的问题](plugins/gamecaden/shared/delivery.md#consolidated-review)。在左栏展开主题或动作组，中栏直接阅读、对照本地材料，右栏保留逐项判断。明确指定范围后，可以对其余条目生成可撤销的分组草稿。可见页面定期检查本地连接，无需重扫项目。[试用随包样板](plugins/gamecaden/examples/v1/review-entry/README.md#try-grouped-questions)。
 

@@ -75,12 +75,17 @@ def http_url(value):
         return False
 
 
-def loopback_port_available(port):
+def loopback_port_available(port, *, panel=False):
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             if os.name == "nt":
                 probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            elif panel:
+                # The panel host can rebind its own TIME_WAIT sockets on POSIX.
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", port))
+            if panel:
+                probe.listen(1)
         return True
     except OSError:
         return False

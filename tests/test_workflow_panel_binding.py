@@ -133,6 +133,46 @@ class PanelBindingTest(unittest.TestCase):
         finally:
             script.write_bytes(original)
 
+    def test_managed_commands_preserve_binding_and_check_extra_launchers(self):
+        path = 'deliveries/entries/overview'
+        self.ok('overview', 'prepare', '--entry', path, '--keep-running')
+        entry = self.root / path
+        config = json.loads((entry / 'overview-entry.json').read_bytes())
+        self.assertTrue(config['keepRunning'])
+        self.assertEqual(len(config['panelLaunchers']), 1)  # No current review.
+        for name in config['panelLaunchers']:
+            self.assertEqual(Path(name).stem, 'stop-panels')
+        status = json.loads(self.ok('overview', 'status', '--entry', path).stdout)
+        self.assertEqual(status['reviews'], [])
+        self.reject('overview', 'stop', '--entry', '../outside')
+        self.reject('overview', 'start', '--entry', path, '--entry', '../outside')
+        self.reject('overview', 'open', '--entry', path, '--current-review', '--no-browser')
+        self.ok('check', '--overview', path)
+        launcher = entry / next(iter(config['panelLaunchers']))
+        launcher.write_bytes(b'custom')
+        self.reject('check', '--overview', path)
+        self.reject('overview', 'prepare', '--entry', path)
+        self.assertEqual(launcher.read_bytes(), b'custom')
+
+    def test_pinned_session_opens_only_the_registered_client(self):
+        review = self.prepare_review()
+        target = {'id': 'current', 'title': 'Current', 'current': True, 'entry': 'deliveries/entries/review',
+                  'manifest_sha256': hashlib.sha256((review / 'review-manifest.json').read_bytes()).hexdigest()}
+        (self.root / 'targets.json').write_text(json.dumps({
+            'schema': 'gamecaden.overview-targets.v1', 'review': [target]}), encoding='utf-8')
+        overview = self.prepare_overview('targets.json')
+        entry = overview.relative_to(self.root).as_posix()
+        try:
+            started = json.loads(self.ok('overview', 'start', '--entry', entry).stdout)
+            self.assertEqual(started['currentReview']['id'], 'current')
+            status = json.loads(self.ok('overview', 'status', '--entry', entry).stdout)
+            self.assertEqual(status['overview']['state'], 'running')
+            self.assertEqual(status['reviews'][0]['state'], 'running')
+            self.assertEqual(status['reviews'][0]['port'], started['currentReview']['port'])
+            self.ok('check', '--overview', entry, '--deep')
+        finally:
+            self.ok('overview', 'stop', '--entry', entry)
+
     def test_configured_python_and_path_escape(self):
         self.pin['python_executable'] = str(self.root / 'missing-python')
         self.write_pin()

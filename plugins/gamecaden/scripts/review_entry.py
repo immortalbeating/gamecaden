@@ -135,6 +135,55 @@ def validate_request(item):
         raise ValueError('invalid review request: ' + item['id'])
 
 
+def validate_response(response, candidates):
+    if not isinstance(response, dict) or set(response) - {'mode', 'choices', 'recommended', 'min', 'max', 'exclusive', 'rows'}:
+        raise ValueError('invalid question response')
+    mode = response.get('mode')
+    if mode not in ('confirm', 'single', 'multiple', 'checklist', 'open'):
+        raise ValueError('invalid response mode')
+    choices = response.get('choices', [])
+    rows = response.get('rows', [])
+    if not isinstance(choices, list) or not isinstance(rows, list):
+        raise ValueError('invalid response choices or rows')
+    if mode in ('single', 'multiple'):
+        if not choices or rows:
+            raise ValueError('choice response requires choices')
+    elif choices or (rows and mode != 'checklist'):
+        raise ValueError('response fields incompatible with mode')
+    if mode == 'checklist' and not rows:
+        raise ValueError('checklist requires rows')
+    ids = set()
+    for choice in choices:
+        if (not isinstance(choice, dict) or set(choice) - {'id', 'label', 'detail', 'candidate'}
+                or not all(isinstance(choice.get(k), str) and choice[k].strip() for k in ('id', 'label'))
+                or ('detail' in choice and not isinstance(choice['detail'], str)) or choice['id'] in ids
+                or ('candidate' in choice and (not isinstance(choice['candidate'], str) or choice['candidate'] not in candidates))):
+            raise ValueError('invalid response choice or candidate')
+        ids.add(choice['id'])
+    row_ids = set()
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {'id', 'label', 'before', 'after'}
+                or any(not isinstance(row.get(k), str) for k in ('id', 'label', 'before', 'after'))
+                or not row['id'].strip() or not row['label'].strip() or row['id'] in row_ids):
+            raise ValueError('invalid checklist row')
+        row_ids.add(row['id'])
+    for key in ('recommended', 'exclusive'):
+        if key in response:
+            values = response[key]
+            if mode not in ('single', 'multiple') or not isinstance(values, list) or any(not isinstance(v, str) or v not in ids for v in values) or len(values) != len(set(values)):
+                raise ValueError('invalid response ' + key)
+    for key in ('min', 'max'):
+        if key in response and (mode not in ('single', 'multiple') or type(response[key]) is not int or not 1 <= response[key] <= len(ids)):
+            raise ValueError('invalid response ' + key)
+    minimum, maximum = response.get('min', 1), response.get('max', 1 if mode == 'single' else len(ids))
+    if mode in ('single', 'multiple'):
+        recommended, exclusive = response.get('recommended', []), set(response.get('exclusive', []))
+        if (minimum > maximum or (mode == 'single' and maximum > 1) or
+                (minimum > 1 and exclusive) or len(recommended) > maximum or
+                (len(recommended) > 1 and exclusive.intersection(recommended))):
+            raise ValueError('invalid response selection bounds')
+
+
 def validate_manifest(data, defer_entry=False):
     if not isinstance(data, dict) or data.get('schema') != 'gamecaden.review-manifest.v1' or not isinstance(data.get('items'), list):
         raise ValueError('invalid manifest schema or items')
@@ -178,17 +227,24 @@ def validate_manifest(data, defer_entry=False):
                     raise ValueError('invalid question evidence binding: ' + item['id'])
             if not isinstance(question, dict) or not isinstance(question.get('position'), str) or not isinstance(question.get('impact'), str) or not isinstance(question.get('options'), list) or any(not isinstance(o, str) or not o for o in question['options']) or len(set(question['options'])) != len(question['options']):
                 raise ValueError('invalid question: ' + item['id'])
-            if item.get('candidates'):
-                raise ValueError('question cannot have candidates: ' + item['id'])
-            continue
         candidates = item.get('candidates')
-        if not isinstance(candidates, list) or not candidates:
+        if question is None and (not isinstance(candidates, list) or not candidates):
             raise ValueError('missing candidates: ' + item['id'])
+        if candidates is not None and (not isinstance(candidates, list) or not candidates):
+            raise ValueError('invalid candidates: ' + item['id'])
         candidate_ids = set()
-        for c in candidates:
+        for c in candidates or []:
             if not isinstance(c, dict) or not isinstance(c.get('id'), str) or not c['id'] or c['id'] in candidate_ids or not isinstance(c.get('media'), dict) or not c['media'].get('kind'):
                 raise ValueError('invalid or duplicate candidate: ' + item['id'])
+            if 'stream' in c['media'] and (c['media']['kind'] != 'video' or type(c['media']['stream']) is not bool):
+                raise ValueError('stream is only supported for video: ' + item['id'])
             candidate_ids.add(c['id'])
+        if question is not None and 'response' in question:
+            if question['options']:
+                raise ValueError('response requires empty legacy options')
+            validate_response(question['response'], candidate_ids)
+            if question['response']['mode'] == 'confirm' and not question['position'].strip():
+                raise ValueError('A confirmation needs a proposal: ' + item['id'])
     if not defer_entry:
         entry = data['review'].get('entry')
         if entry is not None:
@@ -349,7 +405,17 @@ def prepare(args):
             if args.language: review['language'] = args.language
             manifest_data = {'schema': 'gamecaden.review-manifest.v1', 'review': review, 'items': []}
         manifest_data = rebase_urls(manifest_data, manifest.parent if manifest else report.parent, entry, root)
-        manifest_data['items'] = rebase_urls(report_items, report.parent, entry, root) + manifest_data['items']
+        report_items = rebase_urls(report_items, report.parent, entry, root)
+        companion = {item['id']: item for item in manifest_data['items']}
+        attached = set()
+        for item in report_items:
+            if item.pop('_attachCandidates', False):
+                source = companion.get(item['id'])
+                if not source or 'question' in source or not source.get('candidates') or set(source) - {'id', 'candidates'}:
+                    raise ValueError('Candidates marker requires a candidates-only companion item: ' + item['id'])
+                item['candidates'] = source['candidates']
+                attached.add(item['id'])
+        manifest_data['items'] = report_items + [item for item in manifest_data['items'] if item['id'] not in attached]
         validate_manifest(manifest_data)
         # Only new, explicitly scoped report questions opt into local evidence binding.
         # A repair of navigation or the opening of an old round never hashes the catalog.
@@ -363,7 +429,12 @@ def prepare(args):
                     continue
                 path = url_path(url, root, entry)
                 if path not in evidence:
-                    evidence[path] = digest(bounded_project_file(root, path, EVIDENCE_LIMIT)) if path.stat().st_size <= EVIDENCE_LIMIT else None
+                    if path.suffix.lower() in ('.mp4', '.webm'):
+                        evidence[path] = file_status(path, None).get('actualSha256')
+                        if not evidence[path]:
+                            raise ValueError('Cannot bind the local video: ' + item['id'])
+                    else:
+                        evidence[path] = digest(bounded_project_file(root, path, EVIDENCE_LIMIT)) if path.stat().st_size <= EVIDENCE_LIMIT else None
                 if evidence[path]:
                     ref['sha256'] = evidence[path]
     bind_cycles(root, entry, manifest_data)
@@ -817,12 +888,98 @@ def check_client(root, entry, config):
         raise ValueError('Review helper does not match the project binding.')
 
 
+def panel_key(kind, root, entry, toolkit):
+    """Bind local control to the actual entry, independent of user-supplied IDs."""
+    return digest(json.dumps([kind, os.path.normcase(str(root)), os.path.normcase(str(entry)), toolkit],
+                             sort_keys=True).encode())
+
+
+class PanelServer(http.server.ThreadingHTTPServer):
+    """Shared with the overview. A copied review helper must remain standalone."""
+    daemon_threads = False  # Finish accepted feedback writes before closing.
+    allow_reuse_address = os.name != 'nt'
+    timeout = .5
+
+    def __init__(self, address, handler, key):
+        self.panel_key = key
+        self.instance = secrets.token_hex(24)
+        self.stopping = threading.Event()
+        self.action_lock = threading.Lock()
+        self.active_actions = 0
+        self.last = time.monotonic()
+        super().__init__(address, handler)
+
+    def server_bind(self):
+        if os.name == 'nt':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+    def panel_status(self):
+        return {}
+
+    def running(self, active):
+        with self.action_lock:
+            return self.active_actions > 0 or (active and not self.stopping.is_set())
+
+
+class PanelHandler(http.server.BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(5)
+
+    def do_POST(self):
+        # During a graceful stop, keep answering control probes until accepted
+        # submissions finish. No new action may enter the draining session.
+        with self.server.action_lock:
+            if self.server.stopping.is_set():
+                self.send_error(409)
+                return
+            self.server.active_actions += 1
+        try:
+            self.handle_action()
+        finally:
+            with self.server.action_lock:
+                self.server.active_actions -= 1
+
+    def do_GAMECADEN(self):
+        """Loopback CLI only. No browser action, health heartbeat or PID signalling."""
+        server = self.server
+        if (self.headers.get_all('Host') != [f'127.0.0.1:{server.server_port}']
+                or self.headers.get_all('X-Gamecaden-Entry') != [server.panel_key]
+                or any(name.lower().startswith('sec-fetch-') or name.lower() in ('origin', 'referer')
+                       for name in self.headers)):
+            self.send_error(403)
+            return
+        if self.path != '/status':
+            if self.headers.get_all('X-Gamecaden-Instance') != [server.instance]:
+                self.send_error(409)
+                return
+            if self.path == '/stop':
+                server.stopping.set()
+            elif self.path == '/start' and hasattr(server, 'start_panels'):
+                if self.headers.get_all('X-Gamecaden-Config') != [server.session.entry.identity]:
+                    self.send_error(409)
+                    return
+                server.start_panels()
+            else:
+                self.send_error(404)
+                return
+        payload = json.dumps({'entry': server.panel_key, 'instance': server.instance,
+                              'stopping': server.stopping.is_set(), **server.panel_status()}).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(payload)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(payload)
+
+
 def serve(entry, expected=None):
     config, root, _ = read_config(entry, expected)
     check_client(root, entry, config)
     allowed_cache = AllowedCache(root, entry)
     token = secrets.token_urlsafe(32)
-    class Handler(http.server.BaseHTTPRequestHandler):
+    class Handler(PanelHandler):
         def log_message(self, *args):
             pass
         def send_json(self, data, status=200):
@@ -830,7 +987,7 @@ def serve(entry, expected=None):
             self.send_response(status); self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Cache-Control', 'no-store'); self.send_header('Content-Length', str(len(payload)))
             self.end_headers(); self.wfile.write(payload)
-        def do_POST(self):
+        def handle_action(self):
             authority = self.headers.get('Host')
             if (self.headers.get_all('Host') != [authority] or authority not in {f'127.0.0.1:{config["port"]}', f'localhost:{config["port"]}'}
                     or self.headers.get('Origin') != 'http://' + authority or self.headers.get('Sec-Fetch-Site') == 'cross-site'
@@ -912,16 +1069,47 @@ def serve(entry, expected=None):
                     raise ValueError('not available')
                 with target.open('rb') as stream:
                     size = os.fstat(stream.fileno()).st_size
-                    self.send_response(200)
-                    # Windows file associations can label module scripts as plain text.
+                    # Only served video files support single byte ranges; authorization above
+                    # applies identically to complete and partial reads.
                     content_type = CONTENT_TYPES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0]
+                    video = target.suffix.lower() in {'.mp4', '.webm', '.m4v', '.ogv', '.mov'}
+                    start, end = 0, size - 1
+                    range_value = self.headers.get('Range') if video else None
+                    if range_value is not None:
+                        match = re.fullmatch(r'bytes=(\d*)-(\d*)', range_value.strip())
+                        if not match or not any(match.groups()) or not size:
+                            self.send_response(416)
+                            self.send_header('Content-Range', f'bytes */{size}')
+                            self.send_header('Content-Length', '0')
+                            self.end_headers()
+                            return
+                        first, last = match.groups()
+                        if first:
+                            start = int(first)
+                            end = min(int(last), size - 1) if last else size - 1
+                        else:
+                            length = int(last)
+                            start = max(0, size - length)
+                        if start >= size or start > end:
+                            self.send_response(416)
+                            self.send_header('Content-Range', f'bytes */{size}')
+                            self.send_header('Content-Length', '0')
+                            self.end_headers()
+                            return
+                        self.send_response(206)
+                        self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+                        stream.seek(start)
+                    else:
+                        self.send_response(200)
+                    if video:
+                        self.send_header('Accept-Ranges', 'bytes')
                     self.send_header('Content-Type', content_type or 'application/octet-stream')
-                    self.send_header('Content-Length', str(size))
+                    self.send_header('Content-Length', str(end - start + 1))
                     self.send_header('Cache-Control', 'no-store')
                     self.send_header('X-Content-Type-Options', 'nosniff')
                     try:
                         self.end_headers()
-                        remaining = size
+                        remaining = end - start + 1
                         while remaining:
                             chunk = stream.read(min(1024 * 1024, remaining))
                             if not chunk:
@@ -932,13 +1120,9 @@ def serve(entry, expected=None):
                         self.close_connection = True
             except (ValueError, OSError, KeyError, TypeError):
                 self.send_error(404)
-    class Server(http.server.ThreadingHTTPServer):
-        daemon_threads = True
-        allow_reuse_address = True
-    with Server(('127.0.0.1', config['port']), Handler) as server:
-        server.timeout = 1
-        server.last = time.monotonic()
-        while time.monotonic() - server.last < config['idleSeconds']:
+    key = panel_key('review', root, entry, config.get('toolkit'))
+    with PanelServer(('127.0.0.1', config['port']), Handler, key) as server:
+        while server.running(time.monotonic() - server.last < config['idleSeconds']):
             server.handle_request()
 
 
@@ -1228,6 +1412,8 @@ def ensure_entry(entry, python=None, expected_config=None):
 
 def has_observation(row):
     note = row.get('note')
+    if isinstance(row.get('comments'), list) and row['comments']:
+        return True
     if isinstance(note, str) and note.strip():
         return True
     aspects = row.get('aspects')
@@ -1241,6 +1427,127 @@ def has_observation(row):
         and a['w'] > 0 and a['h'] > 0 for a in annotations)
 
 
+def validate_question_answer(question, answer, note):
+    response = question.get('response')
+    if not isinstance(answer, dict):
+        return ['invalid question answer']
+    kind = answer.get('kind')
+    if response is None:
+        if kind not in ('keep', 'choose', 'revise'):
+            return ['invalid question answer']
+        if kind == 'keep' and not question['position'].strip():
+            return ['no position to agree with']
+        if kind == 'choose':
+            return [] if set(answer) == {'kind', 'option'} and answer.get('option') in question['options'] else ['question option unavailable']
+        return [] if set(answer) == {'kind'} else ['invalid question answer']
+    mode = response['mode']
+    allowed = {'confirm': ('keep', 'adjust', 'revise', 'reject'), 'single': ('choice', 'revise', 'reject'),
+               'multiple': ('choice', 'revise', 'reject'), 'checklist': ('rows', 'revise', 'reject'), 'open': ()}[mode]
+    if kind not in allowed:
+        return ['answer incompatible with response mode']
+    if kind == 'keep' and not question['position'].strip():
+        return ['no position to agree with']
+    if kind == 'choice':
+        ids = answer.get('ids')
+        available = {c['id'] for c in response['choices']}
+        if (set(answer) != {'kind', 'ids'} or not isinstance(ids, list) or any(not isinstance(i, str) or i not in available for i in ids)
+                or len(set(ids)) != len(ids) or not max(1, response.get('min', 1)) <= len(ids) <= response.get('max', 1 if mode == 'single' else len(available))
+                or (len(ids) > 1 and any(i in response.get('exclusive', []) for i in ids))):
+            return ['invalid choice selection']
+    elif kind == 'rows':
+        rows = answer.get('rows')
+        if set(answer) != {'kind', 'rows'} or not isinstance(rows, list):
+            return ['invalid checklist answer']
+        ids = set()
+        for row in rows:
+            if (not isinstance(row, dict) or set(row) != {'id', 'kind', 'note'} or not isinstance(row.get('id'), str)
+                    or row['id'] in ids or row.get('kind') not in ('keep', 'revise', 'reject', 'adjust')
+                    or not isinstance(row.get('note'), str) or (row['kind'] == 'adjust' and not row['note'].strip())):
+                return ['invalid checklist row answer']
+            ids.add(row['id'])
+        if ids != {r['id'] for r in response['rows']}:
+            return ['checklist rows incomplete or unknown']
+    elif set(answer) != {'kind'} or (kind == 'adjust' and (not isinstance(note, str) or not note.strip())):
+        return ['invalid question answer']
+    return []
+
+
+def validate_comments(comments, item, root, entry):
+    if not isinstance(comments, list) or len(comments) > 100:
+        return ['invalid comments']
+    problems = []
+    seen = set()
+    for comment in comments:
+        if (not isinstance(comment, dict) or set(comment) != {'ref', 'block', 'quote', 'note', 'sha256'}
+                or type(comment.get('ref')) is not int or not 0 <= comment['ref'] < len(item.get('refs', []))
+                or type(comment.get('block')) is not int or not 0 <= comment['block'] <= 100000
+                or not isinstance(comment.get('quote'), str) or not comment['quote'].strip() or len(comment['quote']) > 4096
+                or not isinstance(comment.get('note'), str) or not comment['note'].strip() or len(comment['note']) > 4096
+                or not isinstance(comment.get('sha256'), str) or not re.fullmatch(r'[a-f0-9]{64}', comment['sha256'])):
+            problems.append('invalid comment'); continue
+        key = (comment['ref'], comment['block'], comment['quote'], comment['note'], comment['sha256'])
+        if key in seen:
+            problems.append('duplicate comment'); continue
+        seen.add(key)
+        try:
+            path = url_path(item['refs'][comment['ref']]['url'], root, entry)
+            data = bounded_project_file(root, path, EVIDENCE_LIMIT)
+            if digest(data) != comment['sha256'] or (item['refs'][comment['ref']].get('sha256') and digest(data) != item['refs'][comment['ref']]['sha256'].lower()):
+                raise ValueError('document changed')
+        except (ValueError, OSError, UnicodeError, KeyError) as exc:
+            problems.append('comment evidence: ' + str(exc))
+    return problems
+
+
+def validate_candidate_bindings(item, ids, root, entry):
+    problems = []
+    for candidate in item.get('candidates', []):
+        if candidate['id'] not in ids:
+            continue
+        if source_status(root, candidate.get('source'))['status'] != 'match':
+            problems.append('selected candidate source unavailable or changed')
+        bindings = list(media_bindings(candidate['media'], candidate.get('sha256')))
+        if not bindings and candidate['media']['kind'] not in ('text', 'data'):
+            problems.append('selected candidate has no bound media')
+        for url, expected in bindings:
+            try:
+                if not isinstance(expected, str) or not re.fullmatch(r'[a-fA-F0-9]{64}', expected):
+                    raise ValueError('missing media hash')
+                if file_status(url_path(url, root, entry), expected)['status'] != 'match':
+                    raise ValueError('media changed')
+            except (OSError, ValueError):
+                problems.append('selected candidate media unavailable or changed')
+    return problems
+
+
+def validate_choice_candidates(item, answer, root, entry):
+    if answer['kind'] == 'choice':
+        selected = set(answer['ids'])
+        choices = item['question']['response']['choices']
+        ids = {c['candidate'] for c in choices if c['id'] in selected and 'candidate' in c}
+    else:
+        ids = {c['id'] for c in item.get('candidates', [])}
+    return validate_candidate_bindings(item, ids, root, entry)
+
+
+def validate_regions(regions, item, root, entry):
+    if not isinstance(regions, list) or len(regions) > 100:
+        return ['invalid regions']
+    ids = set()
+    candidates = {c['id']: c for c in item.get('candidates', [])}
+    for region in regions:
+        if (not isinstance(region, dict) or set(region) != {'candidateId', 'frame', 'x', 'y', 'w', 'h', 'text'}
+                or not isinstance(region.get('candidateId'), str) or region['candidateId'] not in candidates
+                or candidates[region['candidateId']]['media']['kind'] not in ('image', 'sprite', 'tilemap')
+                or (region.get('frame') is not None and (type(region['frame']) is not int or region['frame'] < 0))
+                or any(type(region.get(k)) not in (int, float) or not math.isfinite(region[k]) for k in ('x', 'y', 'w', 'h'))
+                or region['x'] < 0 or region['y'] < 0 or region['w'] <= 0 or region['h'] <= 0
+                or not isinstance(region.get('text'), str) or len(region['text']) > 4096):
+            return ['invalid region']
+        ids.add(region['candidateId'])
+    return validate_candidate_bindings(item, ids, root, entry)
+
+
 def validate_feedback(entry, feedback):
     config, root = load_config(entry)
     manifest_path = entry / MANIFEST
@@ -1250,7 +1557,8 @@ def validate_feedback(entry, feedback):
         raise ValueError('invalid feedback envelope')
     baseline = digest(manifest_raw)
     items = {item['id']: item for item in manifest['items']}
-    output = {'writtenBack': False, 'manifestSha256': baseline, 'eligible': [], 'observations': [], 'problems': []}
+    output = {'writtenBack': False, 'manifestSha256': baseline, 'eligible': [], 'observations': [], 'problems': [],
+              'warnings': []}
     if feedback.get('manifestSha256') != baseline:
         output['problems'].append({'itemId': None, 'problems': ['manifest baseline changed']})
     seen = set()
@@ -1274,27 +1582,22 @@ def validate_feedback(entry, feedback):
         if 'batch' in row or 'batchId' in row:
             request = item.get('reviewRequest', {}) if item else {}
             if (not request.get('batch') or request['batch'] != row.get('batch') or request['batchId'] != row.get('batchId') or deferred
-                    or (item.get('question') and row.get('answer') != {'kind': 'keep'})
+                    or (item.get('question') and (item.get('candidates') or row.get('answer') != {'kind': 'keep'} or item['question'].get('response', {}).get('mode', 'confirm') != 'confirm'))
                     or (not item.get('question') and (row.get('decision') != 'accept'
                         or len(item['candidates']) != 1 or row.get('checks') != 'pass'))):
                 problems.append('invalid batch scope or action')
         if item and 'question' in item:
+            output['warnings'].extend({'itemId': item_id, **warning} for warning in reference_warnings(item, root, entry))
             answer = row.get('answer')
             note = row.get('note')
             if feedback.get('manifestSha256') != baseline:
                 problems.append('manifest baseline changed')
-            if set(row) - {'itemId', 'answer', 'note', 'deferred', 'batch', 'batchId'} or not isinstance(note, str):
+            if set(row) - {'itemId', 'answer', 'note', 'deferred', 'batch', 'batchId', 'comments', 'regions'} or not isinstance(note, str):
                 problems.append('invalid question feedback')
             if answer is not None:
-                if not isinstance(answer, dict) or answer.get('kind') not in ('keep', 'choose', 'revise'):
-                    problems.append('invalid question answer')
-                elif answer['kind'] == 'keep' and not item['question']['position'].strip():
-                    problems.append('no position to agree with')
-                elif answer['kind'] == 'choose':
-                    if set(answer) != {'kind', 'option'} or answer.get('option') not in item['question']['options']:
-                        problems.append('question option unavailable')
-                elif set(answer) != {'kind'}:
-                    problems.append('invalid question answer')
+                problems.extend(validate_question_answer(item['question'], answer, note))
+                if not problems:
+                    problems.extend(validate_choice_candidates(item, answer, root, entry))
                 for ref in item.get('refs', []):
                     if not ref.get('sha256') or not ref.get('url'):
                         if 'batch' in row:
@@ -1303,12 +1606,17 @@ def validate_feedback(entry, feedback):
                     try:
                         path = url_path(ref['url'], root, entry)
                         if path not in evidence:
-                            evidence[path] = digest(bounded_project_file(root, path, EVIDENCE_LIMIT))
+                            evidence[path] = (file_status(path, None).get('actualSha256') if path.suffix.lower() in ('.mp4', '.webm')
+                                              else digest(bounded_project_file(root, path, EVIDENCE_LIMIT)))
                         if evidence[path] != ref['sha256'].lower():
                             problems.append('question evidence changed')
                     except (OSError, ValueError):
                         problems.append('question evidence unavailable')
-            if answer is None and not deferred and (not isinstance(note, str) or not note.strip()):
+            if 'comments' in row:
+                problems.extend(validate_comments(row['comments'], item, root, entry))
+            if 'regions' in row:
+                problems.extend(validate_regions(row['regions'], item, root, entry))
+            if answer is None and not deferred and not row.get('comments') and not row.get('regions') and (not isinstance(note, str) or not note.strip()):
                 problems.append('empty question feedback')
             target = {'itemId': item_id}
             if problems:
@@ -1316,6 +1624,8 @@ def validate_feedback(entry, feedback):
             else:
                 output['observations' if answer is None else 'eligible'].append(target)
             continue
+        if item and 'comments' in row:
+            problems.extend(validate_comments(row['comments'], item, root, entry))
         candidate = next((c for c in item.get('candidates', []) if c['id'] == row.get('candidateId')), None) if item else None
         if feedback.get('manifestSha256') != baseline or row.get('decisionManifestSha256') != baseline: problems.append('manifest baseline changed')
         if not candidate: problems.append('candidate identity missing or changed')
@@ -1369,7 +1679,7 @@ def validate_feedback(entry, feedback):
 
 
 def file_status(path, expected):
-    """Hash only on explicit diagnostic invocation, streaming potentially large files."""
+    """Stream file hashes for explicit preparation, diagnostics and version checks."""
     valid_hash = isinstance(expected, str) and bool(re.fullmatch(r'[0-9a-fA-F]{64}', expected))
     try:
         if not path.is_file():
@@ -1396,6 +1706,32 @@ def source_status(root, source):
         return {'status': 'outside-project'}
 
 
+def reference_warnings(item, root, entry):
+    warnings = []
+    supported = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.md', '.markdown', '.txt', '.html', '.htm', '.mp3', '.wav', '.ogg', '.mp4', '.webm'}
+    for index, ref in enumerate(item.get('refs', [])):
+        url = ref.get('url')
+        if not isinstance(url, str) or not url:
+            warnings.append({'ref': index, 'issue': 'missing URL', 'action': 'Register a local readable material or original link.'}); continue
+        try:
+            path = url_path(url, root, entry)
+            if not path.is_file():
+                raise OSError('missing file')
+            ext = path.suffix.lower()
+            if ext not in supported:
+                warnings.append({'ref': index, 'issue': 'unsupported preview type', 'action': 'Open the original or provide a supported copy.'})
+            limit = 2 * 1024 * 1024 if ext in ('.md', '.markdown', '.html', '.htm') else 4 * 1024 * 1024
+            if path.stat().st_size > limit and ext not in ('.mp4', '.webm'):
+                warnings.append({'ref': index, 'issue': 'preview exceeds size limit', 'action': 'Split the material or open the original.'})
+            elif ext in ('.html', '.htm'):
+                data = bounded_project_file(root, path, limit)
+                if re.search(br'<(?:video|audio|iframe)\b|data:(?:video|audio)/', data, re.I):
+                    warnings.append({'ref': index, 'issue': 'compound HTML includes embedded media', 'action': 'Provide separate media and retain the original link.'})
+        except (OSError, ValueError):
+            warnings.append({'ref': index, 'issue': 'missing, external or unavailable reference', 'action': 'Check registration and open the original link.'})
+    return warnings
+
+
 def diagnose(entry):
     config, root = load_config(entry)
     raw = (entry / MANIFEST).read_bytes()
@@ -1415,7 +1751,11 @@ def diagnose(entry):
             for ref in declared_refs]
     rows = []
     for item in manifest['items']:
-        row = {'itemId': item['id'], 'policy': item.get('reviewPolicy', 'review'), 'candidates': []}
+        row = {'itemId': item['id'], 'policy': item.get('reviewPolicy', 'review'),
+               'candidates': [], 'referenceWarnings': reference_warnings(item, root, entry)}
+        if 'question' in item:
+            row['requestKind'] = item.get('reviewRequest', {}).get('kind', 'unclassified')
+            row['responseMode'] = item['question'].get('response', {}).get('mode', 'legacy')
         for candidate in item.get('candidates') or []:
             files = []
             for url, expected in media_bindings(candidate['media'], candidate.get('sha256')):

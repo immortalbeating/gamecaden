@@ -10,7 +10,7 @@ The home page draws the player experience from Vision and the current goal from 
 
 Ordinary navigation uses the loaded summary. Page and delivery URLs support reload and browser Back and Forward. Returning from a delivery opened in the overview takes the reader to the page they came from. Reopening while the service is running reuses its in-memory summary. A new service process reads the registered sources again.
 
-The local overview can stop after 15 idle minutes. A visible prepared tab checks host health periodically without collecting the project or refreshing the graph. Hidden tabs allow the service to expire. A returning tab checks its connection before launching a tool. A failed action keeps its explanation and recovery control beside the selected target. If the host stopped, reopen the project's overview launcher and choose **Reconnect overview**. A connection to the same project preserves the current page and play-feedback editor. Select a tool again to open it or to request an index update. A changed build or review binding calls for checking the delivery version and refreshing the snapshot.
+By default the local overview can stop after 15 idle minutes. A visible prepared tab checks host health periodically without collecting the project or refreshing the graph. Hidden tabs allow the service to expire. For longer sessions, [keep the panels running](#keep-the-panels-running). A returning tab checks its connection before launching a tool. A failed action keeps its explanation and recovery control beside the selected target. If the host stopped, reopen the project's overview launcher and choose **Reconnect overview**. A connection to the same project preserves the current page and play-feedback editor. Select a tool again to open it or to request an index update. A changed build or review binding calls for checking the delivery version and refreshing the snapshot.
 
 Each launched build offers a feedback action beside its own play control. This also applies to comparison builds in the same round. The tab keeps unfinished text for that exact project, target and build across navigation and reload. **Save draft** stores it across tabs. If another tab saves a different draft, the editor lets the user read that version and recover their own text before choosing what to keep.
 
@@ -33,6 +33,29 @@ python scripts/gamecaden_runtime.py run --no-install overview -- prepare --root 
 ```
 
 The output identifies the prepared entry and its launcher. Windows uses `open-project.cmd`, macOS uses `open-project.command`, and Linux uses `open-project.sh`. Choose `--language zh-CN` for a Chinese interface. Opening the launcher starts or reuses the bound loopback service and opens the overview in the default browser. The prepared entry records local paths. Prepare it again after moving the project, changing the installed runtime, or copying to another machine. For a terminal entry use `overview -- open --entry <entry-directory>` after the runtime's `run --no-install`. For diagnostics use `serve` with the same entry in the foreground.
+
+## Keep the panels running
+
+For access after switching tabs or closing the browser, add `--keep-running` to the project's usual `overview prepare` command. Preparation alone does not start anything. Double-click **open-project** for the overview or **open-current-review** for the marked review. Either launcher starts or reuses the same background session. Double-click **stop-panels** to close it. After restarting the computer, open either launcher again.
+
+For a single session use `overview open --keep-running` or `overview start` with the prepared entry. The latter leaves the browser closed. In a [pinned project](../../INSTALL.md#pinned-project-entry) the commands are:
+
+```sh
+python -B tools/gamecaden_project.py overview start --entry deliveries/entries/overview
+python -B tools/gamecaden_project.py overview status --entry deliveries/entries/overview
+python -B tools/gamecaden_project.py overview open --entry deliveries/entries/overview --current-review
+python -B tools/gamecaden_project.py overview restart --entry deliveries/entries/overview
+python -B tools/gamecaden_project.py overview stop --entry deliveries/entries/overview
+```
+
+Use the project's actual entry path. Without a pin, pass the same command and options after `scripts/gamecaden_runtime.py run --no-install overview --`.
+
+- Mark one registered review target with `"current": true`. Without a current target, only the overview stays up. Multiple current targets are ambiguous. The manager never picks a round by directory order.
+- The overview keeps that review available on its existing loopback port. A normal session uses two listeners. Opening an older round from either selector starts or reuses that round at its original address. It can use an extra port until its own idle timeout. A visible tab can extend that time. A bookmarked URL alone cannot wake a stopped service.
+- Register a new current target and prepare the same overview again. The running session follows the verified registration. The former current round returns to its normal idle policy, preserving open tabs and drafts. Reconnect an existing overview tab to see the new selection. Changing the targets file alone cannot activate it.
+- `status` reports the overview and registered reviews without renewing their timers. `stop` closes the overview and matching registered review services, including open historical rounds. `restart` then starts only the overview and current review. Neither operation starts a game or graph, submits feedback or rewrites a review. An unrelated or outdated listener is never terminated by port or PID.
+- A conflicting historical port appears under `skippedReviews` on restart. If the current review cannot start, the overview remains accessible. Check `reviewError` in the result or status. In this case `start` and `restart` return a nonzero exit code. Correct the affected entry and reopen it.
+- Repeat preparation without a port or lifetime option to keep the previous settings. Use `--no-keep-running` to restore idle expiry on the next cold open. Stop the session before changing ports or upgrading the toolkit. Preserve the existing browser origins when upgrading.
 
 ## Register prepared tool targets
 

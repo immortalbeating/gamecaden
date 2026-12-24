@@ -206,7 +206,7 @@ function checkProject(snapshot, previous) {
     throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
   }
 }
-async function checkHealth() {
+async function checkHealth({ reconnect = false } = {}) {
   let response, value;
   try {
     response = await fetch('/__overview_health__', {cache:'no-store'});
@@ -217,9 +217,14 @@ async function checkHealth() {
   if (typeof value.identity !== 'string' || typeof value.entry_key !== 'string')
     throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
   const key = JSON.stringify([value.identity, value.entry_key]);
-  if (healthBinding && key !== healthBinding) throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
-  healthBinding = key;
+  if (healthBinding && key !== healthBinding) {
+    if (!data?.entryKey || value.entry_key !== data.entryKey || value.entry_key !== JSON.parse(healthBinding)[1])
+      throw Object.assign(new Error(t('foreign')), {code:'unexpected_overview'});
+    if (!reconnect) throw Object.assign(new Error(t('entryChanged')), {code:'entry_changed'});
+  }
+  if (!reconnect) healthBinding = key;
   healthInterval = Math.max(500, Math.min(60000, (Number(value.idleSeconds) || 900) * 1000 / 3));
+  return key;
 }
 function checkAfterIdle() {
   if (resumeProbe || !data || connectionIssue || fetchingSnapshot || Date.now() - lastContact < idleRecheckMs) return resumeProbe;
@@ -1278,9 +1283,14 @@ async function refreshSnapshot(reconnect = false, originFailure = null) {
     }
     // A fresh snapshot carries the current session. Opening a tool always needs another user gesture.
     if (reconnected) {
-      await checkHealth();
+      const proposed = await checkHealth({ reconnect:true });
       next = await request('/api/overview', {cache:'no-store'});
       checkProject(next, previous);
+      if (proposed && proposed !== healthBinding) {
+        if (proposed !== JSON.stringify([next.entryIdentity, next.entryKey]) || next.token === previous.token)
+          throw Object.assign(new Error(t('entryChanged')), {code:'entry_changed'});
+        healthBinding = proposed;
+      }
       // Older hosts can return the cached snapshot even after rejecting its entry or token.
       if (rejectedSession && next.token === previous.token) next = await collect(next.token);
     }

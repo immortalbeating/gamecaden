@@ -13,6 +13,8 @@ TABLE_CELL = re.compile(r"((?:\\.|[^|\\])*)\|")
 OPTION_BREAK = re.compile(r"<br\s*/?>", re.I)
 LINK = re.compile(r"\[([^\]\n]+)\]\((?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))\)")
 CYCLE = re.compile(r"^ {0,3}<!-- gamecaden:review:cycle (.+) -->[ \t]*$")
+RESPONSE = re.compile(r"^ {0,3}<!-- gamecaden:review:response (.+) -->[ \t]*$")
+CANDIDATES = re.compile(r"^ {0,3}<!-- gamecaden:review:candidates (.+) -->[ \t]*$")
 REQUEST = re.compile(r"^ {0,3}<!-- gamecaden:review:request (.+) -->[ \t]*$")
 MAX_REPORT_BYTES = 2 * 1024 * 1024
 
@@ -97,8 +99,22 @@ def read_review_items(root: Path, report: Path, data: bytes | None = None):
         raise ValueError("Review report exceeds 2 MiB.")
     data.decode("utf-8-sig")
     visible = list(source_lines(data))
-    requests, cycles = {}, {}
+    requests, cycles, responses, attachments = {}, {}, {}, set()
     for line in visible:
+        if line.lstrip().startswith(("<!-- gamecaden:review:response", "<!-- gamecaden:review:candidates")):
+            is_response = line.lstrip().startswith("<!-- gamecaden:review:response")
+            marker = (RESPONSE if is_response else CANDIDATES).fullmatch(line)
+            value = json.loads(marker[1]) if marker else None
+            label = value.pop("item", None) if isinstance(value, dict) else None
+            if not isinstance(label, str) or not label.strip() or label in (responses if is_response else attachments):
+                raise ValueError("Invalid or repeated review response/candidates marker.")
+            if is_response:
+                responses[label] = value
+            else:
+                if value:
+                    raise ValueError("A candidates marker accepts only item.")
+                attachments.add(label)
+            continue
         if line.lstrip().startswith("<!-- gamecaden:review:cycle"):
             marker = CYCLE.fullmatch(line)
             cycle = json.loads(marker[1]) if marker else None
@@ -157,7 +173,15 @@ def read_review_items(root: Path, report: Path, data: bytes | None = None):
         raise ValueError("Review request references an unknown item.")
     if cycles.keys() - labels:
         raise ValueError("Review cycle references an unknown item.")
+    if (responses.keys() | attachments) - labels:
+        raise ValueError("Review response or candidates references an unknown item.")
     for item in items:
+        if item["id"] in responses:
+            if item["question"]["options"]:
+                raise ValueError("Response choices must be explicit; leave legacy alternatives empty.")
+            item["question"]["response"] = responses[item["id"]]
+        if item["id"] in attachments:
+            item["_attachCandidates"] = True
         if item["id"] in cycles:
             item["reviewCycle"] = cycles[item["id"]]
         if item["id"] in requests:

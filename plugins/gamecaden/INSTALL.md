@@ -1,7 +1,7 @@
 <a id="安装升级与回滚"></a>
 # Installation, Upgrades, and Rollback
 
-The stable release is 0.7.2. The [optional working-file inventory](skills/assets/references/storage-decisions.md#measuring-working-files) runs directly with Python 3.12+ and requires no project setup, dependencies or Git installation.
+The stable release is 0.8.0. The [optional working-file inventory](skills/assets/references/storage-decisions.md#measuring-working-files) runs directly with Python 3.12+ and requires no project setup, dependencies or Git installation.
 
 For the [round selector](panels/review-kit/README.md#round-review), update copied review helpers and client files together. Refresh generated Windows launchers and preserve any custom browser or platform behavior. Keep the original manifests, addresses and receipts. After upgrading, restart affected local services and reload their pages.
 
@@ -21,7 +21,7 @@ codex plugin add "gamecaden@gamecaden" --json
 
 Ordinary installation tracks the repository's default main branch. To update, run `codex plugin marketplace upgrade gamecaden`, then `codex plugin add gamecaden@gamecaden --json`; no new version number is needed, and this does not mean background automatic updates.
 
-Optionally use `--ref v0.7.2` to pin a version; updates to a pinned tag still read that tag. To switch an existing pinned source to the default branch, explicitly remove the old gamecaden marketplace registration before adding it with the commands above; handle other local trial sources separately. See [public installation instructions](https://github.com/immortalbeating/gamecaden/blob/main/docs/installation.md) for complete steps.
+Optionally use `--ref v0.8.0` to pin a version; updates to a pinned tag still read that tag. To switch an existing pinned source to the default branch, explicitly remove the old gamecaden marketplace registration before adding it with the commands above; handle other local trial sources separately. See [public installation instructions](https://github.com/immortalbeating/gamecaden/blob/main/docs/installation.md) for complete steps.
 
 <a id="claude-code插件"></a>
 ## Claude Code Plugin
@@ -100,6 +100,8 @@ OS locks coordinate this tool's processes; external editors do not participate. 
 `.gamecaden-install/` stores installation locks, history, and recovery receipts, not game progress. Public package upgrades do not rewrite project designs, records, adopted rules, acceptance states, or saves. Handle project adoption and legacy-workflow migration within [init](skills/init/SKILL.md)'s separate scope.
 
 ## Upgrading prepared panels
+
+Stop any [managed overview session](panels/overview/README.md#keep-the-panels-running) with the original binding before an upgrade. Retire older project-specific keepalive scripts through their owner when switching to native management. An already-running legacy service may answer browser health checks without supporting the new control commands. Close just that matching instance or let it expire before starting management.
 
 Update active package bindings and copied helpers together. Keep the project's own launchers, service arguments, target declarations and earlier receipts. For a frozen round, keep the original origin, report, prepared manifest, review identity and source bindings. Regenerating a report or manifest can change what an earlier decision means.
 

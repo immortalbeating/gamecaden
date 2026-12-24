@@ -15,7 +15,8 @@ from argparse import Namespace
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'plugins/gamecaden'
 sys.path.insert(0, str(PACKAGE / 'scripts'))
-from overview_entry import CURRENT_PLATFORM, prepare
+from overview_entry import CURRENT_PLATFORM, PreparedEntry, prepare
+from overview_panels import inspect_panels
 from test_workflow_overview_entry import free_port
 from test_workflow_session_recovery import SessionFixture, SCRIPT, m
 
@@ -78,6 +79,69 @@ class OverviewSessions(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec('playwright'), 'Playwright unavailable')
 class ReviewSessions(SessionFixture, unittest.TestCase):
+    def test_managed_reconnect_after_registration_and_draft_after_restart(self):
+        from playwright.sync_api import sync_playwright, expect
+
+        shutil.copytree(PACKAGE / 'examples/v1/project', self.root, dirs_exist_ok=True)
+        port = free_port()
+        while port == self.port:
+            port = free_port()
+        args = Namespace(root=self.root, entry='deliveries/entries/overview', delivery_root='deliveries',
+                         workspace='game-workflow/workspace.yaml', targets='targets.json', port=port,
+                         language='en', platform=CURRENT_PLATFORM, keep_running=True)
+        def register(title):
+            row = {'id': 'questions', 'title': title, 'entry': 'entry', 'current': True,
+                   'manifest_sha256': m.digest((self.entry / m.MANIFEST).read_bytes())}
+            (self.root / args.targets).write_text(json.dumps(
+                {'schema': 'gamecaden.overview-targets.v1', 'review': [row]}), encoding='utf-8')
+            return PreparedEntry(prepare(args)['entry'])
+
+        def launch(*options):
+            # Exercise the same short-lived launcher process that opens a prepared panel.
+            proc = subprocess.run([sys.executable, '-B', '-X', 'utf8', str(PACKAGE / 'scripts/overview_entry.py'),
+                                   'open', '--entry', str(entry.path), '--no-browser', *options],
+                                  capture_output=True, timeout=30)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return json.loads(proc.stdout)
+
+        entry = register('First selection')
+        self.addCleanup(lambda: inspect_panels(PreparedEntry(entry.path), stop=True))
+        url = launch('--current-review')['url']
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                context = browser.new_context()
+                overview, review = context.new_page(), context.new_page()
+                launches = []
+                context.on('request', lambda r: launches.append(r.url)
+                           if r.method == 'POST' and not r.url.endswith('/api/refresh') else None)
+                overview.goto(f'http://127.0.0.1:{port}/')
+                refresh = overview.locator('#refresh')
+                expect(refresh).to_be_enabled()
+                review.goto(url)
+                note = review.locator('textarea[data-act="general"]').first
+                note.fill('Draft kept at the original address')
+                review.wait_for_function("Object.keys(localStorage).some(k => localStorage[k].includes('Draft kept'))")
+                review.close()
+                entry = register('New selection')
+                self.assertTrue(launch()['reused'])
+                overview.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                expect(refresh).to_have_text('Reconnect overview')
+                with overview.expect_response('**/api/overview') as snapshot:
+                    refresh.click()
+                expect(refresh).to_have_text('Refresh snapshot')
+                self.assertEqual(snapshot.value.json()['tools']['review'][0]['title'], 'New selection')
+                inspect_panels(entry, stop=True)
+                self.assertEqual(launch('--current-review')['url'], url)
+                restored = context.new_page()
+                restored.goto(url)
+                expect(restored.locator('textarea[data-act="general"]').first).to_have_value(
+                    'Draft kept at the original address')
+                self.assertEqual(launches, [])
+                self.assertFalse((self.root / 'deliveries/reviews/scope/r1/feedback.json').exists())
+            finally:
+                browser.close()
+
     def test_receiver_refresh_during_preflight_keeps_original_revision(self):
         from playwright.sync_api import sync_playwright, expect
         view = self.start()

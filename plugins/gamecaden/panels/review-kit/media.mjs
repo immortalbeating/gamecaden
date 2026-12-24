@@ -15,8 +15,8 @@ function remember(key, value) {
   return value;
 }
 
-async function fetchBytes(url) {
-  const response = await fetch(url, { cache: 'no-cache' });
+async function fetchBytes(url, signal) {
+  const response = await fetch(url, { cache: 'no-cache', signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const buffer = await response.arrayBuffer();
   return { buffer, sha256: await sha256Hex(buffer), type: response.headers.get('content-type') || '' };
@@ -82,20 +82,21 @@ export function loadAudio(url) {
 }
 
 // Videos play from the verified bytes (a blob URL), so the reviewed frames are the digested file.
-export function loadVideo(url) {
+export function loadVideo(url, options = {}) {
   const key = 'video:' + url;
-  if (cache.has(key)) return remember(key, cache.get(key));
+  if (!options.signal && cache.has(key)) return remember(key, cache.get(key));
   const promise = (async () => {
-    const { buffer, sha256, type } = await fetchBytes(url);
+    const { buffer, sha256, type } = await fetchBytes(url, options.signal);
+    if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     // Static servers often send video as octet-stream; the extension then names the container.
     const ext = url.split(/[?#]/)[0].split('.').pop().toLowerCase();
     const src = URL.createObjectURL(new Blob([buffer], { type: type.startsWith('video/') ? type : { webm: 'video/webm', mp4: 'video/mp4', m4v: 'video/mp4', ogv: 'video/ogg', mov: 'video/quicktime' }[ext] || 'video/mp4' }));
     const probe = Object.assign(document.createElement('video'), { preload: 'metadata', muted: true, src });
-    await new Promise((resolve, reject) => { probe.onloadedmetadata = resolve; probe.onerror = () => reject(new Error(probe.error?.message || 'video decode failed')); });
+    try { await new Promise((resolve, reject) => { const abort = () => reject(new DOMException('Aborted', 'AbortError')); options.signal?.addEventListener('abort', abort, {once:true}); probe.onloadedmetadata = () => { options.signal?.removeEventListener('abort',abort); resolve(); }; probe.onerror = () => { options.signal?.removeEventListener('abort',abort); reject(new Error(probe.error?.message || 'video decode failed')); }; if (options.signal?.aborted) abort(); }); } catch (error) { probe.removeAttribute('src'); probe.load(); URL.revokeObjectURL(src); throw error; }
     return { src, sha256, bytes: buffer.byteLength, meta: { width: probe.videoWidth, height: probe.videoHeight, durationMs: probe.duration * 1000 } };
   })();
   promise.catch(() => { if (cache.get(key) === promise) cache.delete(key); });
-  return remember(key, promise);
+  return options.signal ? promise : remember(key, promise);
 }
 
 // Fetches each listed file once and returns its digest, for media made of several files.

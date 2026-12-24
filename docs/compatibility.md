@@ -2,7 +2,9 @@
 
 # General Installation Compatibility and Validation Scope
 
-Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.7.2. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+Maintenance and public releases are unified at [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is 0.8.0. Published versions retain their original content. The former account address remains only as a GitHub compatibility redirect.
+
+Version 0.8.0 adds optional [response modes and candidate links](../plugins/gamecaden/panels/review-kit/README.md#response-modes-and-candidates) to v1 reviews. Upgrade the receiver and client together before preparing these questions. Older questions retain their existing answer format. Refreshing a stock client preserves the original review, including its evidence limits and any missing classifications. Reuse the original browser profile and loopback origin to access drafts. A [managed session](../plugins/gamecaden/panels/overview/README.md#keep-the-panels-running) is opt-in. Stop a previous custom keeper before enabling it.
 
 Version 0.7.2 includes the 0.7.1 review and binding changes. Project handoff remains part of flow and uses the existing v1 operation. Existing snapshots remain usable as historical references. Use [the project entry](../plugins/gamecaden/INSTALL.md) when refreshing panel programs. Keep custom adapters, registered addresses, reviewed manifests and receipts intact. Restart matching services after an upgrade.
 
