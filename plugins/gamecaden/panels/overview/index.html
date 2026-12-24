@@ -29,8 +29,13 @@
     </symbol>
   </svg>
   <header>
-    <div class="brand">Gamecaden <span id="project"></span></div>
-    <span id="revision"></span>
+    <div id="project-art" aria-hidden="true"></div>
+    <div class="brand"><svg aria-hidden="true" class="icon"><use href="#icon-layers"></use></svg> Gamecaden <span id="project"></span></div>
+    <span id="revision" hidden></span>
+    <div class="display-tools">
+      <button type="button" id="clear-cover" hidden></button>
+      <select id="overview-layout" hidden></select>
+    </div>
   </header>
   <nav id="nav" aria-label="Project pages"></nav>
   <div class="layout no-tools">

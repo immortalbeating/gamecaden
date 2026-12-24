@@ -1,3 +1,5 @@
+import { createDisplay } from './appearance.mjs';
+
 const words = {
   en: {overview:'Overview',design:'Design',work:'Plans & work',assets:'Assets',issues:'Issues & feedback',deliveries:'Deliveries',tools:'Independent tools',separate:'Open separately ↗',play:'Play',review:'Review',graph:'Code graph',refresh:'Refresh snapshot',snapshot:'Source snapshot',empty:'No records available.',noCurrent:'No current play target is specified.',scope:'Game scope & outcomes',active:'Current work',attention:'Attention',current:'Current delivery',source:'View source',back:'Back',error:'Unable to load',diagnostics:'Source diagnostics',drafts:'Local play feedback drafts',draft:'Play feedback',save:'Save draft',export:'Export JSON',saved:'Draft saved locally.',placeholder:'Record your observations for this exact target and baseline.',baseline:'Baseline',target:'Target',unwritten:'Local draft · not written back',noBaseline:'Not specified',report:'View report',other:'Other versions',launch:'Launch',updated:'Snapshot refreshed.',stale:'Source unavailable or snapshot changed. Refresh and try again.',delete:'Delete draft',all:'All',open:'Current',complete:'Complete',recorded:'Recorded',candidates:'Candidates',uses:'Selected uses',scene:'Scene (optional)',missingKey:'Project or target fingerprint is unavailable; drafts cannot be saved.',fallback:'Open the requested page',more:'View details',afterLaunch:'Record feedback for this target',unknown:'Unknown'},
   'zh-CN': {overview:'总览',design:'设计资料',work:'计划与工作',assets:'素材库',issues:'问题与反馈',deliveries:'交付记录',tools:'独立工具',separate:'另开窗口 ↗',play:'试玩',review:'审阅',graph:'代码图谱',refresh:'更新摘要',snapshot:'资料快照',empty:'暂无记录。',noCurrent:'尚未指定本轮试玩对象。',scope:'游戏范围与成果',active:'当前推进',attention:'待处理事项',current:'本轮交付',source:'查看来源',back:'返回',error:'无法加载',diagnostics:'来源提示',drafts:'本地试玩反馈草稿',draft:'试玩反馈',save:'保存草稿',export:'导出 JSON',saved:'草稿已保存在本机。',placeholder:'记录针对该试玩对象和基线的观察。',baseline:'基线',target:'对象',unwritten:'本地草稿 · 未写回来源',noBaseline:'未指定',report:'查看原报告',other:'其他版本',launch:'启动',updated:'摘要已更新。',stale:'来源不可用或摘要已变化，请刷新后重试。',delete:'删除草稿',all:'全部',open:'当前',complete:'已完成',recorded:'已登记记录',candidates:'候选版本',uses:'已选用途',scene:'场景（可选）',missingKey:'项目实例或目标指纹不可用，无法保存草稿。',fallback:'打开请求的页面',more:'查看详情',afterLaunch:'为此对象记录反馈',unknown:'未知'}
@@ -26,7 +28,7 @@ const homeWords = {
     client:'Review client', differentBuild:'Different client build', unconfirmedUse:'Selection alone does not confirm in-game use.',
     priority:'This round', unclosed:'Open records', outcomes:'Outcomes', later:'Planned', closed:'Closed',
     unlinked:'No active work is explicitly linked to this round.', plans:'Plans', otherWork:'Other open records',
-    epic:'Work group', task:'Task', cancelled:'Cancelled', nextConditions:'Remaining goal conditions',
+    recordType:'Work type', bothKinds:'All types', epic:'Work group', task:'Task', cancelled:'Cancelled', nextConditions:'Remaining goal conditions',
     excerpt:'Source excerpt', focusHint:'Work linked to this round or its next step', sourceNote:'Source coverage',
     taskCount:'Tasks', epicCount:'Work groups', planCount:'Plans', completedCriteria:'Met goal conditions',
     noFeedback:'No active work explicitly marked as awaiting feedback.', noOutcomes:'No recorded outcomes in these sources.',
@@ -72,7 +74,7 @@ const homeWords = {
     client:'审阅客户端', differentBuild:'客户端构建不同', unconfirmedUse:'指定用途仍需通过实际游戏确认使用情况。',
     priority:'本轮重点', unclosed:'未结记录', outcomes:'已有成果', later:'后续安排', closed:'已关闭',
     unlinked:'尚无明确关联本轮的活动记录。', plans:'计划原文', otherWork:'其他未结记录',
-    epic:'工作组', task:'任务', cancelled:'已取消', nextConditions:'未满足的目标条件',
+    recordType:'记录类型', bothKinds:'全部类型', epic:'工作组', task:'任务', cancelled:'已取消', nextConditions:'还需确认',
     excerpt:'原文摘录', focusHint:'关联本轮或下一步的工作', sourceNote:'资料覆盖范围',
     taskCount:'任务', epicCount:'工作组', planCount:'计划', completedCriteria:'已满足的目标条件',
     noFeedback:'没有明确标为等待反馈的活动记录。', noOutcomes:'当前来源尚无已记录的成果。',
@@ -82,7 +84,7 @@ const homeWords = {
     reportBuild:'报告版本', registeredBuild:'登记版本',
     projectOverview: '项目总览', objective: '当前目标', conditions: '目标条件',
     next: '下一步', focus: '本轮体验要点', reportFocus: '验证与限制',
-    playRound: '启动本轮试玩', reviewRound: '审阅本轮素材', reviewItems: '审阅本轮', roundDetails: '交付详情',
+    playRound: '启动试玩', reviewRound: '审阅本轮素材', reviewItems: '审阅本轮', roundDetails: '交付详情',
     chooseReview: '选择审阅轮次', currentRound: '本轮', scopeEmpty: '暂无已登记的系统成果。',
     invalidRecords: '未载入的记录', fieldLimit: '其余问题请核对原文', waitFeedback: '待反馈',
     noObjective: '尚无可确认的当前目标。', sourceOnly: '原文可查，部分资料未做结构化解析。',
@@ -102,7 +104,7 @@ const homeWords = {
   }
 };
 let data, page = 'overview', detail = null, lang = 'en', timer;
-let workFilter = 'priority', issueFilter = 'all';
+let workFilter = 'priority', issueFilter = 'all', workKind = '';
 const recoveryWords = {
   en: {
     reconnect:'Reconnect overview', disconnected:'Reconnection needed', retry:'Try again', opening:'Opening',
@@ -137,6 +139,7 @@ const recoveryWords = {
     wait:'这个目标的请求正在处理中。'
   }
 };
+const displayOptions = createDisplay({el,button,request,msg,render});
 const activeLaunches = new Set(), toolFailures = new Map();
 const playedTargets = new Set();
 let connectionIssue = null, fetchingSnapshot = false, failureId = 0;
@@ -382,7 +385,8 @@ function navigate(next) {
   url.searchParams.set('page', next);
   history.pushState({overviewPage:next}, '', url);
   render();
-  $('#main').focus();
+  $('#main').focus({preventScroll:true});
+  window.scrollTo(0,0);
 }
 function openDelivery(row) {
   history.pushState({overviewDeliveryOrigin:true}, '', deliveryHref(row));
@@ -915,19 +919,26 @@ function delivery(parent, objective) {
     : (!target || (!target.report && !currentReview?.report)) && currentReview;
   if (!target && !review && !tool('play').length) return false;
   const context = report ? 'current' : target ? 'standalone' : review ? 'independentReview' : 'working';
-  box.append(el('div', 'eyebrow', t(context)));
-  const title = report?.headline || target?.title || review?.title || report?.title;
-  if (title) box.append(el('h2', 'delivery-title', title));
-  if (report?.summary && report.summary !== title) box.append(el('p', 'delivery-lead', report.summary));
-  if (!target && !review && !report) box.append(el('p', 'empty', t('noCurrent')));
   const presentation = el('div', 'delivery-presentation');
-  if (report?.image) presentation.append(reportFigure(report));
-  else if (!report && review?.preview) presentation.append(materialFigure(review.preview));
-  const focus = el('div', 'delivery-focus');
-  if (!report && (target || review)) {
-    focus.append(el('p','muted round-binding',(target || review).report ? deliveryWords[lang].missing : t('noRound')));
-    goalChecklist(focus,objective,false);
+  let visual = null;
+  if (!displayOptions.compact) {
+    if (report?.image) visual=reportFigure(report);
+    else if (!report && !target?.report && !review?.report) {
+      visual=displayOptions.evidence(data,openEvidence);
+      if (!visual && review?.preview) visual=materialFigure(review.preview);
+    }
   }
+  if (visual) presentation.append(visual);
+  const focus = el('div', 'delivery-focus');
+  const binding=el('div','eyebrow',t(context));
+  if (!report && (target || review))
+    binding.append(el('span','round-binding',(target || review).report ? deliveryWords[lang].missing : t('noRound')));
+  focus.append(binding);
+  const title = report?.headline || target?.title || review?.title || report?.title;
+  if (title) focus.append(el('h2', 'delivery-title', title));
+  if (report?.summary && report.summary !== title) focus.append(el('p', 'delivery-lead', report.summary));
+  if (!target && !review && !report) focus.append(el('p', 'empty', t('noCurrent')));
+  if (!report && (target || review)) goalChecklist(focus,objective,false);
   const playtest = report?.playtest || {};
   const tips = playtest.experience?.length ? playtest.experience : playtest.controls;
   if (tips?.length) {
@@ -946,7 +957,8 @@ function delivery(parent, objective) {
     if (target.status === 'unavailable') focus.append(el('p', 'diagnostic', targetStatus(target)));
   }
   if (review) {
-    const open = toolButton(t(review.preview ? 'reviewTarget' : review.roundReview ? 'reviewItems' : report ? 'reviewRound' : 'review'), 'review', review, target ? '' : 'primary');
+    const showSelection = visual?.classList.contains('material-figure');
+    const open = toolButton(t(showSelection ? 'reviewTarget' : review.roundReview ? 'reviewItems' : report ? 'reviewRound' : 'independentReview'), 'review', review, target ? '' : 'primary');
     open.prepend(icon('layers'));
     open.title = review.title;
     actions.append(open);
@@ -1065,7 +1077,14 @@ function goalSummary(main, objective, narrative) {
     line.append(openingFact(objective, t(narrative.objective ? 'objective' : 'active')));
     if (objective.conditions?.length) {
       const conditions = el('details', 'goal-conditions');
-      conditions.append(el('summary', '', `${t('conditions')} · ${objective.conditions_met}/${objective.condition_count}`));
+      const summary=el('summary', '', `${t('conditions')} · ${objective.conditions_met}/${objective.condition_count}`);
+      if (objective.condition_count>0) {
+        const meter=el('meter','goal-meter');
+        meter.min=0; meter.max=objective.condition_count; meter.value=objective.conditions_met;
+        meter.setAttribute('aria-hidden','true');
+        summary.append(meter);
+      }
+      conditions.append(summary);
       const list = el('ul');
       for (const condition of objective.conditions) {
         list.append(el('li', '', `${t(condition.checked ? 'met' : 'outstanding')} · ${condition.text}`));
@@ -1077,11 +1096,18 @@ function goalSummary(main, objective, narrative) {
       }
       line.append(conditions);
     }
+    if (page==='overview') {
+      const records=(narrative.systems || []).filter(row=>row.kind==='record');
+      if (records.length || objective.conditions_met || narrative.assessment?.length)
+        line.append(button(t('outcomes')+' ›',()=>{workFilter='outcomes';navigate('work');},'link goal-outcomes'));
+      const comparison=records.flatMap(row=>row.links || []).find(item=>item.kind==='html' && item.evidence);
+      if (comparison) line.append(button(comparison.label+' ›',()=>openEvidence(comparison),'link goal-evidence'));
+    }
     if (objective.next?.text) {
       const next = el('div','next-step');
       const source = factSource(objective.next);
       next.append(el('strong','', t('next')), el('span','',objective.next.text));
-      if (source) next.append(button(t('source')+' ›', () => showSource(source), 'link'));
+      if (source) next.append(button(t('source')+' ›', () => showSource(source,true), 'link'));
       line.append(next);
     }
     main.append(line);
@@ -1094,11 +1120,11 @@ function goalSummary(main, objective, narrative) {
 function overview(main) {
   const {narrative, objective, focus, open, waiting} = workContext();
   main.append(el('h1', '', objective?.stage || t('projectOverview')));
-  if (narrative.vision?.text) main.append(openingFact(narrative.vision, ''));
   goalSummary(main, objective, narrative);
   const showingChecks = delivery(main,objective);
   const cols = el('div','columns'), left = el('section'), right = el('section');
   heading(left,t('scope'),'design');
+  if (narrative.vision?.text) left.append(openingFact(narrative.vision, t('vision')));
   for (const assessment of narrative.assessment || []) {
     left.append(openingFact(assessment, t('assessment')));
   }
@@ -1117,16 +1143,47 @@ function overview(main) {
   }
   const remaining = open.filter(row => !focus.includes(row) && !waiting.includes(row));
   if (remaining.length) right.append(workLink('unclosed', open.length));
-  const attention = el('div','details');
-  heading(attention,t('attention'),'issues');
-  workItems(attention,section('issues').filter(isCurrent), 'issuesEmpty');
-  right.append(attention); cols.append(left,right); main.append(cols);
+  const issues=section('issues').filter(isCurrent);
+  const pending=projectDrafts();
+  if (issues.length || pending.length || pendingConditions()) {
+    const attention=el('div','details');
+    heading(attention,t('attention'),'issues');
+    workItems(attention,issues);
+    if (pendingConditions()) {
+      const goal=data.narrative.objective;
+      attention.append(button(t('followUp')+' · '+(goal.condition_count-goal.conditions_met)+' ›',
+        ()=>{issueFilter='followUp';navigate('issues');},'link'));
+    }
+    if (pending.length) attention.append(button(t('drafts')+' · '+pending.length+' ›',
+      ()=>{issueFilter='drafts';navigate('issues');},'link'));
+    right.append(attention);
+  }
+  const reviews=catalogTargets();
+  if (reviews.length) {
+    const top=reviews[0];
+    const materials=el('section','details home-materials');
+    heading(materials,t('catalog'),'assets');
+    const totals=el('div','material-totals');
+    const labels=lang==='zh-CN' ? ['分组','审阅项','版本与视图'] : ['Groups','Review items','Versions & views'];
+    for (const [index,size] of [top.catalog.groups,top.catalog.count,top.catalog.versions].entries()) {
+      if (!Number.isInteger(size)) continue;
+      const metric=el('div');
+      metric.append(el('strong','',size),el('span','',labels[index]));
+      totals.append(metric);
+    }
+    if (reviews.length>1) materials.append(el('p','muted',top.title || top.id));
+    materials.append(totals);
+    right.append(materials);
+  }
+  cols.append(left);
+  if (right.childElementCount) cols.append(right);
+  main.append(cols);
 }
 function isPlanned(row) { return ['planned','todo'].includes(String(row.status).toLowerCase()); }
 function isCurrent(row) { return ['open','active','in_progress','in-progress','doing','planned','todo','pending'].includes(String(row.status || '').toLowerCase()); }
 function isComplete(row) { return ['closed','complete','completed','done'].includes(String(row.status || '').toLowerCase()); }
 function workLink(filter, count) {
-  return button(t(filter)+' · '+count+' ›', () => { workFilter=filter; navigate('work'); }, 'link work-link');
+  return button(t(filter)+' · '+count+' ›', () => { workFilter=filter; workKind=''; navigate('work'); }, 'link work-link');
 }
 function goalChecklist(parent, goal, checked) {
   const items = goal?.conditions?.filter(item => item.checked === checked) || [];
@@ -1153,7 +1210,7 @@ function workList(main, rows) {
     identity.append(el('strong','',row.meta?.id || t(row.kind)));
     identity.append(el('small','muted', [t(row.kind),row.meta?.epic].filter(Boolean).join(' · ')));
     const body = el('div','work-body');
-    body.append(el('strong','',row.title));
+    body.append(button(row.title,()=>showSource(row,true),'record-link'));
     if (row.excerpt) {
       const note = el('p','',row.excerpt);
       note.prepend(el('small','excerpt-label', t('excerpt')+' · '));
@@ -1177,7 +1234,7 @@ function workPage(main) {
   const subsets = {priority:focus, waitFeedback:waiting, later:open.filter(isPlanned),
     unclosed:open, closed:rows.filter(isComplete), all:rows};
   filters(main,workFilter,['priority','outcomes','waitFeedback','later','unclosed','closed','all'],
-    value => workFilter=value,subsets);
+    value => {workFilter=value; workKind='';},subsets);
   if (workFilter === 'outcomes') {
     goalChecklist(main, objective, true);
     for (const fact of narrative.assessment || []) main.append(openingFact(fact,t('assessment')));
@@ -1196,10 +1253,23 @@ function workPage(main) {
     main.append(el('p','empty',t('noFeedback'))); return;
   } else {
     if (workFilter === 'unclosed') main.append(el('p','muted',t('unclosedHint')));
-    main.append(el('p','work-counts', [t('taskCount')+' '+showing.filter(row=>row.kind==='task').length,
-      t('epicCount')+' '+showing.filter(row=>row.kind==='epic').length].join('  ·  ')));
+    const counts=el('div','work-counts');
+    const tasks=showing.filter(row=>row.kind==='task').length, epics=showing.filter(row=>row.kind==='epic').length;
+    counts.append(el('span','',t('taskCount')+' '+tasks+'  ·  '+t('epicCount')+' '+epics));
+    if (tasks && epics) {
+      const types=el('select');
+      types.setAttribute('aria-label',t('recordType'));
+      types.append(new Option(t('bothKinds'),''),new Option(t('task'),'task'),new Option(t('epic'),'epic'));
+      types.value=workKind;
+      types.addEventListener('change',()=>{
+        workKind=types.value; render();
+        document.querySelector('.work-counts select')?.focus({preventScroll:true});
+      });
+      counts.append(types);
+    } else workKind='';
+    main.append(counts);
   }
-  workList(main,showing);
+  workList(main, workFilter!=='priority' && workKind ? showing.filter(row=>row.kind===workKind) : showing);
 }
 function filters(parent, selected, options, change, subsets = {}) {
   const bar = el('div','filters');
@@ -1305,6 +1375,7 @@ async function openCatalog(container,target) {
     if (!active()) return;
     if (catalog.key !== key || catalog.clientRevision !== target.catalog.clientRevision) throw Object.assign(new Error(t('catalogChanged')),{code:'review_changed'});
     showCatalog(container,catalog,{state,target,el,button,lang,toolButton,revision:current.revision,
+      coverButton:displayOptions.coverButton,
       linkedAsset(item,candidate) {
         const entries = tool('review').filter(x=>x.asset && x.catalog?.key===key && x.item===item && x.candidate===candidate);
         const rows = section('assets').filter(row=>entries.some(e=>e.asset===row.meta?.id) &&
@@ -1619,6 +1690,7 @@ function showDrafts(main) {
 }
 function renderChrome() {
   nav(); renderTools();
+  displayOptions.sync(data,lang,page==='overview' && !detail,catalogTargets());
   if (toolFailures.size) queueMicrotask(restoreFailures);
   $('#project').textContent = data.project?.name || data.project?.id || '';
   const snapshotTime = data.generated_at ? new Date(data.generated_at).toLocaleString(lang) : '';

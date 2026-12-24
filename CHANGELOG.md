@@ -2,6 +2,12 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## 0.8.4-dev.1 (unreleased)
+
+- Tie the illustrated overview to the report or recorded evidence, with a compact option and optional project header. Keep layout preferences separate from review and adoption decisions.
+- Give the overview and review tool consistent navigation and a clearer status hierarchy. Filter mixed work lists by record type.
+- Add a keyboard-accessible canvas focus mode that preserves the selected version and draft. Fit paired images into two rows when that improves narrow-screen comparisons. Frame transparent animation thumbnails independently of the original canvas.
+
 ## 0.8.3-dev.1 (unreleased)
 
 - Read project documents with section navigation and follow recorded outcomes to revision-checked text, images and video. Preserve original text and keep HTML passive.

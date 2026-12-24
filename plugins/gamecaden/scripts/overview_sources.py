@@ -336,7 +336,8 @@ def roadmap_systems(data, identity, origin="roadmap"):
                     systems.append({"title": section[:120], "text": clean_text(match[1])[:240],
                                     "source_id": identity, "source_role": origin, "kind": "scope"})
             continue
-        cells = [clean_text(cell.replace(r"\|", "|")) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        raw_cells = re.split(r"(?<!\\)\|", line.strip().strip("|"))
+        cells = [clean_text(cell.replace(r"\|", "|")) for cell in raw_cells]
         if columns is None:
             title_pattern = (r"里程碑|milestone|产品成果|玩家成果|product outcomes?|player outcomes?" if origin == "roadmap"
                              else r"系统|玩法|system|feature|gameplay")
@@ -370,6 +371,10 @@ def roadmap_systems(data, identity, origin="roadmap"):
             item["plan"] = plan[:240]
         if gap and gap not in ("-", "—"):
             item["gap"] = gap[:240]
+        # A row can also link archive comparisons, plans and remaining gaps.
+        # Only the recorded status or evidence cell can supply a lead preview.
+        evidence = raw_cells[columns[1]] if judgment else ""
+        item["_evidence"] = {m[2] or m[3] for m in visible_links(evidence.strip())}
         item["_links"] = [m[2] or m[3] for m in visible_links(line)][:12]
         systems.append(item)
         if len(systems) == 8:
@@ -805,7 +810,9 @@ class OverviewSources:
                         for system in roadmap_systems(data, identity, origin):
                             if source_counts.get(identity, 0) >= 6 or len(narrative["systems"]) >= 8:
                                 break
-                            linked = [navigation.hits[identity, href] for href in system.pop("_links", [])
+                            evidence = system.pop("_evidence", set())
+                            linked = [{**navigation.hits[identity, href], "evidence": href in evidence}
+                                      for href in dict.fromkeys(system.pop("_links", []))
                                       if (identity, href) in navigation.hits]
                             if linked:
                                 system["links"] = linked

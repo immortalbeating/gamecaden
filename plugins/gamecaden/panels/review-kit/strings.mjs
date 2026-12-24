@@ -24,7 +24,7 @@ const tables = {
     filterAll: '全部', filterOpen: '未审', filterAccept: '接受', filterRevise: '返修', filterReject: '否决', filterIssues: '检查异常',
     noItems: '当前筛选下没有条目',
     runAllChecks: '检查此分组与搜索范围', checksRunning: '检查中', checksDone: '检查完成',
-    displayAids: '辅助显示', aidsOff: '全部关闭', expand: '展开', collapse: '收起',
+    focusView: '专注画布', exitFocus: '退出专注', focusHint: 'Shift+F 切换专注画布，Esc 退出', displayAids: '辅助显示', aidsOff: '全部关闭', expand: '展开', collapse: '收起',
     collapseAids: '收起辅助显示设置', collapseComparison: '收起版本对比设置', listSeparator: '、',
     reviewing: '当前评审', reference: '对照', visible: '当前显示', reviewIdentity: '审阅版本',
     annotationsCompare: '关闭对比后可框选批注；已有批注对应当前评审版本',
@@ -59,7 +59,7 @@ const tables = {
     shortcutHelp: [
       ['↑ / ↓  或 K / J', '上一条 / 下一条'], ['A / E / X', '接受 / 返修 / 否决'], ['U', '清除结论'],
       ['空格', '播放或暂停'], [', / .', '上一帧 / 下一帧'], ['F / 1–8', '适配 / 缩放倍数'],
-      ['R', '框选批注'], ['C', '切换对比'], ['G', '像素网格'], ['Ctrl+Z', '撤销上一次结论改动'], ['?', '显示快捷键']
+      ['R', '框选批注'], ['C', '切换对比'], ['G', '像素网格'], ['Shift+F', '切换专注画布'], ['Esc', '关闭批注或退出专注画布'], ['Ctrl+Z', '撤销上一次结论改动'], ['?', '显示快捷键']
     ],
     candidates: '候选版本', source: '来源', sha256: 'SHA-256', bytes: '大小', dimensions: '尺寸', open: '打开',
     pixel: '像素', zoom: '缩放', mediaFailed: '媒体载入失败', noPreview: '这个条目没有可预览的媒体',
@@ -114,7 +114,7 @@ const tables = {
     filterAll: 'All', filterOpen: 'Open', filterAccept: 'Accepted', filterRevise: 'Revise', filterReject: 'Rejected', filterIssues: 'Check issues',
     noItems: 'No items match the current filters',
     runAllChecks: 'Check this group and search', checksRunning: 'Checking', checksDone: 'Checks complete',
-    displayAids: 'Display aids', aidsOff: 'All off', expand: 'Expand', collapse: 'Collapse',
+    focusView: 'Focus canvas', exitFocus: 'Exit focus', focusHint: 'Shift+F to toggle focus, Esc to exit', displayAids: 'Display aids', aidsOff: 'All off', expand: 'Expand', collapse: 'Collapse',
     collapseAids: 'Collapse display aid settings', collapseComparison: 'Collapse comparison settings', listSeparator: ', ',
     reviewing: 'Reviewing', reference: 'Reference', visible: 'Visible', reviewIdentity: 'Review version',
     annotationsCompare: 'Turn comparison off to annotate. Existing regions belong to the review candidate.',
@@ -149,7 +149,7 @@ const tables = {
     shortcutHelp: [
       ['↑ / ↓  or K / J', 'Previous / next item'], ['A / E / X', 'Accept / revise / reject'], ['U', 'Clear decision'],
       ['Space', 'Play or pause'], [', / .', 'Previous / next frame'], ['F / 1–8', 'Fit / zoom factor'],
-      ['R', 'Annotate'], ['C', 'Toggle compare'], ['G', 'Pixel grid'], ['Ctrl+Z', 'Undo last decision change'], ['?', 'Show shortcuts']
+      ['R', 'Annotate'], ['C', 'Toggle compare'], ['G', 'Pixel grid'], ['Shift+F', 'Toggle canvas focus'], ['Esc', 'Close annotation or exit canvas focus'], ['Ctrl+Z', 'Undo last decision change'], ['?', 'Show shortcuts']
     ],
     candidates: 'Candidates', source: 'Source', sha256: 'SHA-256', bytes: 'Size', dimensions: 'Dimensions', open: 'Open',
     pixel: 'Pixel', zoom: 'Zoom', mediaFailed: 'Media failed to load', noPreview: 'This item has no previewable media',

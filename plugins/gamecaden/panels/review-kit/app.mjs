@@ -311,11 +311,12 @@ function startApp(model, t, manifestSha, boundLink) {
     <header class="topbar">
       <span class="title">${esc(review.title || review.id || 'Review')}</span>
       ${review.round !== undefined ? `<span class="chip mono">r${esc(String(review.round).replace(/^r/i, ''))}</span>` : ''}
-      ${review.baseline?.label ? `<span class="chip mono" title="${esc(t.baseline)}">${esc(review.baseline.label)}</span>` : ''}
+      ${review.baseline?.label ? `<span class="chip mono" title="${esc(t.baseline)} · ${esc(review.baseline.label)}">${esc(review.baseline.label)}</span>` : ''}
       <a class="item-primary btn" target="_blank" rel="noopener noreferrer" hidden></a>
       <span class="spacer"></span>
       <span class="progress"><span>${esc(queue.scoped ? t.requestProgress : t.catalogProgress)}</span><span class="bar"><span></span></span><span class="mono count"></span></span>
       <span class="draft-state"><span class="dot"></span><span class="label"></span></span>
+      <button type="button" class="btn focus-toggle" data-act="focus" hidden aria-keyshortcuts="Shift+F" aria-pressed="false" title="${esc(t.focusHint)}">${esc(t.focusView)}</button>
       <button type="button" class="icon-btn" data-act="context" title="${esc(t.contextButton)}">${icon('info')}</button>
       <button type="button" class="icon-btn mono" data-act="help" title="${esc(t.shortcuts)}">?</button>
       <button type="button" class="btn" data-act="submit-round" hidden>${esc(t.submitRound)}</button><span class="round-status" role="status"></span>
@@ -380,6 +381,43 @@ function startApp(model, t, manifestSha, boundLink) {
   const viewbar = $('.viewbar', app), timeline = $('.timeline', app), versions = $('.versions', app), inspector = $('.inspector-content', app);
   const host = $('.stage-host', app), readout = $('.readout', app), badge = $('.stage-badge', app), message = $('.stage-message', app);
 
+  let focusLayout = null;
+  const focusControl = $('[data-act="focus"]', app);
+  const reviewTitle = $('.topbar .title', app);
+  const defaultTitle = reviewTitle.textContent;
+  function updateFocusTitle() {
+    const selected = $('.queue-current', app).textContent;
+    reviewTitle.textContent = focusLayout && selected ? selected : defaultTitle;
+    reviewTitle.title = reviewTitle.textContent;
+  }
+  function setFocusMode(on) {
+    if (Boolean(focusLayout) === on || (on && focusControl.hidden)) return;
+    const body = $('.body', app), inspectorPane = $('.inspector', app);
+    if (on) {
+      focusLayout = { item: ui.current, bodyScroll: body.scrollTop, queueScroll: list.scrollTop, inspectorScroll: inspectorPane.scrollTop,
+        expandedAids: ui.expandedAids, expandedCompare: ui.expandedCompare };
+      ui.expandedAids = ui.expandedCompare = false;
+      app.classList.add('focus-mode');
+      body.scrollTop = 0;
+    } else {
+      const saved = focusLayout;
+      focusLayout = null;
+      ui.expandedAids = saved.expandedAids; ui.expandedCompare = saved.expandedCompare;
+      app.classList.remove('focus-mode');
+      if (saved.item === ui.current) {
+        body.scrollTop = saved.bodyScroll; list.scrollTop = saved.queueScroll; inspectorPane.scrollTop = saved.inspectorScroll;
+      } else if (ui.current) {
+        reveal(ui.current);
+        inspectorPane.scrollTop = 0;
+      }
+      paintRows();
+    }
+    focusControl.setAttribute('aria-pressed', String(on));
+    focusControl.textContent = on ? t.exitFocus : t.focusView;
+    updateFocusTitle();
+    if (ui.current) renderViewbar();
+  }
+
   const viewer = createViewer(stage, {
     onFrame: updateTransport,
     onPlay: updateTransport,
@@ -399,6 +437,7 @@ function startApp(model, t, manifestSha, boundLink) {
       if (label) label.textContent = info.fitted ? `${t.fit} ${zoom}` : zoom;
       const labels = $('.comparison-labels', stage), current = ui.current && candidateOf(ui.current);
       labels.hidden = !s.b || s.compare === 'off';
+      labels.classList.toggle('stacked', Boolean(info.stacked));
       if (!labels.hidden && current) {
         const other = ui.current.candidates.find(c => c.id === ui.compareWith);
         const flicker = s.compare === 'flicker';
@@ -418,6 +457,7 @@ function startApp(model, t, manifestSha, boundLink) {
       setAnnotating(false);
       renderInspector();
       renderTimeline();
+      if (focusLayout) setFocusMode(false);
       const boxes = inspector.querySelectorAll('.note textarea');
       boxes[boxes.length - 1]?.focus();
     }
@@ -430,6 +470,7 @@ function startApp(model, t, manifestSha, boundLink) {
     onStamp(stamp) {
       const note = $('[data-act="note"]', inspector);
       if (!note || note.readOnly || note.disabled) return;
+      if (focusLayout) setFocusMode(false);
       if (ui.current.question) stamp = `[${candidateOf(ui.current).id}] ${stamp}`;
       note.value = `${note.value}${note.value && !note.value.endsWith('\n') ? '\n' : ''}${stamp} `;
       note.dispatchEvent(new Event('input', { bubbles: true }));
@@ -654,10 +695,47 @@ function startApp(model, t, manifestSha, boundLink) {
         <span class="mono">${count}</span></button>`;
   }
 
-  function thumbSource(url) {
+  function validGrid(image, media) {
+    const {frameWidth:w,frameHeight:h,frameCount:n}=media;
+    return [w,h,n].every(value=>Number.isSafeInteger(value) && value>0) &&
+      n<=Math.floor(image.width/w)*Math.floor(image.height/h);
+  }
+  function frameKey(m) { return [m.frameWidth,m.frameHeight,m.frameCount].join('/'); }
+
+  // Trim the queue projection only. A large transparent margin is useful to
+  // the canvas but can make hundreds of motion thumbnails indistinguishable.
+  function thumbnailPose(image, media) {
+    if (!validGrid(image,media)) return null;
+    const {frameWidth:w,frameHeight:h,frameCount:n}=media;
+    const columns=Math.floor(image.width/w);
+    const step=Math.max(1,Math.ceil(Math.max(w,h)/160));
+    const first={x:0,y:0,w,h};
+    const poses=[Math.floor(n/2),0,Math.floor(n/4),Math.floor(n*3/4),n-1];
+    for (const frame of new Set(poses)) {
+      const x=frame%columns*w, y=Math.floor(frame/columns)*h;
+      let left=w, right=-1, top=h, bottom=-1, translucent=false;
+      for (let row=0;row<h;row+=step) {
+        const start=((y+row)*image.width+x)*4+3;
+        for (let col=0;col<w;col+=step) {
+          if (image.data[start+col*4]<12) { translucent=true; continue; }
+          left=Math.min(left,col); right=Math.max(right,col);
+          top=Math.min(top,row); bottom=Math.max(bottom,row);
+        }
+      }
+      if (right<left) continue;
+      // Preserve the first tile on opaque sheets. An empty lead-in must not
+      // replace a visible pose, even when the latter fills the entire frame.
+      if (!translucent) return image.data[3] >= 12 ? first : {x,y,w,h};
+      const pad=step+Math.ceil(Math.max(right-left,bottom-top)*.065);
+      left=Math.max(0,left-pad); top=Math.max(0,top-pad);
+      return {x:x+left,y:y+top,w:Math.min(w,right+pad+1)-left,h:Math.min(h,bottom+pad+1)-top};
+    }
+    return first;
+  }
+  function thumbSource(url, media=null) {
     if (!url) return '';
     if (!ui.thumbs.has(url)) {
-      const thumbnail = { src: '' };
+      const thumbnail = { src: '', layouts:new Map(), poses:new Map() };
       ui.thumbs.set(url, thumbnail);
       const repaint = () => { paintRows(); if (ui.current) renderVersions(); };
       const fetchThumb = retry => {
@@ -667,6 +745,8 @@ function startApp(model, t, manifestSha, boundLink) {
           thumbnail.src = image.src;
           thumbnail.width = image.width;
           thumbnail.height = image.height;
+          for (const [key,grid] of thumbnail.layouts) thumbnail.poses.set(key,thumbnailPose(image,grid));
+          thumbnail.layouts.clear();
           repaint();
         }).catch(() => {
           if (ui.thumbs.get(url) !== thumbnail) return;
@@ -676,21 +756,24 @@ function startApp(model, t, manifestSha, boundLink) {
       };
       fetchThumb(true);
     }
-    return ui.thumbs.get(url).src;
+    const thumbnail=ui.thumbs.get(url);
+    if (!thumbnail.src && media?.kind==='sprite') thumbnail.layouts.set(frameKey(media),media);
+    return thumbnail.src;
   }
   function thumb(item, candidate = candidateOf(item)) {
     if (item.question && !candidate) return `<div class="thumb">${icon('text')}</div>`;
     const m = candidate.media;
-    const src = ['sprite', 'image'].includes(m.kind) ? thumbSource(m.url) : m.poster ? thumbSource(m.poster) : '';
+    const src = ['sprite', 'image'].includes(m.kind) ? thumbSource(m.url, m) : m.poster ? thumbSource(m.poster) : '';
     if (['sprite', 'image'].includes(m.kind) && !src) return ui.thumbs.get(m.url)?.failed
       ? `<div class="thumb" title="${esc(t.mediaFailed)}">${icon('info')}</div>` : '<div class="thumb"></div>';
     const decoded = ui.thumbs.get(m.url);
-    if (m.kind === 'sprite' && decoded &&
-        [m.frameWidth, m.frameHeight, m.frameCount].every(n => Number.isSafeInteger(n) && n > 0) &&
-        m.frameWidth <= decoded.width && m.frameHeight <= decoded.height &&
-        m.frameCount <= Math.floor(decoded.width / m.frameWidth) * Math.floor(decoded.height / m.frameHeight)) {
-      const scale = Math.max(m.frameWidth, m.frameHeight);
-      return `<div class="thumb"><div class="sheet" style="background-image:url(&quot;${esc(src)}&quot;);background-size:calc(var(--thumb-size) * ${decoded.width / scale}) calc(var(--thumb-size) * ${decoded.height / scale});width:calc(var(--thumb-size) * ${m.frameWidth / scale});height:calc(var(--thumb-size) * ${m.frameHeight / scale})"></div></div>`;
+    if (m.kind === 'sprite' && decoded && validGrid(decoded,m)) {
+      const rect = decoded.poses.get(frameKey(m)) || {x:0,y:0,w:m.frameWidth,h:m.frameHeight};
+      const scale = Math.max(rect.w,rect.h);
+      const unit = px => `calc(var(--thumb-size) * ${px/scale})`;
+      const render = scale > 40 ? 'image-rendering:auto;' : '';
+      const position = rect.x || rect.y ? `background-position:${unit(-rect.x)} ${unit(-rect.y)};` : '';
+      return `<div class="thumb"><div class="sheet" style="background-image:url(&quot;${esc(src)}&quot;);background-size:${unit(decoded.width)} ${unit(decoded.height)};${render}${position}width:${unit(rect.w)};height:${unit(rect.h)}"></div></div>`;
     }
     if (m.kind === 'sprite' || m.kind === 'image') return `<div class="thumb"><img src="${esc(src)}" alt=""></div>`;
     if (m.kind === 'layers') return `<div class="thumb">${m.layers.map(l => { const source = thumbSource(l.url); return source ? `<img class="stack" src="${esc(source)}" alt="">` : ''; }).join('')}</div>`;
@@ -772,8 +855,9 @@ function startApp(model, t, manifestSha, boundLink) {
     link.hidden = !primary;
     if (primary) { link.href = primary.url; link.textContent = primary.label || t.open; }
     else { link.removeAttribute('href'); link.textContent = ''; }
-    const label = item.candidates.length > 1 ? ' · ' + (candidate.label || candidate.id) : '';
+    const label = item.candidates.length > 1 && candidate ? ' · ' + (candidate.label || candidate.id) : '';
     queueToggle.querySelector('.queue-current').textContent = (item.title || item.id) + label;
+    updateFocusTitle();
     const hash = new URLSearchParams({ item: item.id });
     if (candidate) hash.set('candidate', candidate.id);
     history.replaceState(null, '', `#${hash}`);
@@ -876,6 +960,9 @@ function startApp(model, t, manifestSha, boundLink) {
     disposeQuestion?.();
     disposeQuestion = null;
     const item = ui.current, candidate = candidateOf(item);
+    focusControl.hidden = !candidate || reading(item) ||
+      !(visual(candidate.media.kind) || ['video','model'].includes(candidate.media.kind));
+    if (focusControl.hidden && focusLayout) setFocusMode(false);
     const heading = $('.question-heading', app);
     heading.hidden = !item.question || !candidate;
     if (!heading.hidden) {
@@ -1131,7 +1218,7 @@ function startApp(model, t, manifestSha, boundLink) {
     const selected = new Set(!stale && entry?.answer?.kind === 'choice'
       ? (item.question.response?.choices || []).filter(x => entry.answer.ids.includes(x.id)).map(x => x.candidate) : []);
     updateSurface(versions, `<span class="faint" style="align-self:center">${esc(t.candidates)}</span>` + item.candidates.map((c, i) => `
-      <button type="button" class="version${c === current && !reading(item) ? ' on' : ''}" data-candidate="${i}">
+      <button type="button" class="version${c === current && !reading(item) ? ' on' : ''}" data-candidate="${i}" ${pressed(c === current && !reading(item))}>
         ${thumb(item, c)}<span>${esc(c.label || c.id)}</span>${selected.has(c.id) ? `<span class="dot choice" title="${esc(copy.choose)}"></span>` : entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${esc(entry.decision)}"></span>` : ''}
       </button>`).join(''), item);
   }
@@ -1316,7 +1403,10 @@ function startApp(model, t, manifestSha, boundLink) {
     if (candidate.digest) meta.push([t.reviewIdentity, `<span title="${esc(candidate.digest)}">${esc(candidate.digest.slice(0, 23))}…</span>`, true]);
     if (candidate.source?.path) meta.push([t.source, esc(candidate.source.path), true]);
     const show = v => (Array.isArray(v) ? v.map(show).join(', ') : v && typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a}: ${show(b)}`).join('\n') : String(v ?? '–'));
-    Object.entries(item.meta || {}).forEach(([k, v]) => meta.push([k, show(v)]));
+    const properties = Object.entries(item.meta || {});
+    const contextNote = !item.description && properties.find(([key,value]) =>
+      /^(?:notes?|description|说明|备注)$/i.test(key) && typeof value === 'string' && value.trim() && value.length<=240);
+    for (const [key,value] of properties) if (key !== contextNote?.[0]) meta.push([key,show(value)]);
     const links = [{ label: t.open, url: media.url }, ...item.refs].filter(l => l.url);
     const note = entry?.candidateId === candidate.id ? entry.note : '';
     updateSurface(inspector, `
@@ -1325,7 +1415,7 @@ function startApp(model, t, manifestSha, boundLink) {
         <div class="cycle-context" hidden></div>
         ${item.tags?.length ? `<div class="tags">${item.tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
         ${item.reviewRequest?.blocks ? `<div class="notice">${esc(t.blocks)} · ${esc(item.reviewRequest.blocks)}</div>` : ''}
-        ${item.description ? `<div class="muted">${esc(item.description)}</div>` : ''}
+        ${item.description || contextNote ? `<div class="item-context">${esc(item.description || contextNote[1])}</div>` : ''}
         ${isReference(item) ? `<div class="notice">${esc(t.referenceNotice)}</div>` : !sourceValid(candidate.source) ? `<div class="notice" role="status">${esc(t.sourceWarning)}</div>` : ''}
         ${!isReference(item) && stale && verification?.state !== 'failed' && verification ? `<div class="notice">${esc(t.stale)}</div>` : ''}
         ${!visible ? `<div class="notice" role="status">${esc(t.filteredItem)}</div>` : !ready ? `<div class="notice" role="status">${esc(verification ? t.bindingFailed : t.bindingPending)}</div>` : verification.state === 'unbound' ? `<div class="notice">${esc(t.bindingUnbound)}</div>` : ''}
@@ -1698,6 +1788,7 @@ function startApp(model, t, manifestSha, boundLink) {
       return buildRows(true);
     }
     if (d.act === 'export') return openExport();
+    if (d.act === 'focus') return setFocusMode(!focusLayout);
     if (d.act === 'submit-round') return void submitRound();
     if (d.act === 'help') return openHelp();
     if (d.act === 'context') return openContext();
@@ -1766,7 +1857,7 @@ function startApp(model, t, manifestSha, boundLink) {
     if (d.view === 'aids' || d.view === 'comparison') {
       const key = d.view === 'aids' ? 'expandedAids' : 'expandedCompare';
       ui[key] = !ui[key];
-      try { localStorage.setItem(toolbarStorageKey, JSON.stringify({ expandedAids: ui.expandedAids, expandedCompare: ui.expandedCompare })); } catch { /* Optional layout preference. */ }
+      if (!focusLayout) try { localStorage.setItem(toolbarStorageKey, JSON.stringify({ expandedAids: ui.expandedAids, expandedCompare: ui.expandedCompare })); } catch { /* Optional layout preference. */ }
       renderViewbar();
       $(`[data-view="${d.view}"][aria-controls]`, viewbar)?.focus({ preventScroll: true });
       return;
@@ -1873,13 +1964,27 @@ function startApp(model, t, manifestSha, boundLink) {
   });
 
   window.addEventListener('keydown', event => {
-    if (!inspector.isConnected || $('dialog[open]', app)) return;
+    if (!inspector.isConnected || $('dialog[open]', document) || document.fullscreenElement) return;
     const tag = event.target.tagName;
     if (['INPUT', 'TEXTAREA', 'SELECT', 'VIDEO', 'AUDIO'].includes(tag) || event.target.isContentEditable) { if (event.key === 'Escape') event.target.blur(); return; }
     if (event.key === ' ' && event.target.closest('button')) return; // Keep native Space activation of toolbar controls.
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); return undo(); }
+    if (event.isComposing) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      if (focusLayout) return;
+      event.preventDefault(); return undo();
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const item = ui.current, key = event.key.toLowerCase();
+    if (key === 'f' && event.shiftKey && !focusControl.hidden) {
+      event.preventDefault();
+      if (!event.repeat) {
+        setFocusMode(!focusLayout);
+        focusControl.focus({preventScroll:true});
+      }
+      return;
+    }
+    // The decision and undo actions belong to the visible inspector.
+    if (focusLayout && ['a','e','x','u'].includes(key)) return;
     const kind = item && !reading(item) ? candidateOf(item)?.media.kind : null;
     const act = {
       arrowdown: () => move(1), j: () => move(1), arrowup: () => move(-1), k: () => move(-1),
@@ -1893,7 +1998,7 @@ function startApp(model, t, manifestSha, boundLink) {
       g: () => { viewer.set({ grid: !viewer.get().grid }); renderViewbar(); },
       r: () => visual(kind) && ui.compare === 'off' && annotatable(candidateOf(item).media) && setAnnotating(!ui.annotating),
       c: () => { if (visual(kind) && comparisons(item, candidateOf(item)).length) { setAnnotating(false); ui.compare = ui.compare === 'off' ? 'side' : 'off'; renderStage(); renderInspector(); } },
-      escape: () => setAnnotating(false),
+      escape: () => { if (ui.annotating) setAnnotating(false); else if (focusLayout) { setFocusMode(false); focusControl.focus({ preventScroll: true }); } },
       '?': openHelp
     }[key] || (/^[1-8]$/.test(key) && visual(kind) ? () => { viewer.zoomTo(Number(key)); renderViewbar(); } : null);
     if (act) { event.preventDefault(); act(); }

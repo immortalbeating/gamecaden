@@ -126,6 +126,8 @@ export function showCatalog(root, catalog, context) {
     const action = toolButton(item.reference ? l.read : l.open, 'review',
       {...target, selection:selected.key, title:item.title+' · '+selected.label},'primary');
     side.append(action);
+    const header=context.coverButton?.(target,item,selected);
+    if (header) side.append(header);
     const related = linkedAsset(item.id,selected.id);
     if (related) side.append(button(l.linked+' · '+related.title+' ›', related.open, 'link'));
     pane.append(view,side);

@@ -517,10 +517,10 @@ class OverviewHomeBrowser(unittest.TestCase):
                 page = browser.new_page()
                 def respond(route):
                     path = route.request.url.split("?", 1)[0].removeprefix("http://gamecaden.test")
-                    if path in ("/", "/index.html", "/app.mjs", "/app.css"):
-                        name = "index.html" if path in ("/", "/index.html") else path[1:]
-                        types = {"index.html": "text/html", "app.mjs": "text/javascript", "app.css": "text/css"}
-                        route.fulfill(status=200, content_type=types[name], body=(panel / name).read_text(encoding="utf-8"))
+                    from overview_entry import STATIC
+                    if path in STATIC or path == "/index.html":
+                        name, mime = STATIC["/" if path == "/index.html" else path]
+                        route.fulfill(status=200, content_type=mime, body=(panel / name).read_text(encoding="utf-8"))
                     elif path == "/api/overview":
                         route.fulfill(status=200, content_type="application/json", body=json.dumps(snapshot))
                     elif path == "/api/launch":
@@ -600,10 +600,10 @@ class OverviewHomeBrowser(unittest.TestCase):
                 def respond(route):
                     request = route.request
                     path = request.url.split("?", 1)[0].removeprefix("http://gamecaden.test")
-                    if path in ("/", "/index.html", "/app.mjs", "/app.css"):
-                        name = "index.html" if path in ("/", "/index.html") else path[1:]
-                        types = {"index.html": "text/html", "app.mjs": "text/javascript", "app.css": "text/css"}
-                        route.fulfill(status=200, content_type=types[name], body=(panel / name).read_text(encoding="utf-8"))
+                    from overview_entry import STATIC
+                    if path in STATIC or path == "/index.html":
+                        name, mime = STATIC["/" if path == "/index.html" else path]
+                        route.fulfill(status=200, content_type=mime, body=(panel / name).read_text(encoding="utf-8"))
                     elif path == "/api/overview":
                         route.fulfill(status=200, content_type="application/json", body=json.dumps(snapshot))
                     elif path == "/api/launch":

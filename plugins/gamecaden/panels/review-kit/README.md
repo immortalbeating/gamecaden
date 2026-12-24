@@ -2,7 +2,7 @@
 
 When a nearby overview and a registered review have different toolkit stamps, the review shows both available versions and leaves round switching unavailable. The user can still inspect the current materials. A client refresh requires a separate maintenance action.
 
-Animation thumbnails in the queue and version strip use the decoded sheet dimensions and declared frame layout. A valid grid shows one frame even when the manifest omits the full sheet dimensions. The stage keeps the original timing, bounds and pivot.
+Animation thumbnails in the queue and version strip use the decoded sheet dimensions and declared frame layout. A valid grid shows one frame even when the manifest omits the full sheet dimensions. Transparent animation previews sample the middle pose, try other frames if it is empty and trim spare space within that tile. The stage keeps the original timing, bounds and pivot.
 
 A static, build-free page for reviewing project content. A project supplies its own manifest and files. Browser checks and exported feedback are review aids; original project records remain authoritative. The former live panel and HTTP host are retired. See [review entry maintenance](../../shared/delivery.md#review-entry-maintenance) for responsibility, source checks and writeback.
 
@@ -120,7 +120,11 @@ A visible prepared page sends an inexpensive health request at intervals of at m
 
 ## Viewer controls
 
-Raster viewers place zoom, backgrounds and basic viewing controls in the first row. A dedicated function row keeps the display-aid and comparison buttons in two stable columns, with each title/action above its full status summary. When the viewer is 480 pixels wide or narrower the buttons stack; long summaries wrap inside their own group. A single candidate uses one full-width display-aid button.
+For visual candidates, **Focus canvas** or **Shift+F** temporarily hides the queue and inspector and collapses the display controls. The active item, version, comparison labels, round and baseline remain visible when present. Press **Esc** to leave, first closing an active dialog or annotation tool. Focus mode leaves decision and undo shortcuts inactive. Adding a region or video timestamp restores the inspector for its text. This mode changes no review bindings, decisions or saved toolbar defaults.
+
+On tall, narrow screens, a comparison can fit at a larger scale in two rows. The current candidate stays above the reference, with separate labels. Each row uses the same scale and pan. The reference does not report pixels from the current candidate.
+
+Raster viewers place zoom, backgrounds and basic viewing controls in the first row. A dedicated function row keeps the display-aid and comparison buttons in two stable columns with their status summaries. When the viewer is 480 pixels wide or narrower the buttons stack; long summaries wrap inside their own group. A single candidate uses one full-width display-aid button.
 
 The detailed settings expand in separate rows below the function row. Narrow screens start with the queue and settings collapsed, and show the selected material on the queue button. Wider screens start with the settings expanded. The browser remembers the user's setting choices per review ID and round, independently of decision drafts. Collapsing a row keeps its active overlays, channel, comparison mode, reference and playback position. The display-aid button lists enabled aids. The comparison button shows the mode and reference for items with multiple candidates.
 

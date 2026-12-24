@@ -179,12 +179,22 @@ export function createViewer(host, hooks = {}) {
   function layout() {
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
     const w = state.content?.w ?? state.a.width, h = state.content?.h ?? state.a.height, n = panels();
+    const slotW = n === 2 ? Math.max(w, state.otherContent?.w || 0) : w;
+    const slotH = n === 2 ? Math.max(h, state.otherContent?.h || 0) : h;
+    const rowFit = Math.min((cw - 48 - GAP * (n - 1)) / (slotW * n), (ch - 48) / slotH);
+    // On a tall, narrow canvas use the same scale in two clipped rows.
+    // Keep side-by-side placement for portraits if it gives a better fit.
+    const columnFit = Math.min((cw - 32) / slotW, (ch / 2 - 82) / slotH);
+    const stacked = n === 2 && cw <= 600 && columnFit > 0 && columnFit > rowFit * 1.12;
     if (state.fitted) {
-      const room = Math.min((cw - 48 - GAP * (n - 1)) / (w * n), (ch - 48) / h);
+      const room = stacked ? columnFit : rowFit;
       state.zoom = room >= 1 ? Math.max(1, Math.floor(room)) : Math.max(0.05, room);
     }
-    const total = state.zoom * w * n + GAP * (n - 1);
-    return { x: (cw - total) / 2 + state.panX, y: (ch - state.zoom * h) / 2 + state.panY, w, h, n, z: state.zoom };
+    const columns = stacked ? 1 : n;
+    const total = state.zoom * slotW * columns + GAP * (columns - 1);
+    const middle = stacked ? ch / 4 + 10 : ch / 2;
+    return { x: (cw - total) / 2 + state.panX, y: middle - state.zoom * slotH / 2 + state.panY,
+      w, h, slotW, slotH, columns, stacked, z: state.zoom };
   }
 
   function drawBackground(cw, ch) {
@@ -270,13 +280,26 @@ export function createViewer(host, hooks = {}) {
     const a = sourceFrame(state.a, state.frame);
     const b = state.b ? sourceFrame(state.b, Math.min(state.frame, state.b.frameCount - 1)) : null;
     if (state.content?.w !== a.width || state.content?.h !== a.height) state.content = { w: a.width, h: a.height };
+    if (b) state.otherContent = { w:b.width, h:b.height };
     const L = layout();
     ctx.imageSmoothingEnabled = false;
     const put = (source, x, alpha = 1) => { ctx.globalAlpha = alpha; ctx.drawImage(source, x, L.y, source.width * L.z, source.height * L.z); ctx.globalAlpha = 1; };
+    if (L.stacked) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, cw, ch / 2); ctx.clip();
+    }
     if (state.onion && state.a.frameCount > 1) put(sourceFrame(state.a, (state.frame - 1 + state.a.frameCount) % state.a.frameCount), L.x, 0.3);
     if (b && state.compare === 'side') {
       put(a, L.x);
-      put(b, L.x + L.w * L.z + GAP);
+      if (L.stacked) {
+        overlays(L, L.x);
+        ctx.restore();
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, ch / 2, cw, ch / 2); ctx.clip();
+        ctx.translate(0, ch / 2);
+        put(b, L.x);
+        ctx.restore();
+      } else put(b, L.x + L.slotW * L.z + GAP);
     } else if (b && state.compare === 'wipe') {
       put(b, L.x);
       ctx.save();
@@ -295,8 +318,8 @@ export function createViewer(host, hooks = {}) {
     } else {
       put(a, L.x);
     }
-    overlays(L, L.x);
-    hooks.onRender?.({ zoom: L.z, fitted: state.fitted, frame: state.frame, frameCount: state.a.frameCount, showingB: state.compare === 'flicker' && state.flickerB });
+    if (!L.stacked) overlays(L, L.x);
+    hooks.onRender?.({ zoom: L.z, stacked: L.stacked, fitted: state.fitted, frame: state.frame, frameCount: state.a.frameCount, showingB: state.compare === 'flicker' && state.flickerB });
   }
 
   function tick(now) {
@@ -322,7 +345,9 @@ export function createViewer(host, hooks = {}) {
     if (!ready()) return null;
     const rect = canvas.getBoundingClientRect();
     const L = layout();
-    return { x: (event.clientX - rect.left - L.x) / L.z, y: (event.clientY - rect.top - L.y) / L.z, L };
+    const lower = L.stacked && event.clientY - rect.top >= rect.height / 2;
+    return { x: (event.clientX - rect.left - L.x) / L.z,
+      y: (event.clientY - rect.top - L.y - (lower ? rect.height / 2 : 0)) / L.z, lower, L };
   }
 
   function readPixel(x, y) {
@@ -367,7 +392,7 @@ export function createViewer(host, hooks = {}) {
       state.light = { x: at.x, y: at.y };
       dirty = true;
     }
-    hooks.onPixel?.(readPixel(Math.floor(at.x), Math.floor(at.y)));
+    hooks.onPixel?.(at.lower ? null : readPixel(Math.floor(at.x), Math.floor(at.y)));
   });
   const release = (event) => {
     if (state.drawing) {
@@ -392,8 +417,8 @@ export function createViewer(host, hooks = {}) {
     state.fitted = false;
     state.zoom = next;
     // Keep the image point under the cursor fixed; layout() also re-centres by the content size.
-    state.panX += (next - current) * (at.L.w * at.L.n / 2 - at.x);
-    state.panY += (next - current) * (at.L.h / 2 - at.y);
+    state.panX += (next - current) * (at.L.slotW * at.L.columns / 2 - at.x);
+    state.panY += (next - current) * (at.L.slotH / 2 - at.y);
     dirty = true;
   }, { passive: false });
   new ResizeObserver(() => { dirty = true; }).observe(canvas);

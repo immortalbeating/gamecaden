@@ -43,7 +43,9 @@ class WorkspaceBrowser(unittest.TestCase):
         self.addCleanup(pw.stop)
         browser = pw.chromium.launch(headless=True)
         self.addCleanup(browser.close)
-        page = browser.new_page(viewport={"width": width, "height": 800})
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        self.addCleanup(context.close)
+        page = context.new_page()
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         self.addCleanup(self.assertEqual, errors, [])
@@ -262,6 +264,112 @@ class WorkspaceBrowser(unittest.TestCase):
         video.write_bytes(raw + b"changed")
         self.assertEqual(page.request.get(endpoint, headers={"Range": "bytes=0-1"}).status, 409)
 
+    def test_header_selection_is_local_and_expires_with_the_exact_registration(self):
+        from playwright.sync_api import expect
+        from test_workflow_overview_catalog import register_catalog
+        import review_entry
+        entry = register_catalog(self.root, self.targets)
+        page = self.open_panel(page_name="assets")
+        other = page.context.new_page()
+        other.goto(f"http://127.0.0.1:{self.port}/")
+        other.get_by_label("Overview layout").wait_for()
+        requests = []
+        page.on("request", lambda req: requests.append((req.method, req.url)))
+        page.locator(".catalog-item").first.click()
+        page.get_by_role("button", name="After", exact=True).click()
+        choose = page.locator(".cover-choice")
+        choose.click()
+        expect(choose).to_have_attribute("aria-pressed", "true")
+        banner = page.locator("#project-art canvas")
+        selected = page.locator(".catalog-detail .catalog-view img").evaluate("img=>new URL(img.src).searchParams.get('id')")
+        expect(banner).to_have_attribute("data-media", selected)
+        page.locator("#nav").get_by_text("Overview", exact=True).click()
+        expect(banner).to_be_in_viewport()
+        other.get_by_label("Overview layout").select_option("compact")
+        other.close()
+        page.reload()
+        expect(page.get_by_label("Overview layout")).to_have_value("compact")
+        expect(banner).to_have_attribute("data-media", selected)
+        local = page.evaluate("""() => Object.entries(localStorage).find(
+            ([key])=>key.startsWith('gamecaden-overview-display-v1.') && !key.endsWith('.compact'))""")
+        self.assertNotIn("preview.png", local[1])
+        self.assertEqual(json.loads(local[1])["cover"]["version"], "green #2")
+        self.assertFalse(any(method!="GET" for method,url in requests))
+        config = entry / review_entry.CONFIG
+        original = config.read_bytes()
+        config.write_bytes(original + b" ")
+        with page.expect_response(lambda res: res.url.endswith("/api/refresh")):
+            page.get_by_role("button", name="Refresh snapshot").click()
+        expect(banner).to_have_count(0)
+        expect(page.locator("#clear-cover")).to_have_class("unavailable")
+        config.write_bytes(original)
+        page.locator("#clear-cover").click()
+        page.reload()
+        expect(page.locator("#clear-cover")).to_be_hidden()
+        expect(banner).to_have_count(0)
+
+    def test_missing_header_candidate_does_not_replace_a_valid_selection(self):
+        from playwright.sync_api import expect
+        from test_workflow_overview_catalog import register_catalog
+        register_catalog(self.root, self.targets)
+        page = self.open_panel(page_name="assets")
+        page.locator(".catalog-item").first.click()
+        page.locator(".catalog-detail .catalog-view img").evaluate("image=>image.decode()")
+        (self.root / "preview.png").unlink()
+        choose = page.locator(".cover-choice")
+        choose.click()
+        expect(page.locator("#notice")).to_contain_text("Header unavailable")
+        expect(choose).to_have_attribute("aria-pressed","false")
+        expect(page.locator("#project-art canvas")).to_have_count(0)
+        self.assertFalse(page.evaluate("Object.keys(localStorage).some(key=>key.startsWith('gamecaden-overview-display-'))"))
+
+    def test_layout_choices_preserve_evidence_links_with_or_without_storage(self):
+        from playwright.sync_api import expect
+        from test_workflow_overview_catalog import register_catalog
+
+        register_catalog(self.root, self.targets)
+        docs = self.root / "docs"
+        docs.mkdir(exist_ok=True)
+        shutil.copy(self.root / "preview.png", docs / "gate.png")
+        (docs / "previous.mp4").write_bytes(b"\x00\x00\x00\x14ftypisom" + bytes(range(8)))
+        (self.wf / "roadmap.md").write_text(
+            "# Map\n## Current phase · Port\n### Current goal\nCheck the dock.\n"
+            "- [x] Prepare launch\n- [ ] Try the controller\n### Next step\n"
+            "Walk from the western ramp to the eastern landing by following the lanterns. "
+            "Check both sides of the dock.\n## Tests\n"
+            "| Product outcome | Evidence | Gap |\n| --- | --- | --- |\n"
+            "| Dock | [Dock image](../docs/gate.png) | Replace [older video](../docs/previous.mp4) |\n",
+            encoding="utf-8")
+        page = self.open_panel()
+        preview = page.locator(".evidence-open img")
+        preview.evaluate("image=>image.decode()")
+        expect(page.locator(".evidence-figure")).to_contain_text("Dock / Dock image")
+        expect(page.locator(".evidence-figure video")).to_have_count(0)
+        expect(page.locator(".outcome-links")).to_contain_text("older video")
+        expect(page.locator(".material-figure")).to_have_count(0)
+        page.locator(".evidence-open").click()
+        expect(page.locator(".evidence-media")).to_be_visible()
+        page.get_by_role("button", name="← Back").click()
+        select = page.get_by_label("Overview layout")
+        select.select_option("compact")
+        expect(preview).to_have_count(0)
+        page.reload()
+        expect(select).to_have_value("compact")
+        expect(page.locator(".outcome-links")).to_contain_text("Dock image")
+        page.evaluate("() => {Storage.prototype.setItem=()=>{throw Error('storage unavailable')};}")
+        select.select_option("illustrated")
+        expect(page.locator("#notice")).to_contain_text("current tab")
+        expect(preview).to_be_visible()
+        for width in (1280, 720, 390, 320):
+            page.set_viewport_size({"width": width, "height": 800})
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            if width<=390:
+                self.assertGreater(page.locator(".next-step span").bounding_box()["width"], width*.73)
+        page.locator(".goal-outcomes").click()
+        expect(page.locator('.filters button[aria-pressed=true]')).to_contain_text("Outcomes")
+        expect(page.locator(".outcome-links")).to_contain_text("Dock image")
+        expect(page.locator("#nav")).to_be_in_viewport()
+
     def test_multiple_open_items_do_not_imply_priority(self):
         from playwright.sync_api import expect
         page = self.open_panel()
@@ -271,3 +379,11 @@ class WorkspaceBrowser(unittest.TestCase):
         expect(page.locator(".work-row")).to_have_count(0)
         page.get_by_role("button", name="Open records", exact=True).click()
         expect(page.locator(".work-row")).to_have_count(2)
+        types = page.get_by_label("Work type")
+        types.select_option("epic")
+        expect(page.locator(".work-row")).to_have_count(1)
+        expect(page.locator(".work-identity")).to_contain_text("E-001")
+        types.select_option("task")
+        expect(page.locator(".work-identity")).to_contain_text("T-002")
+        page.get_by_role("button", name="All", exact=True).click()
+        expect(types).to_have_value("")

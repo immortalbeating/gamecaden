@@ -22,6 +22,12 @@ Each launched build offers a feedback action beside its own play control. This a
 
 For a local Web build whose service stops when idle, its project adapter can call the project's existing noninteractive launcher on a verified play request. Check the registered target, local service identity and port ownership, start or reuse that service, then verify the served build ID before returning the URL. Opening the overview and checking a snapshot should work independently of that service. Exercise cold start, reuse and an occupied port when adopting this arrangement.
 
+### Layout and project identity
+
+The illustrated overview pairs the play action with a registered report image when available. An unbound workspace may instead show a clip or still linked from a recorded outcome's evidence cell. This material is labeled with the outcome it documents. It makes no claim about the live build. A preview of an explicitly selected review candidate is a further fallback. Video previews stay paused. **Compact** omits the home preview while retaining the original links.
+
+From an image version in Assets, choose **Use as header image**. This optional decoration is independent of the outcome and the active review. The browser saves a project-scoped choice only after decoding the checked image. It looks up the exact catalog, client revision, item and candidate on return. Use **Remove header image** to clear the selection. Both the picture choice and layout preference are local and independent of feedback, in-game use and release status.
+
 ### Browsing assets
 
 An available registered review with media candidates adds an on-demand catalog on Assets. The overview lists the number of review items, groups and versions or views. A catalog can include reference material and historical comparisons. These counts describe the registered materials only. They do not establish outstanding decisions, approval or in-game use. Questions without media stay in Review.

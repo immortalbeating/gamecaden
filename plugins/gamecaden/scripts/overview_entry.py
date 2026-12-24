@@ -38,7 +38,7 @@ PANEL = Path(__file__).resolve().parents[1] / "panels" / "overview"
 ENTRY_SCHEMA = "gamecaden.overview-entry.v1"
 CONFIG = "overview-entry.json"
 STATIC = {"/reader.mjs": ("reader.mjs", "text/javascript"), "/reader.css": ("reader.css", "text/css"),
-          "/catalog.mjs": ("catalog.mjs", "text/javascript"),
+          "/catalog.mjs": ("catalog.mjs", "text/javascript"), "/appearance.mjs": ("appearance.mjs", "text/javascript"),
           "/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"),
           "/app.mjs": ("app.mjs", "text/javascript"), "/playtest": ("playtest.html", "text/html"),
           "/playtest.mjs": ("playtest.mjs", "text/javascript")}

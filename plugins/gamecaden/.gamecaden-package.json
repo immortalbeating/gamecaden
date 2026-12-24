@@ -1,8 +1,8 @@
 {
-  "digest": "33402b4841f5521ed7f21a86ff51389ff462264e0b0bc0c39c8b5fa89113d5eb",
+  "digest": "3eb7940280e09e4f1954953dccb9ce5689f93265f957bfdee9f9475ee8866974",
   "files": {
     ".claude-plugin/plugin.json": {
-      "sha256": "4ce55339f4cfc24493e898de717c7d12a311cb2253a8e9a905e250466dea4e1b",
+      "sha256": "443c196a81c07889b91ca5da75b188bd201d17b06dc5eab5267c3a94dcd20d7c",
       "size": 334
     },
     ".codex-plugin/assets/gamecaden-icon.png": {
@@ -10,7 +10,7 @@
       "size": 1392298
     },
     ".codex-plugin/plugin.json": {
-      "sha256": "53ce1fe478bf8137fadffa58e06c11a06d5afb8c666f6ac72fd3fde4fbc91335",
+      "sha256": "f29fb450c3025c571614e13efb846acf78dd410eeae937149cc58a265fe2c54e",
       "size": 548
     },
     "INSTALL.md": {
@@ -254,24 +254,28 @@
       "size": 301
     },
     "panels/overview/README.md": {
-      "sha256": "811630a2c73bf0679b7c5888f9ee78c8fb059a27d56f2f8cf85b23489c21908c",
-      "size": 26549
+      "sha256": "7811959a8beb777b86969489a2a1d4f9bc577b1f33ab9a3f8ef9ece5effbfffd",
+      "size": 27522
     },
     "panels/overview/app.css": {
-      "sha256": "3a8ab21d29e1ff4afa9da15cf887426054e8726ab35957f778f23aae3acfb849",
-      "size": 20428
+      "sha256": "de6b14749e78910773e05239b2fc1216d9cdf9851b798d4df276e9b92c125e3c",
+      "size": 26413
     },
     "panels/overview/app.mjs": {
-      "sha256": "60e359ca3bb018f2d4a1bcfa736622e0f31683acff24cdb461421d8c443e096a",
-      "size": 102314
+      "sha256": "6eec8f310ea7f6a107a9981dacccba6bd3316cb5f42074c6c0de1b40286ce036",
+      "size": 106033
+    },
+    "panels/overview/appearance.mjs": {
+      "sha256": "e064a8a878250888fc4c0a890f540239b1467927ac7bcf88765f8a1a8fd1face",
+      "size": 9513
     },
     "panels/overview/catalog.mjs": {
-      "sha256": "f738498a255e22c935badb4120921f7ad924a5f1a2a8cb13d1b81c123ec572e2",
-      "size": 11512
+      "sha256": "e4b2de34fd3e193f199e587fefffd6772d67dc336be83de6059d553248beb6d2",
+      "size": 11611
     },
     "panels/overview/index.html": {
-      "sha256": "6361b22466179799a0d4aa604ab83e0d71775b5e5170aa6cb9def117fb144db5",
-      "size": 4855
+      "sha256": "d51c2782ec00a1cd9fc03865539a361b2bcbfe84b28dac7cdc0b8a9005cded07",
+      "size": 5146
     },
     "panels/overview/playtest.html": {
       "sha256": "7e6723ec0fc7e854f51154b3be35e35f26226d5da8855b8be6bb35f8b2ef357c",
@@ -290,16 +294,16 @@
       "size": 8072
     },
     "panels/review-kit/README.md": {
-      "sha256": "752803f0b3ef3a517f64c55c7356b7f3ddbda5f4acd5529ccfeb82d9945f88b2",
-      "size": 30841
+      "sha256": "8c4ab6ee45cf6e70a98f9c28157e9cf9e460d06ca4fb204ac57d558de4765508",
+      "size": 31698
     },
     "panels/review-kit/analysis.mjs": {
       "sha256": "e4947178312e471091f7556031f8092eb7a5c9318ab719d019bad89eb4b8b9c3",
       "size": 26427
     },
     "panels/review-kit/app.mjs": {
-      "sha256": "098324351dd096b9934152ff185dd0b702e0a1d86998a982568e54831706f529",
-      "size": 142804
+      "sha256": "0979d2c568dd031d344c575d285286463809d5ba0c3f11cdace80762667daad6",
+      "size": 148204
     },
     "panels/review-kit/audio-view.mjs": {
       "sha256": "8cb81dd42051f54571b1b8c9c10498932a91b350b4656b2ac943ef338adf4f0d",
@@ -346,8 +350,8 @@
       "size": 1761
     },
     "panels/review-kit/review-kit.css": {
-      "sha256": "25332d40f673f00ad165d10e9a368fb521de6b9d1fc1652f8d3f66281878ad50",
-      "size": 28555
+      "sha256": "988d33376c92f2c9236b2ec0874b12794179a7da6f0a0db34ab8b0303ce35524",
+      "size": 31688
     },
     "panels/review-kit/review-manifest.schema.json": {
       "sha256": "e2affd25fd6d738fcde412b65e376a630f5fa9e7b675deedb9f8017226890bd6",
@@ -358,8 +362,8 @@
       "size": 6218
     },
     "panels/review-kit/strings.mjs": {
-      "sha256": "7186e334a3bb852138420276bce2cd9cff1ab69db6d1eba9bf3bb160eb73d90c",
-      "size": 22956
+      "sha256": "0d0cb5d41604710d1f82eb0a5769e2e25394a74e43192c581692b7bda57f896a",
+      "size": 23334
     },
     "panels/review-kit/text-view.mjs": {
       "sha256": "38a9c152625ed6b0cf87c0556f895a2609676c54cda073be5dc222c95adf7de4",
@@ -422,11 +426,11 @@
       "size": 5691
     },
     "panels/review-kit/viewer.mjs": {
-      "sha256": "c613a4d03cce4dd1d6cd2dada01551c3e56a3ddfa85295384799e08febee93bf",
-      "size": 23207
+      "sha256": "02de835abcfda7cba367008d16fe792dfe870129ab8f9fd12a65aa53b762553f",
+      "size": 24471
     },
     "plugin.json": {
-      "sha256": "4a5784731486d27f981a66c27d1bcb61a12eba31311aa197f620a55079751322",
+      "sha256": "b8b104fb59cfc353dddae27145f111bed3995432d264ac0ab9d6c63acd375e14",
       "size": 346
     },
     "profiles/README.md": {
@@ -538,8 +542,8 @@
       "size": 8495
     },
     "scripts/overview_entry.py": {
-      "sha256": "6af9e0e55c5f2412b19880fc24d068c8609e1ef1c8382ce68a17a230d4a7db44",
-      "size": 38285
+      "sha256": "5116b3e2f6467b2074da00b98bcc6d7120d10e03c362074e9b00d7c38dea19b8",
+      "size": 38343
     },
     "scripts/overview_links.py": {
       "sha256": "8ced884dc1a316072d5d83754d8b608a2dc9c80d705e9d32dd06ecdeaf88c5dd",
@@ -550,8 +554,8 @@
       "size": 6470
     },
     "scripts/overview_sources.py": {
-      "sha256": "c872954b898c87611b46a9a94990b7607184c499d0c8020b3c3d37e475f01a94",
-      "size": 52099
+      "sha256": "8b0fdc1b1773d596ba796652c0cca47a89f844491e9c21370d86d2f1e74dae51",
+      "size": 52594
     },
     "scripts/requirements.txt": {
       "sha256": "11b2a74047560f68ffd8dbb229e654b6363c38b88222b3fbed499c2397395164",
@@ -924,5 +928,5 @@
   },
   "format_version": 1,
   "name": "gamecaden",
-  "version": "0.8.3-dev.1"
+  "version": "0.8.4-dev.1"
 }
