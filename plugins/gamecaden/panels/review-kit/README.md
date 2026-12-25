@@ -49,6 +49,12 @@ Keep previous review targets in the same declaration when adding a round. The se
 
 On continuation use `feedback --root <project> --report <report> --pending`. After updating the owning work, use `resolve --root <project> --report <report> --submission <id> --item <id> --result <outcome> --revision <receipt-revision>`, with `--work <work-reference>` when applicable. Use `@general` for the round note. Both commands run through the same review helper.
 
+## Comparison versions
+
+In a media item with both current and historical versions, set `reviewPolicy: "reference"` on a comparison-only **candidate**. The first editable version is the default unless a link or an entry chooses another version. A comparison can be inspected but cannot receive a decision, annotation or submitted feedback. Switching to it leaves a draft on the original candidate intact. Mark the entire item read-only if all versions are references. Question choices still use the question's response contract; candidate policies are not supported on a question.
+
+Use a current prepared client for this policy. Refresh older clients explicitly before relying on candidate-level restrictions. Use a separate read-only item when sharing material with older clients. An item's purpose comes only from an explicit request or reference policy. A filename, label or group is insufficient.
+
 ## Review requests and topics
 
 Keep the original six columns. For new reports, place one or more optional single-line comments above the marked table. Each listed label must occur in that table, in exactly one request. Keep the keys and machine values in English. Localize the topic, blocked step and batch scope.

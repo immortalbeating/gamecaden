@@ -20,7 +20,7 @@ from test_workflow_overview_entry import free_port, REPORT
 from overview_sources import SourceError
 
 
-def register_catalog(root, targets, *, older=False):
+def register_catalog(root, targets, *, older=False, scoped=False):
     entry = root / "deliveries/entries/review"
     preview = root / "preview.png"
     # One tiny local image, independent of graphics or game engines.
@@ -40,6 +40,10 @@ def register_catalog(root, targets, *, older=False):
                                      {"id": "green #2", "label": "After", "sha256": sha,
                                       "media": {"kind": "image", "url": "preview.png"}}]},
                     {"id": "q", "question": {"position": "Check", "options": ["Yes"], "impact": "Test"}}]}
+    if scoped:
+        document["items"][1]["reviewRequest"] = {"kind": "experience"}
+        document["items"][1]["candidates"][0]["reviewPolicy"] = "reference"
+        document["items"][2]["reviewRequest"] = {"kind": "decision"}
     (root / "review.json").write_text(json.dumps(document), encoding="utf-8")
     review_entry.prepare(Namespace(root=root, manifest=root / "review.json", entry=entry, port=free_port(),
                                    idle_seconds=40, platform=CURRENT_PLATFORM))
@@ -80,6 +84,8 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue(target["clientMismatch"])
         self.assertEqual(target["catalog"]["version"], "0.1.0")
         self.assertEqual([self.catalog[k] for k in ("count", "groups", "versions")], [2, 2, 3])
+        self.assertEqual(self.catalog["requestKinds"], {"reference": 1, "catalog": 2})
+        self.assertEqual(self.catalog["requested"], 0)
         self.assertEqual(len(self.snapshot["sections"]["assets"]), 1)
         self.assertTrue(self.catalog["items"][1]["reference"])
         self.assertNotIn("preview.png", json.dumps(self.catalog))

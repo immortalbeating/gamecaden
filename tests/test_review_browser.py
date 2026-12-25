@@ -104,6 +104,28 @@ class ReviewBrowserFixture(unittest.TestCase):
 
 
 class ReviewBrowser(ReviewBrowserFixture):
+    def test_comparison_candidate_blocks_edits_and_preserves_target(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        path = self.root / 'review-manifest.json'
+        doc = json.loads(path.read_text(encoding='utf-8'))
+        doc['items'][0]['candidates'].insert(0, {'id':'old', 'reviewPolicy':'reference',
+            'media':{'kind':'image', 'url':'image.png'}})
+        path.write_text(json.dumps(doc), encoding='utf-8')
+        self.opened()
+        page = self.page
+        self.assertEqual(page.locator('.version.on').get_attribute('data-candidate'), '1')
+        page.locator('[data-act="note"]').fill('Review the proposal')
+        page.locator('.version[data-candidate="0"]').click()
+        page.locator('[data-section="item"] .notice').first.wait_for()
+        self.assertIn('read-only', page.locator('[data-section="item"]').inner_text())
+        self.assertEqual(page.locator('[data-section="decision"]').count(), 0)
+        page.keyboard.press('a')
+        page.locator('.version[data-candidate="1"]').click()
+        self.assertEqual(page.locator('[data-act="note"]').input_value(), 'Review the proposal')
+        feedback = self.feedback()
+        self.assertEqual(feedback['candidateId'], 'v1')
+        self.assertIsNone(feedback['decision'])
+
     def test_reference_filter_progress_and_missing_source_warning(self):
         self.manifest({'kind': 'image', 'url': 'image.png'})
         path = self.root / 'review-manifest.json'

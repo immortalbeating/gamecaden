@@ -814,6 +814,8 @@ summary {
   color:var(--blue);
 }
 
+.work-progress { display:block; color:var(--blue); line-height:1.55; font-size:13px; }
+.request-summary { margin:7px 0 10px; font-size:14px; color:var(--muted); }
 .original-group { margin: 10px 0 20px; }
 .project-sources { display:grid; justify-items:start; gap:8px; }
 .project-sources button, .original-group button { text-align:start; overflow-wrap:anywhere; }

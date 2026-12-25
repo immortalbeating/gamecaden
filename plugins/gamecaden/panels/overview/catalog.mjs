@@ -1,6 +1,7 @@
 // A review catalog is browser navigation, never a ledger of decisions or runtime use.
 const labels = {
   en: {
+    purpose:'All purposes', decision:'Decision', experience:'Experience', recheck:'Recheck', delegated:'Delegated', catalog:'Unclassified',
     search:'Search name, ID or version', group:'All groups', kind:'All media', grid:'Grid', list:'List',
     item:'Items', version:'Versions', groups:'Groups', none:'No matching items.', reset:'Clear filters',
     previous:'Previous', next:'Next', back:'Back to catalog', open:'Review this version', read:'Open reference',
@@ -12,6 +13,7 @@ const labels = {
     scope:'Catalog entries can include historical comparisons. Selection and runtime use come from project records.'
   },
   'zh-CN': {
+    purpose:'全部用途', decision:'需要决定', experience:'需要体验', recheck:'需要复核', delegated:'已委托', catalog:'未分类',
     search:'搜索名称、编号或版本', group:'全部分组', kind:'全部类型', grid:'网格', list:'列表',
     item:'审阅项', version:'版本与视图', groups:'分组', none:'没有匹配的素材。', reset:'清除筛选',
     previous:'上一页', next:'下一页', back:'返回素材目录', open:'审阅此版本', read:'打开参考资料',
@@ -104,13 +106,14 @@ export function showCatalog(root, catalog, context) {
     const back = button('‹ '+l.back,()=>{ state.item=''; browse(item.id); },'link');
     const pane = el('div','catalog-detail'), side = el('section','catalog-options');
     side.append(el('small','', item.groupLabel || l.ungrouped),el('h2','',item.title),el('code','',item.id));
-    if (item.reference) side.append(el('p','muted',l.reference));
+    if (item.reference || selected.reference) side.append(el('p','muted',l.reference));
+    else if (item.requestKind) side.append(el('p','muted',l[item.requestKind]));
     if (item.note) side.append(el('p','catalog-note',item.note));
     const choices = el('div','catalog-versions');
     choices.setAttribute('role','group'); choices.setAttribute('aria-label',l.choose);
     let active;
     for (const c of item.candidates) {
-      const b = button(c.label,()=>detail(item,c,true),'catalog-choice');
+      const b = button(c.label+(c.reference && !item.reference?' · '+l.reference:''),()=>detail(item,c,true),'catalog-choice');
       b.setAttribute('aria-pressed', String(c === selected));
       if (c === selected) active = b;
       choices.append(b);
@@ -123,7 +126,7 @@ export function showCatalog(root, catalog, context) {
     caption.textContent = facts.join(' · ');
     view.append(caption);
     side.append(el('h3','',l.choose), choices);
-    const action = toolButton(item.reference ? l.read : l.open, 'review',
+    const action = toolButton(item.reference || selected.reference ? l.read : l.open, 'review',
       {...target, selection:selected.key, title:item.title+' · '+selected.label},'primary');
     side.append(action);
     const header=context.coverButton?.(target,item,selected);
@@ -147,7 +150,13 @@ export function showCatalog(root, catalog, context) {
       control.dataset.mode=mode;
       modes.append(control);
     }
-    bar.append(search, group, kind, modes);
+    const purposes=new Set(catalog.items.map(i=>i.requestKind || 'catalog'));
+    bar.append(search,group,kind);
+    if (purposes.size>1) {
+      if (!purposes.has(state.purpose)) state.purpose='';
+      bar.append(selector(el,l.purpose,[...purposes].map(k=>[k,l[k]]),state.purpose,value=>update('purpose',value)));
+    } else state.purpose='';
+    bar.append(modes);
     const panel = el('div'), count=el('p','catalog-count'), pager=el('div','catalog-pager');
     count.setAttribute('role','status');
     region.replaceChildren(bar,count,panel,pager);
@@ -162,10 +171,11 @@ export function showCatalog(root, catalog, context) {
       const matches=[];
       for (const item of catalog.items) {
         if (state.group && state.group!=='g:'+item.group) continue;
+        if (state.purpose && item.requestKind!==state.purpose) continue;
         const nameMatch=[item.id,item.title,item.groupLabel].some(x=>x.toLowerCase().includes(query));
         const candidates=item.candidates.filter(c=>(!state.kind || c.kind===state.kind) &&
           (nameMatch || [c.id,c.label].some(x=>x.toLowerCase().includes(query))));
-        if (candidates.length) matches.push({item,candidate:candidates.find(c=>c.id===state.chosen.get(item.id)) || candidates[0]});
+        if (candidates.length) matches.push({item,candidate:candidates.find(c=>c.id===state.chosen.get(item.id)) || candidates.find(c=>!c.reference) || candidates[0]});
       }
       for (const m of modes.children) m.setAttribute('aria-pressed',String(m.dataset.mode===state.mode));
       const total=matches.length;
@@ -175,7 +185,7 @@ export function showCatalog(root, catalog, context) {
       panel.replaceChildren(); pager.replaceChildren();
       if (!total) {
         panel.append(button(l.reset,()=>{
-          Object.assign(state,{query:'',group:'',kind:'',start:0}); browse(); region.querySelector('input').focus();
+          Object.assign(state,{query:'',group:'',kind:'',purpose:'',start:0}); browse(); region.querySelector('input').focus();
         },'link'));
         return;
       }
@@ -198,7 +208,8 @@ export function showCatalog(root, catalog, context) {
         const copy=el('div','catalog-label');
         copy.append(el('strong','',item.title),el('small','', item.groupLabel || kindLabel(l,candidate.kind)));
         if (item.candidates.length>1) copy.append(el('span','badge',String(item.candidates.length)+' '+l.version));
-        if (item.reference) copy.append(el('span','badge',l.reference));
+        if (item.reference || candidate.reference) copy.append(el('span','badge',l.reference));
+        else if (item.requestKind && item.requestKind!=='catalog') copy.append(el('span','badge',l[item.requestKind]));
         row.append(preview(candidate,item.title),copy);
         panel.append(row);
         if (item.id===returnTo) row.focus({preventScroll:true});

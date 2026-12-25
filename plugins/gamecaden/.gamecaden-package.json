@@ -1,8 +1,8 @@
 {
-  "digest": "f77aca25c61fea4a4df135cdf3c5ee60dfa2820060c107e4e217fa5cf20e7ee5",
+  "digest": "4a4eac271d5c9a7479f26ebb3f2e605daceaefe208506f0a872953a22bf397e3",
   "files": {
     ".claude-plugin/plugin.json": {
-      "sha256": "6001fd0a5fb215f43ee2b05e34f0b276217a6d43775e265676298fe9b5e29aa2",
+      "sha256": "d38155b04867d9ab6fe199f7faf1e8aae4188c4bb6602dfce437106ec5de9c1f",
       "size": 334
     },
     ".codex-plugin/assets/gamecaden-icon.png": {
@@ -10,7 +10,7 @@
       "size": 1392298
     },
     ".codex-plugin/plugin.json": {
-      "sha256": "83252900f1461e55bdd4a48eb5fab0eb24de278c50c8a107282ee85b735137f7",
+      "sha256": "ecfce4e402bd7e5b4e4c9963d455ae77182468cd30bea2afd42aa2fb3aa92591",
       "size": 548
     },
     "INSTALL.md": {
@@ -254,24 +254,24 @@
       "size": 301
     },
     "panels/overview/README.md": {
-      "sha256": "90ba57ffc41f8e839e38cd7ee7ab08a349e7ea5353578b9a4a76f7f8828718fe",
-      "size": 28764
+      "sha256": "a80a021af919e5054a2326e6462ad9029ef9fc414380faa8ea7bc7ac97c087c3",
+      "size": 29656
     },
     "panels/overview/app.css": {
-      "sha256": "d2d4d3d0afdc45716cd39b6b8d887675ee66cb178da0a0af1486657145402fb6",
-      "size": 26618
+      "sha256": "cbc437b1001ed47ff939de6487a34b851bef05a81a9076306e3451d3688dafd3",
+      "size": 26783
     },
     "panels/overview/app.mjs": {
-      "sha256": "4711342101a7ca595ba17cfa6ccc218c7dba8b8c7435f08532670c4d02fee469",
-      "size": 108472
+      "sha256": "9f977ed480d4497804f7c1d1b7ed9858053e97962529647b49fd507c6da89f93",
+      "size": 110689
     },
     "panels/overview/appearance.mjs": {
       "sha256": "e064a8a878250888fc4c0a890f540239b1467927ac7bcf88765f8a1a8fd1face",
       "size": 9513
     },
     "panels/overview/catalog.mjs": {
-      "sha256": "e4b2de34fd3e193f199e587fefffd6772d67dc336be83de6059d553248beb6d2",
-      "size": 11611
+      "sha256": "2d416b043f96a00eb864633c4e5a315cdf468d90c7a8814f858b33543fc5dbd2",
+      "size": 12666
     },
     "panels/overview/index.html": {
       "sha256": "d51c2782ec00a1cd9fc03865539a361b2bcbfe84b28dac7cdc0b8a9005cded07",
@@ -294,16 +294,16 @@
       "size": 8072
     },
     "panels/review-kit/README.md": {
-      "sha256": "8c4ab6ee45cf6e70a98f9c28157e9cf9e460d06ca4fb204ac57d558de4765508",
-      "size": 31698
+      "sha256": "9c435566a8e092b0bbc5dc6cfc0e6efebe66950b48cc0c1945accafc0b8e69f3",
+      "size": 32599
     },
     "panels/review-kit/analysis.mjs": {
       "sha256": "e4947178312e471091f7556031f8092eb7a5c9318ab719d019bad89eb4b8b9c3",
       "size": 26427
     },
     "panels/review-kit/app.mjs": {
-      "sha256": "0979d2c568dd031d344c575d285286463809d5ba0c3f11cdace80762667daad6",
-      "size": 148204
+      "sha256": "4fb6a07f4ba71a13362163ad0fedde87a999c0e04f61217d51bdf8df200bc2c2",
+      "size": 149077
     },
     "panels/review-kit/audio-view.mjs": {
       "sha256": "8cb81dd42051f54571b1b8c9c10498932a91b350b4656b2ac943ef338adf4f0d",
@@ -430,7 +430,7 @@
       "size": 24471
     },
     "plugin.json": {
-      "sha256": "47f1f0a74e919ce9679fe619509272ca6302f007d96860da3c913d5777d5ab78",
+      "sha256": "ad4c7b8079b416beeab090f480e2079d62ecc16aca791ccff1194b5765f4658d",
       "size": 346
     },
     "profiles/README.md": {
@@ -538,8 +538,8 @@
       "size": 32365
     },
     "scripts/overview_catalog.py": {
-      "sha256": "b4f40a5313a381d970fca81fbc57974fad744837a0835e704599b1d952abb36b",
-      "size": 8495
+      "sha256": "854ec31c306182d7cc1a327a853b14798645c44e071fc887205b5b1650799d11",
+      "size": 9106
     },
     "scripts/overview_entry.py": {
       "sha256": "3623bed819497a6711094967cec263c3f5ad70e0b006fa0a63fbbe36c774229d",
@@ -562,8 +562,8 @@
       "size": 59
     },
     "scripts/review_entry.py": {
-      "sha256": "9d877f4ec8bff226b8a9363653faec3ab8e99d1701c67795b0b1f506d32c6f20",
-      "size": 109797
+      "sha256": "36cac8c09134c1c3771ce1889d374e9b3728f074c40995f8ba0f05ccac6227cd",
+      "size": 110566
     },
     "scripts/review_report.py": {
       "sha256": "792f354566f2f31573bfdc6731d11098c0264201330fb722364121cd6181d3cc",
@@ -928,5 +928,5 @@
   },
   "format_version": 1,
   "name": "gamecaden",
-  "version": "0.8.5-dev.1"
+  "version": "0.8.6-dev.1"
 }

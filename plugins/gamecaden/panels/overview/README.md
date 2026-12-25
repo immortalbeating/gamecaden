@@ -34,6 +34,12 @@ Each launched build offers a feedback action beside its own play control. This a
 
 For a local Web build whose service stops when idle, its project adapter can call the project's existing noninteractive launcher on a verified play request. Check the registered target, local service identity and port ownership, start or reuse that service, then verify the served build ID before returning the URL. Opening the overview and checking a snapshot should work independently of that service. Exercise cold start, reuse and an occupied port when adopting this arrangement.
 
+### Work and review signals
+
+A Task or Epic can record independent, explicit progress facts in `extensions.gamecaden.progress`. Only boolean `true` flags are displayed. Omit unknown flags. The supported fields are `implemented`, `checked` (technical checks passed), `accepted` (user confirmation) and `adopted` (actual use). Record only what the original work can substantiate. These fields never change lifecycle status, select a version, or infer one fact from another. The existing `extensions.awaiting_feedback` remains independent.
+
+The home and asset summaries count explicitly requested decisions, experience checks and rechecks across the registered review, including questions. They do not subtract drafts or receipts. Unmarked material has no implied pending count. The purpose filter on Assets covers the items with media only. Read-only versions remain available as comparisons.
+
 ### Layout and project identity
 
 The illustrated overview pairs the play action with a registered report image when available. An unbound workspace may instead show a clip or still linked from a recorded outcome's evidence cell. This material is labeled with the outcome it documents. It makes no claim about the live build. A preview of an explicitly selected review candidate is a further fallback. Video previews stay paused. **Compact** omits the home preview while retaining the original links.

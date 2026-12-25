@@ -236,9 +236,14 @@ def validate_manifest(data, defer_entry=False):
         for c in candidates or []:
             if not isinstance(c, dict) or not isinstance(c.get('id'), str) or not c['id'] or c['id'] in candidate_ids or not isinstance(c.get('media'), dict) or not c['media'].get('kind'):
                 raise ValueError('invalid or duplicate candidate: ' + item['id'])
+            if 'reviewPolicy' in c and (c['reviewPolicy'] != 'reference' or question is not None):
+                raise ValueError('invalid comparison candidate policy: ' + item['id'])
             if 'stream' in c['media'] and (c['media']['kind'] != 'video' or type(c['media']['stream']) is not bool):
                 raise ValueError('stream is only supported for video: ' + item['id'])
             candidate_ids.add(c['id'])
+        if (candidates and item.get('reviewPolicy') != 'reference'
+                and all(c.get('reviewPolicy') == 'reference' for c in candidates)):
+            raise ValueError('mark a reference-only item read-only: ' + item['id'])
         if question is not None and 'response' in question:
             if question['options']:
                 raise ValueError('response requires empty legacy options')
@@ -1640,6 +1645,9 @@ def validate_feedback(entry, feedback):
             problems.extend(validate_comments(row['comments'], item, root, entry))
         candidate = next((c for c in item.get('candidates', []) if c['id'] == row.get('candidateId')), None) if item else None
         if feedback.get('manifestSha256') != baseline or row.get('decisionManifestSha256') != baseline: problems.append('manifest baseline changed')
+        if candidate and candidate.get('reviewPolicy') == 'reference':
+            output['problems'].append({'itemId': item_id, 'problems': ['comparison candidate is read-only']})
+            continue
         if not candidate: problems.append('candidate identity missing or changed')
         if row.get('stale') is not False: problems.append('stale or missing stale state')
         observation = 'decision' in row and row['decision'] is None and (deferred or has_observation(row))
@@ -1765,8 +1773,8 @@ def diagnose(entry):
     for item in manifest['items']:
         row = {'itemId': item['id'], 'policy': item.get('reviewPolicy', 'review'),
                'candidates': [], 'referenceWarnings': reference_warnings(item, root, entry)}
+        row['requestKind'] = 'reference' if row['policy'] == 'reference' else item.get('reviewRequest', {}).get('kind', 'unclassified')
         if 'question' in item:
-            row['requestKind'] = item.get('reviewRequest', {}).get('kind', 'unclassified')
             row['responseMode'] = item['question'].get('response', {}).get('mode', 'legacy')
         for candidate in item.get('candidates') or []:
             files = []
@@ -1776,9 +1784,10 @@ def diagnose(entry):
                 except (ValueError, OSError):
                     result = {'status': 'outside-project-or-nonlocal'}
                 files.append({'url': url, **result})
-            row['candidates'].append({'candidateId': candidate['id'], 'source': source_status(root, candidate.get('source')), 'media': files})
+            row['candidates'].append({'candidateId': candidate['id'], 'policy': candidate.get('reviewPolicy', row['policy']),
+                                      'source': source_status(root, candidate.get('source')), 'media': files})
         rows.append(row)
-    candidates = [c for row in rows if row['policy'] == 'review' for c in row['candidates']]
+    candidates = [c for row in rows for c in row['candidates'] if c['policy'] == 'review']
     counts = {'referenceItems': sum(row['policy'] == 'reference' for row in rows),
               'reviewCandidates': len(candidates),
               'sourceIssues': sum(c['source']['status'] != 'match' for c in candidates),

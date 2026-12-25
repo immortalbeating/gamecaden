@@ -77,6 +77,8 @@ function normalize(manifest, base) {
     const candidateIds = new Set();
     const candidates = (raw.candidates || []).map(c => {
       if (!c.id || candidateIds.has(c.id)) throw new Error(`Missing or duplicate candidate id: ${raw.id}/${c.id}`);
+      if (c.reviewPolicy !== undefined && (c.reviewPolicy !== 'reference' || raw.question))
+        throw Error(`Invalid comparison policy: ${raw.id}/${c.id}`);
       candidateIds.add(c.id);
       const media = { ...c.media };
       // Numeric fields are interpolated into markup and canvas math, so coerce them here.
@@ -107,6 +109,8 @@ function normalize(manifest, base) {
       return { ...c, media };
     });
     if (!candidates.length && !raw.question) continue;
+    if (candidates.length && raw.reviewPolicy !== 'reference' && candidates.every(c=>c.reviewPolicy==='reference'))
+      throw Error(`Mark a reference-only item read-only: ${raw.id}`);
     if (raw.question && (typeof raw.question.position !== 'string' || !Array.isArray(raw.question.options) || raw.question.options.some(o => typeof o !== 'string') || typeof raw.question.impact !== 'string')) throw new Error(`Invalid question: ${raw.id}`);
     if (raw.question?.response) {
       const { mode, choices = [], rows = [], recommended = [], exclusive = [], min = 1,
@@ -487,15 +491,18 @@ function startApp(model, t, manifestSha, boundLink) {
   function defaultCandidate(item) {
     const entry = draft.entries[item.id];
     const index = entry ? item.candidates.findIndex(c => c.id === entry.candidateId) : -1;
-    return index >= 0 ? index : 0;
+    return index >= 0 && !item.candidates[index].reviewPolicy ? index
+      : Math.max(0, item.candidates.findIndex(c=>!c.reviewPolicy));
   }
   function entryState(item) {
     const entry = draft.entries[item.id];
     if (item.question) return { entry, stale: Boolean(entry && entry.manifestSha256 !== manifestSha), pending: false };
     const candidate = entry ? item.candidates.find(c => c.id === entry.candidateId) : candidateOf(item);
+    if (entry && candidate?.reviewPolicy === 'reference') return {entry, stale:true, pending:false};
     return draftState(entry, candidate && { ...candidate, verification: verificationFor(item, candidate) }, sessionId);
   }
   const isReference = item => item.reviewPolicy === 'reference';
+  const readOnlySelection = item => isReference(item) || candidateOf(item)?.reviewPolicy === 'reference';
   const reviewable = items.filter(item => !isReference(item));
   const sourceValid = source => source && typeof source.path === 'string' && source.path.trim() && !/[\x00-\x1f]/.test(source.path) && !/^(?:[a-z]:|[\\/])/i.test(source.path) && !source.path.split(/[\\/]/).includes('..') && typeof source.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(source.sha256);
   const problemFor = (item, entry) => item.question?.response && entry?.answer
@@ -651,7 +658,7 @@ function startApp(model, t, manifestSha, boundLink) {
   const verificationFor = (item, candidate = candidateOf(item)) =>
     candidate?.checkResult && candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
   function canEdit(item) {
-    if (isReference(item)) return false;
+    if (readOnlySelection(item)) return false;
     if (item.question) return matches(item);
     const verification = verificationFor(item);
     return Boolean(verification && verification.state !== 'failed' && matches(item));
@@ -1219,7 +1226,7 @@ function startApp(model, t, manifestSha, boundLink) {
       ? (item.question.response?.choices || []).filter(x => entry.answer.ids.includes(x.id)).map(x => x.candidate) : []);
     updateSurface(versions, `<span class="faint" style="align-self:center">${esc(t.candidates)}</span>` + item.candidates.map((c, i) => `
       <button type="button" class="version${c === current && !reading(item) ? ' on' : ''}" data-candidate="${i}" ${pressed(c === current && !reading(item))}>
-        ${thumb(item, c)}<span>${esc(c.label || c.id)}</span>${selected.has(c.id) ? `<span class="dot choice" title="${esc(copy.choose)}"></span>` : entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${esc(entry.decision)}"></span>` : ''}
+        ${thumb(item, c)}<span>${esc(c.label || c.id)}${c.reviewPolicy === 'reference' ? ' · '+esc(t.filterReference) : ''}</span>${selected.has(c.id) ? `<span class="dot choice" title="${esc(copy.choose)}"></span>` : entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${esc(entry.decision)}"></span>` : ''}
       </button>`).join(''), item);
   }
 
@@ -1393,7 +1400,8 @@ function startApp(model, t, manifestSha, boundLink) {
     const verification = verificationFor(item, candidate);
     const visible = matches(item);
     const ready = verification && verification.state !== 'failed' && visible;
-    const live = !isReference(item) && entry && !stale && ready && entry.candidateId === candidate.id ? entry : null;
+    const readOnly = readOnlySelection(item);
+    const live = !readOnly && entry && !stale && ready && entry.candidateId === candidate.id ? entry : null;
     const decision = live?.decision || null;
     const meta = [];
     meta.push([t.kind, media.kind]);
@@ -1416,11 +1424,11 @@ function startApp(model, t, manifestSha, boundLink) {
         ${item.tags?.length ? `<div class="tags">${item.tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
         ${item.reviewRequest?.blocks ? `<div class="notice">${esc(t.blocks)} · ${esc(item.reviewRequest.blocks)}</div>` : ''}
         ${item.description || contextNote ? `<div class="item-context">${esc(item.description || contextNote[1])}</div>` : ''}
-        ${isReference(item) ? `<div class="notice">${esc(t.referenceNotice)}</div>` : !sourceValid(candidate.source) ? `<div class="notice" role="status">${esc(t.sourceWarning)}</div>` : ''}
-        ${!isReference(item) && stale && verification?.state !== 'failed' && verification ? `<div class="notice">${esc(t.stale)}</div>` : ''}
+        ${readOnly ? `<div class="notice">${esc(t.referenceNotice)}</div>` : !sourceValid(candidate.source) ? `<div class="notice" role="status">${esc(t.sourceWarning)}</div>` : ''}
+        ${!readOnly && stale && verification?.state !== 'failed' && verification ? `<div class="notice">${esc(t.stale)}</div>` : ''}
         ${!visible ? `<div class="notice" role="status">${esc(t.filteredItem)}</div>` : !ready ? `<div class="notice" role="status">${esc(verification ? t.bindingFailed : t.bindingPending)}</div>` : verification.state === 'unbound' ? `<div class="notice">${esc(t.bindingUnbound)}</div>` : ''}
       </section>
-      ${!isReference(item) ? `<section class="section" data-section="decision">
+      ${!readOnly ? `<section class="section" data-section="decision">
         <h3>${esc(t.review)} · ${esc(candidate.label || candidate.id)}${decision ? `<button type="button" class="link-btn" data-act="clear">${esc(t.clear)}</button>` : ''}</h3>
         <div class="decisions">
           <button type="button" class="decision accept" data-decision="accept" ${ready ? '' : 'disabled'} ${pressed(decision === 'accept')}>${icon('check')}${esc(t.accept)}<kbd>A</kbd></button>
@@ -1433,7 +1441,7 @@ function startApp(model, t, manifestSha, boundLink) {
         <textarea data-act="note" ${ready ? '' : 'readonly'} placeholder="${esc(t.notePlaceholder)}">\n${esc(note || '')}</textarea>
       </section>
       ` : ''}
-      ${!isReference(item) && visual(media.kind) && annotatable(media) ? `<section class="section" data-section="annotations">
+      ${!readOnly && visual(media.kind) && annotatable(media) ? `<section class="section" data-section="annotations">
         <h3>${esc(t.annotations)} <span class="mono faint">${(live?.annotations || []).length}</span></h3>
         <div class="notes">${(live?.annotations || []).map((n, i) => `
           <div class="note">
@@ -1548,6 +1556,10 @@ function startApp(model, t, manifestSha, boundLink) {
           ...(current && entry.regions?.length ? {regions:entry.regions} : {})}];
       }
       const candidate = item.candidates.find(c => c.id === entry.candidateId);
+      if (candidate?.reviewPolicy === 'reference') {
+        withheld.push(`${item.id}: ${t.referenceNotice}`);
+        return [];
+      }
       const observation = observations.get(candidate);
       const { stale, pending } = draftState(entry, candidate && (observation || {}), sessionId);
       return [{ itemId: item.id, ...(!stale && !pending ? scope : {}), title: item.title || item.id, group: item.group || null, candidateId: entry.candidateId, digest: entry.reviewDigest || null,

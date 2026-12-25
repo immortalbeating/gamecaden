@@ -41,6 +41,9 @@ const homeWords = {
     playRound: 'Play this build', reviewRound: 'Review this round', reviewItems: 'Review this round', roundDetails: 'Delivery details',
     chooseReview: 'Choose a review', currentRound: 'Current round', scopeEmpty: 'System outcomes have not been recorded.',
     invalidRecords: 'Records omitted', fieldLimit: 'More issues in the original', waitFeedback: 'Awaiting feedback',
+    deliveredWork:'Implemented', checkedWork:'Technical checks passed', acceptedWork:'User confirmed', adoptedWork:'In use',
+    requestTotal:'Explicit requests', scopeMissing:'No requests are marked. The number awaiting review is unknown.',
+    untyped:'Without a request type', referenceItems:'Read-only items', requestHelp:'Includes questions. Check replies in Review.',
     parallel:'Several active directions. No single priority has been selected.',
     inspectSources:'Registered sources', missingCatalog:'To preview versions, register a review manifest. The number of materials is unknown.',
     noObjective: 'No confirmed current goal.', sourceOnly: 'Original documents are available. Structured coverage is partial.',
@@ -89,6 +92,9 @@ const homeWords = {
     playRound: '启动试玩', reviewRound: '审阅本轮素材', reviewItems: '审阅本轮', roundDetails: '交付详情',
     chooseReview: '选择审阅轮次', currentRound: '本轮', scopeEmpty: '暂无已登记的系统成果。',
     invalidRecords: '未载入的记录', fieldLimit: '其余问题请核对原文', waitFeedback: '待反馈',
+    deliveredWork:'已实现', checkedWork:'技术检查通过', acceptedWork:'用户已确认', adoptedWork:'已采用',
+    requestTotal:'明确请求', scopeMissing:'本轮未标注审阅请求，待审数量未知。',
+    untyped:'未分类', referenceItems:'只读条目', requestHelp:'含问题，请到审阅器查看答复情况。',
     parallel:'存在并行方向，尚未指定唯一重点。', inspectSources:'已登记资料',
     missingCatalog:'登记审阅清单后可预览版本。目前无法从台账推算素材数量。',
     noObjective: '尚无可确认的当前目标。', sourceOnly: '原文可查，部分资料未做结构化解析。',
@@ -1051,6 +1057,25 @@ function homeItem(parent, title, body, source, state = '', gap = '', plan = '') 
 function awaitingFeedback(row) {
   return ['task','epic'].includes(row.kind) && row.status === 'active' && row.meta?.extensions?.awaiting_feedback === true;
 }
+// Independent claims in the original record never change its lifecycle.
+function progressNote(row) {
+  const progress=row.meta?.extensions?.gamecaden?.progress;
+  if (!progress || typeof progress!=='object' || Array.isArray(progress)) return null;
+  const tags=Object.entries({implemented:'deliveredWork',checked:'checkedWork',accepted:'acceptedWork',adopted:'adoptedWork'})
+    .filter(([key])=>progress[key]===true).map(([,label])=>t(label));
+  return tags.length ? el('small','work-progress',tags.join(' · ')) : null;
+}
+function requestSummary(catalog) {
+  const kinds=catalog?.requestKinds;
+  if (!kinds) return null;
+  const marked=Object.entries(kinds).some(([kind,count])=>kind!=='catalog' && count>0);
+  const parts=marked ? [t('requestTotal')+' '+catalog.requested] : [t('scopeMissing')];
+  if (kinds.reference) parts.push(t('referenceItems')+' '+kinds.reference);
+  if (marked && kinds.catalog) parts.push(t('untyped')+' '+kinds.catalog);
+  const note=el('p','request-summary',parts.join(' · '));
+  if (marked) note.append(el('small','muted',' '+t('requestHelp')));
+  return note;
+}
 function workStatus(row) {
   const key = awaitingFeedback(row) ? 'waitFeedback' : isComplete(row) ? 'closed'
     : isPlanned(row) ? 'later' : row.status === 'cancelled' ? 'cancelled' : isCurrent(row) ? 'unclosed' : '';
@@ -1064,6 +1089,8 @@ function workItems(parent, rows, emptyLabel) {
   for (const row of rows.slice(0, 4)) {
     const title = [row.meta?.id, row.title].filter(Boolean).join('  ');
     homeItem(parent, title, '', row);
+    const progress=progressNote(row);
+    if (progress) parent.lastElementChild.append(progress);
     parent.lastElementChild.append(workStatus(row));
   }
 }
@@ -1203,6 +1230,8 @@ function overview(main) {
     }
     if (reviews.length>1) materials.append(el('p','muted',top.title || top.id));
     materials.append(totals);
+    const status=requestSummary(top.catalog);
+    if (status) materials.append(status);
     right.append(materials);
   }
   cols.append(left);
@@ -1241,6 +1270,8 @@ function workList(main, rows) {
     identity.append(el('small','muted', [t(row.kind),row.meta?.epic].filter(Boolean).join(' · ')));
     const body = el('div','work-body');
     body.append(button(row.title,()=>showSource(row,true),'record-link'));
+    const progress=progressNote(row);
+    if (progress) body.append(progress);
     if (row.excerpt) {
       const note = el('p','',row.excerpt);
       note.prepend(el('small','excerpt-label', t('excerpt')+' · '));
@@ -1442,7 +1473,10 @@ function assetsPage(main) {
       head.append(select);
     } else head.append(el('span','muted',target.catalog.title));
     const region=el('section','catalog',t('catalogLoading'));
-    main.append(head,region);
+    main.append(head);
+    const status=requestSummary(target?.catalog);
+    if (status) main.append(status);
+    main.append(region);
     if (target) {
       catalogTarget = target.catalog.key;
       openCatalog(region,target);

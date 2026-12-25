@@ -75,7 +75,8 @@ class WorkspaceBrowser(unittest.TestCase):
             "### 下一步\n请按 [试航计划](tasks/T-002-feedback.md#acceptance-ab) 复核靠岸。\n"
             "## 历史\n### 下一步\n[旧任务](tasks/T-003-old.md)\n", encoding="utf-8")
         for number, title, status, flags in (
-                ("003", "Previous repair", "active", ""),
+                ("003", "Previous repair", "active",
+                 "extensions:\n  gamecaden:\n    progress: {implemented: true, checked: true, accepted: false}\n"),
                 ("004", "Later release", "planned", ""),
                 ("005", "Pending opinion", "active", "extensions:\n  awaiting_feedback: true\n"),
                 ("006", "Retired idea", "cancelled", "")):
@@ -105,9 +106,28 @@ class WorkspaceBrowser(unittest.TestCase):
             expect(page.locator(".plan-links")).to_contain_text("路线")
             expect(page.locator(".work-list, .criteria-list").first).to_contain_text(text)
             if name == "未结记录":
+                repair = page.locator(".work-row").filter(has_text="Previous repair")
+                expect(repair.locator(".work-progress")).to_have_text("已实现 · 技术检查通过")
+                expect(repair.locator(".work-state")).to_have_attribute("data-state", "unclosed")
                 expect(page.locator(".work-list")).not_to_contain_text("Retired idea")
         page.set_viewport_size({"width": 360, "height": 640})
         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    def test_purpose_and_request_counts_include_questions_but_filter_media(self):
+        from test_workflow_overview_catalog import register_catalog
+        from playwright.sync_api import expect
+        register_catalog(self.root, self.targets, scoped=True)
+        page = self.open_panel(page_name="assets")
+        expect(page.locator(".request-summary")).to_contain_text("Explicit requests 2")
+        expect(page.locator(".request-summary")).to_contain_text("Read-only items 1")
+        page.get_by_label("All purposes").select_option("experience")
+        expect(page.locator(".catalog-item")).to_have_count(1)
+        page.locator(".catalog-item").click()
+        expect(page.locator(".catalog-caption")).to_contain_text("After")
+        page.locator(".catalog-choice").first.click()
+        expect(page.locator(".catalog-options .primary")).to_contain_text("Open reference")
+        page.get_by_text("Back to catalog", exact=False).click()
+        expect(page.get_by_label("All purposes")).to_have_value("experience")
 
     def test_catalog_search_versions_and_exact_review_handoff(self):
         import subprocess

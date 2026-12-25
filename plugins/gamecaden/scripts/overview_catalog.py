@@ -23,13 +23,25 @@ def group_id(item):
     return value if isinstance(value, str) else ""
 
 
+def request_kind(item):
+    if item.get("reviewPolicy") == "reference":
+        return "reference"
+    return item.get("reviewRequest", {}).get("kind", "catalog")
+
+
 def summary(row, review):
     """Only metadata is needed at home. Read no media or source directories."""
     items = [item for item in review.manifest["items"] if item.get("candidates")]
     stamp = review.config.get("toolkit")
+    requests = {}
+    for item in review.manifest["items"]:
+        kind = request_kind(item)
+        requests[kind] = requests.get(kind, 0) + 1
     key = hashlib.sha256(canonical([row["entry"], row["manifest_sha256"], row.get("report")]).encode()).hexdigest()
     return {"key": key, "clientRevision": review.config_sha, "count": len(items), "groups": len({group_id(i) for i in items}),
             "versions": sum(len(i["candidates"]) for i in items),
+            "requestKinds": requests,
+            "requested": sum(requests.get(k, 0) for k in ("decision", "experience", "recheck")),
             "title": text(review.manifest["review"].get("title")) or row["title"],
             "version": text(stamp.get("version"), 60) if isinstance(stamp, dict) else ""}
 
@@ -100,7 +112,8 @@ class Catalog:
         self.selections[key] = Selection(target, review.config_sha, item["id"], candidate["id"], image,
                                          media.get("kind") in ("image", "sprite"))
         info = {"key": key, "id": candidate["id"], "label": text(candidate.get("label")) or candidate["id"],
-                "kind": text(media["kind"], 40), "preview": bool(image)}
+                "kind": text(media["kind"], 40), "preview": bool(image),
+                "reference": request_kind(item) == "reference" or candidate.get("reviewPolicy") == "reference"}
         if info["kind"] == "sprite":
             for field in ("frameWidth", "frameHeight", "frameCount"):
                 value = media.get(field)
@@ -124,7 +137,8 @@ class Catalog:
                          if text(meta.get(k))), "") if isinstance(meta, dict) else ""
             row = {"id": item["id"], "title": text(item.get("title")) or item["id"],
                    "group": group, "groupLabel": labels.get(group) or group, "note": note,
-                   "reference": item.get("reviewPolicy") == "reference", "candidates": []}
+                   "reference": item.get("reviewPolicy") == "reference", "requestKind": request_kind(item),
+                   "candidates": []}
             row["candidates"] = [self._candidate(target, review, item, c) for c in item["candidates"]]
             rows.append(row)
         rows.sort(key=lambda item: order.get(item["group"], len(order)))

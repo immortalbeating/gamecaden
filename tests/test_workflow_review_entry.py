@@ -63,6 +63,33 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertEqual(out['problems'][0]['problems'], ['reference item is read-only'])
             self.assertEqual(json.loads(self.run_cli('diagnose', '--entry', entry).stdout)['items'][0]['policy'], 'reference')
 
+    def test_comparison_version_is_read_only_even_in_mixed_item(self):
+        spec = importlib.util.spec_from_file_location('review_reference_version', SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            entry = root / 'kit'
+            entry.mkdir()
+            (entry / module.CONFIG).write_text(json.dumps({'root': str(root), 'port': 1234}))
+            old = {'id': 'history', 'reviewPolicy': 'reference', 'media': {'kind': 'data'}}
+            new = {'id': 'proposal', 'media': {'kind': 'data'}}
+            item = {'id': 'icon', 'candidates': [old, new]}
+            manifest = {'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'sample'}, 'items': [item]}
+            raw = json.dumps(manifest).encode()
+            (entry / module.MANIFEST).write_bytes(raw)
+            feedback = {'schema': 'gamecaden.review-feedback.v1', 'writtenBack': False,
+                        'manifestSha256': hashlib.sha256(raw).hexdigest(), 'entries': [
+                            {'itemId': 'icon', 'candidateId': 'history', 'decision': 'accept'}]}
+            result = module.validate_feedback(entry, feedback)
+            self.assertEqual(result['eligible'], [])
+            self.assertEqual(result['problems'][0]['problems'], ['comparison candidate is read-only'])
+            self.assertEqual(module.diagnose(entry)['counts']['reviewCandidates'], 1)
+            for policy in ['reference', 'typo', None]:
+                new['reviewPolicy'] = policy
+                with self.subTest(policy=policy), self.assertRaises(ValueError):
+                    module.validate_manifest(manifest)
+
     def test_service_cache_tracks_content_config_and_concurrent_requests(self):
         spec = importlib.util.spec_from_file_location('review_entry_cache', SCRIPT)
         module = importlib.util.module_from_spec(spec)
