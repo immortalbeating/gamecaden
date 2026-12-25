@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.8.0**。原账号地址保留 GitHub 兼容跳转。
+维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.8.10**。原账号地址保留 GitHub 兼容跳转。
 
-**开发预览 0.8.10-dev.1**　可从[现有文档](plugins/gamecaden/panels/overview/README.md#start-with-existing-documents)开始接入。[总览](plugins/gamecaden/panels/overview/README.md#simple-and-full-home-views)和[审阅](plugins/gamecaden/panels/review-kit/README.md#simple-and-full-review)可分别切换简明与完整视图。开发版尚未发布，已有项目入口保留各自的客户端版本。
+**0.8.10 面板更新**　可从[现有文档](plugins/gamecaden/panels/overview/README.md#start-with-existing-documents)开始接入。在[项目总览](plugins/gamecaden/panels/overview/README.md#simple-and-full-home-views)查看下一步、已有成果和指定版本的素材。[审阅](plugins/gamecaden/panels/review-kit/README.md#simple-and-full-review)可独立切换简明与完整视图，保留所选版本和草稿。更新工具包后，已准备的项目客户端需要[单独更新](plugins/gamecaden/shared/delivery.md#review-entry-maintenance)。
 
 **0.8.0 面板更新**　可选[常驻总览与当前审核](plugins/gamecaden/panels/overview/README.md#keep-the-panels-running)，历史轮次按需打开。审核支持[确认、单选、多选、逐项判断和开放意见](plugins/gamecaden/panels/review-kit/README.md#response-modes-and-candidates)。对比候选时保留原选择，长文可定位批注，独立视频可分段预览。参见[五题示例](plugins/gamecaden/examples/v1/response-review/README.md)。
 

@@ -4,10 +4,9 @@
 
 A local-first game development workflow for Codex, Claude Code, and compatible Skill hosts. Continue from existing goals and project records, connecting design, implementation, assets, verification, and closure to their actual sources.
 
-The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.8.0**. The former address remains a GitHub compatibility redirect.
+The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.8.10**. The former address remains a GitHub compatibility redirect.
 
-**Development preview through 0.8.10-dev.1**
-Start with [existing documents](plugins/gamecaden/panels/overview/README.md#start-with-existing-documents). Use the [simple or full overview](plugins/gamecaden/panels/overview/README.md#simple-and-full-home-views) and switch the [review layout](plugins/gamecaden/panels/review-kit/README.md#simple-and-full-review) independently. These changes are unreleased. Existing project entries retain their own client versions.
+**New in 0.8.10.** Start with [existing documents](plugins/gamecaden/panels/overview/README.md#start-with-existing-documents). See what to do next, browse recorded outcomes and open a specific asset version in the [project overview](plugins/gamecaden/panels/overview/README.md#simple-and-full-home-views). Switch between [simple and full review](plugins/gamecaden/panels/review-kit/README.md#simple-and-full-review) with the same selection and draft. [Refresh prepared clients](plugins/gamecaden/shared/delivery.md#review-entry-maintenance) separately after updating the toolkit.
 
 **New in 0.8.0.** [Keep the overview and current review available](plugins/gamecaden/panels/overview/README.md#keep-the-panels-running), open earlier rounds on demand and stop both panels from one entry. [Choose how to answer](plugins/gamecaden/panels/review-kit/README.md#response-modes-and-candidates), compare candidates, comment on paragraphs and preview standalone videos. Try the [five-question example](plugins/gamecaden/examples/v1/response-review/README.md).
 

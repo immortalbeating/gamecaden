@@ -2,58 +2,14 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
-## 0.8.10-dev.1 (unreleased)
+## v0.8.10 — 2026-12-26
 
-- Keep long goals expandable beside the next action. Preserve a prepared selection when changing the view and check its project path again before each read.
-- Include plain text in external collections. Keep unclassified catalog entries distinct from explicit requests and delegated feedback.
-- Give the review stage a neutral graphite background with selectable alternatives, a compact focus toolbar and a wider frame strip on small screens. Bring the selected version back into view when switching layouts.
-- Exercise late comparison responses, mixed project layouts, large catalogs, empty rounds and single-file verification in isolated fixtures.
-
-## 0.8.9-dev.1 (unreleased)
-
-- Add independent simple and full review layouts with one selection, draft and filter state. Show the next requested judgment, navigate a filtered set, and hold a button to inspect another image without retargeting feedback.
-- Supply the prepared view default outside manifest bytes, retain full mode for older and static entries, and keep keyboard and source safeguards in effect.
-
-## 0.8.8-dev.1 (unreleased)
-
-- Choose a simple action-oriented overview or the full project workspace. Preserve existing entry defaults and remember the browser's choice per project.
-- Keep source pages, warnings and review bindings accessible from the short home. Skip header and catalog loading there and avoid enlarging small evidence images.
-
-## 0.8.7-dev.1 (unreleased)
-
-- Reuse previously parsed native records by content revision within a single overview session. Preserve membership checks, live source validation and recovery after a failed refresh.
-- Bound concurrent decodes and image, frame and thumbnail retention. Load nearby versions on demand and recheck the displayed bytes when a cached candidate has changed.
-
-## 0.8.6-dev.1 (unreleased)
-
-- Show separately recorded implementation, technical checks, user confirmation and actual use, without changing the status of the work.
-- Distinguish declared requests from reference items and unclassified material. Filter catalog items by purpose and enforce read-only comparison versions during editing and feedback preflight.
-
-## 0.8.5-dev.1 (unreleased)
-
-- Prepare an overview from selected project documents, Markdown plans and original ledgers. Keep the selection beside its launcher without converting project files or requiring optional tools.
-- Separate raw collections from structured totals. Surface competing goals with their original sources and provide a reading path for partially registered projects.
-
-## 0.8.4-dev.1 (unreleased)
-
-- Tie the illustrated overview to the report or recorded evidence, with a compact option and optional project header. Keep layout preferences separate from review and adoption decisions.
-- Give the overview and review tool consistent navigation and a clearer status hierarchy. Filter mixed work lists by record type.
-- Add a keyboard-accessible canvas focus mode that preserves the selected version and draft. Fit paired images into two rows when that improves narrow-screen comparisons. Frame transparent animation thumbnails independently of the original canvas.
-
-## 0.8.3-dev.1 (unreleased)
-
-- Read project documents with section navigation and follow recorded outcomes to revision-checked text, images and video. Preserve original text and keep HTML passive.
-- Distinguish independent workspaces, active review registrations and retained reports. Separate open bugs, outstanding goal checks and local play feedback. Resume a saved draft only at its exact target and baseline.
-
-## 0.8.2-dev.1 (unreleased)
-
-- Browse registered review materials from Assets, filter groups and media, preview verified local images and open an exact version. Keep adopted ledgers and review counts distinct.
-- Surface prepared review client mismatches. Use decoded sprite dimensions in queue and version thumbnails.
-
-## 0.8.1-dev.1 (unreleased)
-
-- Surface the current phase, next step and explicitly linked work. Separate recorded outcomes, planned work, pending feedback, open records and closure.
-- Keep original plans in reach and distinguish readable external sources from missing or invalid records.
+- Open a project in Simple or Full. New entries start in Simple. Existing entries with no preference keep Full. Choose an illustrated or compact overview independently.
+- Start an overview from selected documents, plans or ledgers. Keep the originals in place. See the current goal, next step, linked work, recorded outcomes and outstanding checks separately, even with parallel plans or partial records.
+- Browse registered materials by group, media type, purpose and version. Open exact evidence and the selected review candidate. Catalog size, explicit requests, implementation, technical checks, approval and use in a game carry separate meanings.
+- Switch review layouts without losing the selected item, filter or draft. Hold to compare images, focus the canvas and follow animation frames on narrow screens. Mark comparison versions as read-only in the manifest.
+- Load nearby thumbnails on demand and limit concurrent decoding and cache sizes. Reuse unchanged native records during a refresh while rechecking source revisions and collection membership.
+- Update the installed toolkit and refresh prepared project clients separately. Keep the original browser profile and local addresses to retain access to existing drafts.
 
 ## v0.8.0 — 2026-12-24
 

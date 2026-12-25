@@ -52,6 +52,12 @@ Keep behavioral checks separate from the automated snapshot tests. Start indepen
 
 In an adopted project, also try a direct project handoff, a chat-only request, an explicit alternative skill, a status question and a named stale transfer. Verify output location, original record ownership, absence of duplicate exports, and no execution on a read-only request. See [project handoff](../plugins/gamecaden/skills/flow/references/handoff.md).
 
+## 0.8.10 development validation — 2026-12-25
+
+On the final 0.8.10-dev.1 source snapshot, Windows with Python 3.14.5 passed 383 of 385 core cases and 69 of 70 distribution cases. Linux with Python 3.12.3 passed 378 of 385 core cases and 69 of 70 distribution cases. Each platform covered the other platform's skips. Both passed all 38 JavaScript tests under Node.js 24.16.0 and the independent build comparison. The Windows Chromium suite passed all 144 cases without skips.
+
+Coverage includes separate source registrations, parallel goals, held comparisons, draft continuity, streaming checks and an isolated 1,200-item catalog with 500 versions for one item. See the [panel checks](#panel-compatibility-and-loading-checks) for reproduction. The release commit has separate CI results. Project adoption and human acceptance require their own evidence.
+
 ## 0.8.0 release validation — 2026-12-24
 
 With Python 3.12.3 and Node.js 24.16.0 in an isolated Linux checkout, `python -B -X utf8 scripts/check.py --suite all` passed the contracts, 349 of 356 core cases, 69 of 70 distribution cases, all 37 JavaScript cases and the independent build comparison. All eight Windows-only cases and three overview graph checks passed separately on Windows with Python 3.14.5. The Windows Chromium run of `python -B -X utf8 scripts/check.py --suite panels` passed all 111 cases without skips.

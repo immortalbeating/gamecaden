@@ -1,21 +1,21 @@
 {
-  "digest": "f0e5129e60dbbe915ece4749c8c8bbc5a662f8e2199cd23379d06a64aeda83fd",
+  "digest": "c0a68ece2f82fb849c1dd3e98f0a10790b8e6b46cb176e96dc6e16cc34d33df8",
   "files": {
     ".claude-plugin/plugin.json": {
-      "sha256": "778f0ecc0aa4417c58e791778bdc0a4defb1578162d771f57755c351be80b994",
-      "size": 335
+      "sha256": "e13be22db12167bbbe9a9fc449fe923d0d8244bf993aeb36431ae2e7529f3b6f",
+      "size": 329
     },
     ".codex-plugin/assets/gamecaden-icon.png": {
       "sha256": "9d67e49be31e95fe8330bde59a02aa2462d3d088f8c74bb7bdaf695bdb2f0ddf",
       "size": 1392298
     },
     ".codex-plugin/plugin.json": {
-      "sha256": "a86ae479a389a14514e6ee421f39fc5c71bf02898e5a372130b09e4bb724d4e8",
-      "size": 549
+      "sha256": "d7b6b48177a91f4592374a3c907d925c15c1fcd539d790d836c2c04a5d18603e",
+      "size": 543
     },
     "INSTALL.md": {
-      "sha256": "3b36a7720d74b75dcebee8251ecdefad3f82d24f4befeaa8ef2ef51c1fa78838",
-      "size": 15622
+      "sha256": "fcf733f021fa39269a5ae201755d69238177d1a549ae3a19938af08ec4e8daff",
+      "size": 15624
     },
     "LICENSE": {
       "sha256": "487a41972c5305e2a9c34cc0f70f706c50269952b80c2a05e88b58892eed22df",
@@ -434,8 +434,8 @@
       "size": 25711
     },
     "plugin.json": {
-      "sha256": "c3a251b6914a77d707140e7c9982003db1a5622034b9d09efa9750935c82ee6d",
-      "size": 347
+      "sha256": "c19b99bdea112870877bea173c54c7fa9c0e38d5d28965d5e69d74e7122f699b",
+      "size": 341
     },
     "profiles/README.md": {
       "sha256": "da97efd8a18d1edc63b94aba982bfae3c18069a6bd6ee2a4b586508f893fbcae",
@@ -932,5 +932,5 @@
   },
   "format_version": 1,
   "name": "gamecaden",
-  "version": "0.8.10-dev.1"
+  "version": "0.8.10"
 }
