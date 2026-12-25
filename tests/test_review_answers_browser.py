@@ -207,6 +207,7 @@ class ReviewAnswersBrowser(unittest.TestCase):
         self.assertEqual(fresh.locator('.review-counts b').all_inner_texts(), ['4', '2', '4', '0'])
         self.assertEqual(fresh.locator('.progress .count').inner_text(), '0/6')
         self.assertEqual(fresh.locator('[data-qr-choice]:checked').count(), 0)
+        fresh.locator('[data-level=full]').click()
         fresh.locator('[data-value=answered]').click()
         self.assertEqual(fresh.locator('.queue-count').inner_text(), '2 / 6')
         fresh.locator('[data-value=open]').click()

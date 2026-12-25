@@ -101,6 +101,23 @@ class DocumentBrowser(ReviewBrowserFixture):
         self.assertEqual(self.page.locator('video').count(),0)
         self.page.evaluate('window.release()')
 
+    def test_simple_single_stream_has_a_visible_verification_action(self):
+        from playwright.sync_api import expect
+        from test_review_browser import ReviewBrowserFixture as ManifestFixture
+        self.silent_video()
+        ManifestFixture.manifest(self, {'kind': 'video', 'url': 'large.webm', 'stream': True,
+            'sha256': hashlib.sha256((self.root / 'large.webm').read_bytes()).hexdigest()})
+        page = self.page
+        page.set_default_timeout(8000)
+        page.goto(self.origin)
+        page.locator('[data-level=simple]').click()
+        checks = page.locator('[data-quick=checks]')
+        expect(checks).to_have_text('Verify full file')
+        expect(page.locator('[data-decision=accept]')).to_be_disabled()
+        checks.click()
+        expect(page.locator('[data-decision=accept]')).to_be_enabled()
+        expect(checks).to_be_hidden()
+
     def test_professional_stream_seeks_and_releases(self):
         self.silent_video()
         self.page.goto(self.origin)

@@ -3,6 +3,10 @@ const tables = {
   'zh-CN': {
     clientMismatch: '总览与审阅客户端构建不同。请核对客户端更新后再切换轮次。', overviewLabel: '总览', clientLabel: '审阅',
     roundsLabel: '审阅轮次', roundHere: '当前页', roundCurrent: '本轮', roundOpen: '打开', roundSingle: '仅登记了一个审阅轮次', roundOpening: '正在打开…', roundFailed: '无法打开审阅轮次，请重试。', roundBlocked: '新标签未打开，请使用链接：', roundLink: '打开所选轮次',
+    level:'审阅视图', simple:'简明', full:'完整', prevItem:'上一项', nextItem:'下一项', currentItem:'当前条目',
+    holdReference:'按住看对照', checkingReference:'正在读取对照…', comparisonOnly:'仅对照', leavePreview:'松开回到当前版本',
+    chooseCandidate:'查看版本', checkFailed:'校验异常', sourceIssue:'来源需核对', lookOnly:'只读', moreTools:'完整工具',
+    viewTemporary:'无法保存视图偏好，本次切换仅在当前页面有效。', filterActive:'沿用筛选', noRequest:'目录浏览',
     filterReference: '资料', referenceNotice: '资料条目仅供查阅，不计入审阅或反馈。', sourceWarning: '候选来源路径或 SHA-256 缺失或格式无效；反馈无法通过来源预检。可继续预览和导出草稿。',
     cycleTypes: { initial: '首次审核', revision: '返修复审', extension: '延伸审核', consolidated: '集中补审' },
     priorOpinion: '上次意见摘要', cycleChange: '本次变化', cycleFocus: '这次请看', priorItem: '原条目', viewPrevious: '查看原条目',
@@ -93,6 +97,10 @@ const tables = {
   en: {
     clientMismatch: 'Overview and review builds differ. Check the prepared client before switching rounds.', overviewLabel: 'Overview', clientLabel: 'Review',
     roundsLabel: 'Review round', roundHere: 'This page', roundCurrent: 'Current round', roundOpen: 'Open', roundSingle: 'Only one review round is registered', roundOpening: 'Opening…', roundFailed: 'Could not open the review round. Try again.', roundBlocked: 'The new tab did not open. Use this link:', roundLink: 'Open selected round',
+    level:'Review view', simple:'Simple', full:'Full', prevItem:'Previous item', nextItem:'Next item', currentItem:'Current item',
+    holdReference:'Hold to compare', checkingReference:'Loading comparison…', comparisonOnly:'Reference only', leavePreview:'Release to return',
+    chooseCandidate:'View version', checkFailed:'Check failed', sourceIssue:'Check source', lookOnly:'Read-only', moreTools:'Full tools',
+    viewTemporary:'View preference unavailable. This change applies to this tab only.', filterActive:'Filtered', noRequest:'Catalog',
     filterReference: 'References', referenceNotice: 'Reference item: read-only and excluded from review feedback.', sourceWarning: 'Candidate source path or SHA-256 is missing or malformed; feedback cannot pass source preflight. Preview and draft export remain available.',
     cycleTypes: { initial: 'First review', revision: 'Review a revision', extension: 'Follow-up decision', consolidated: 'Consolidated review' },
     priorOpinion: 'Prior feedback summary', cycleChange: 'What changed', cycleFocus: 'Check this time', priorItem: 'Prior item', viewPrevious: 'View prior item',

@@ -196,6 +196,15 @@ class ReviewEntryTest(unittest.TestCase):
             self.run_cli('prepare', '--root', root, '--manifest', manifest_file, '--platform', 'posix')
             prepared = json.loads((root / 'deliveries/entries/review/review-manifest.json').read_text(encoding='utf-8'))
             self.assertEqual(prepared['review']['entry'], {'item': 'current', 'candidate': 'new'})
+            config = root / 'deliveries/entries/review/review-entry.json'
+            original = json.loads(config.read_bytes())
+            self.assertEqual(original.pop('defaultView'), 'simple')
+            config.write_text(json.dumps(original), encoding='utf-8')
+            self.run_cli('prepare', '--root', root, '--manifest', manifest_file, '--platform', 'posix')
+            self.assertEqual(json.loads(config.read_bytes())['defaultView'], 'full')
+            self.run_cli('prepare', '--root', root, '--manifest', manifest_file, '--platform', 'posix', '--view', 'simple')
+            self.assertEqual(json.loads(config.read_bytes())['defaultView'], 'simple')
+            self.assertEqual(json.loads((config.parent / 'review-manifest.json').read_bytes()), prepared)
             value['items'][1]['refs'] = [{'label': 'Open', 'url': 'https://example.org/game', 'primary': True}]
             manifest_file.write_text(json.dumps(value))
             self.run_cli('prepare', '--root', root, '--manifest', manifest_file, '--platform', 'posix')
@@ -403,6 +412,10 @@ class ReviewEntryTest(unittest.TestCase):
             finally:
                 config.write_bytes(active)
             self.assertEqual(urllib.request.urlopen(base + '/favicon.ico').status, 204)
+            with urllib.request.urlopen(base + '/deliveries/entries/review/review-manifest.json') as response:
+                self.assertEqual(response.headers.get('X-Gamecaden-View'), 'simple')
+                self.assertRegex(response.headers.get('X-Gamecaden-Project'), r'^[a-f0-9]{64}$')
+                self.assertEqual(response.read(), (entry/'review-manifest.json').read_bytes())
             self.assertEqual(urllib.request.urlopen(base + '/a.png').read(), b'first')
             self.assertEqual(urllib.request.urlopen(base + '/a.png?v=one').read(), b'first')
             for path in ('/secret.txt', '/deliveries/entries/review/review-entry.json', '/deliveries/entries/review/review_entry.py'):

@@ -348,6 +348,8 @@ def read_config(entry, expected=None):
     if expected is not None and sha != expected:
         raise ValueError('the prepared review configuration changed')
     config = json.loads(raw)
+    if config.get('defaultView', 'full') not in ('simple', 'full'):
+        raise ValueError('Invalid review view preference')
     root = Path(config['root']).resolve()
     if inside(root, entry) != entry.resolve():
         raise ValueError('invalid entry')
@@ -493,6 +495,10 @@ def prepare(args):
                         or previous.get('manifestSourceSha256') != (digest(source_manifest_bytes) if manifest else None)):
                     raise ValueError('This review has submitted feedback. Prepare changed content in a new round.')
                 read_receipt(entry, root, previous)
+        previous_view = prior.get('defaultView', 'full') if snapshot is not None else 'simple'
+        default_view = getattr(args, 'view', None) or previous_view
+        if default_view not in ('simple', 'full'):
+            raise ValueError('Invalid initial review view')
         if report and report_receipt_path(root, report).exists():
             read_receipt(entry, root, {'report': report.relative_to(root).as_posix(), 'reportSha256': digest(report_bytes),
                                        'manifestSha256': digest(prepared), 'review': manifest_data['review']})
@@ -525,6 +531,7 @@ def prepare(args):
         identity = digest((str(root) + '\n' + str(entry)).encode())
         port = args.port or (20000 + int(identity[:8], 16) % 30000)
         config = {'version': 1, 'root': str(root), 'entry': str(entry), 'python': sys.executable, 'port': port, 'idleSeconds': args.idle_seconds, 'kitFiles': [p.relative_to(kit).as_posix() for p in kit.rglob('*') if p.is_file() and p.name != 'README.md']}
+        config['defaultView'] = default_view
         if stamp:
             config['toolkit'] = stamp
         if (snapshot is not None and isinstance(prior.get('reviewGuide'), dict)
@@ -1116,6 +1123,10 @@ def serve(entry, expected=None):
                     self.send_header('Content-Length', str(end - start + 1))
                     self.send_header('Cache-Control', 'no-store')
                     self.send_header('X-Content-Type-Options', 'nosniff')
+                    if target == entry / MANIFEST:
+                        # Presentation hints never enter manifest bytes, URLs or feedback identities.
+                        self.send_header('X-Gamecaden-View', current.get('defaultView', 'full'))
+                        self.send_header('X-Gamecaden-Project', digest(os.path.normcase(str(root)).encode()))
                     try:
                         self.end_headers()
                         remaining = end - start + 1
@@ -1904,6 +1915,7 @@ def main():
     refresh.add_argument('--from-package', required=True)
     refresh.add_argument('--apply', action='store_true')
     prep = subs.add_parser('prepare')
+    prep.add_argument('--view', choices=('simple','full'), help='Initial review view when the browser has no preference')
     prep.add_argument('--root', required=True); prep.add_argument('--entry', default='deliveries/entries/review'); prep.add_argument('--manifest'); prep.add_argument('--report'); prep.add_argument('--scope'); prep.add_argument('--round'); prep.add_argument('--baseline'); prep.add_argument('--language')
     prep.add_argument('--platform', choices=['windows', 'posix'], default='windows' if os.name == 'nt' else 'posix')
     prep.add_argument('--port', type=int); prep.add_argument('--idle-seconds', type=int, default=900)

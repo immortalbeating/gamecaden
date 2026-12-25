@@ -9,6 +9,7 @@ import { reviewDigest, draftState } from './review-identity.mjs';
 import { renderQuestion } from './question-materials.mjs';
 import { renderResponse, responseSummary, responseProblem } from './question-response.mjs';
 import { batchChoices } from './review-batch.mjs';
+import { reviewViews } from './review-views.mjs';
 import { createQueue, validateRequest, requestKind, sameBatch } from './review-queue.mjs';
 
 const SCHEMA = 'gamecaden.review-manifest.v1';
@@ -56,7 +57,10 @@ async function readManifest() {
   if (url.origin !== location.origin) throw new Error('The manifest must be served from the same origin as this page.');
   const response = await fetch(url, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${url.pathname}`);
-  return { text: await response.text(), base: url.href };
+  const project=response.headers.get('X-Gamecaden-Project');
+  const settings=/^[a-f0-9]{64}$/.test(project || '') ?
+    {project,view:response.headers.get('X-Gamecaden-View')} : null;
+  return { text: await response.text(), base: url.href, settings };
 }
 
 function normalize(manifest, base) {
@@ -187,10 +191,11 @@ async function contentDigests(model) {
 async function main() {
   let t = stringsFor(document.documentElement.lang);
   boot(t.loading);
-  let model, manifestSha;
+  let model, manifestSha, settings;
   const expectedManifest = new URLSearchParams(location.search).get('manifestSha256');
   try {
-    const { text, base } = await readManifest();
+    const {text,base,settings:initial}=await readManifest();
+    settings=initial;
     manifestSha = await sha256Hex(new TextEncoder().encode(text));
     if (expectedManifest !== null && expectedManifest !== manifestSha) {
       throw new Error('This link refers to a different review manifest. Reopen it from the corresponding delivery.');
@@ -204,7 +209,7 @@ async function main() {
   t = stringsFor(model.review.language);
   document.documentElement.lang = model.review.language || 'en';
   document.title = model.review.title || 'Review';
-  startApp(model, t, manifestSha, expectedManifest !== null);
+  startApp(model, t, manifestSha, expectedManifest !== null, settings);
 }
 
 // Background checks and thumbnail loads may finish between pointerdown and click, or
@@ -263,7 +268,7 @@ function syncChildren(parent, next) {
   }
 }
 
-function startApp(model, t, manifestSha, boundLink) {
+function startApp(model, t, manifestSha, boundLink, settings) {
   const { review, items } = model;
   const language = document.documentElement.lang;
   const copy = language.startsWith('zh')
@@ -320,6 +325,11 @@ function startApp(model, t, manifestSha, boundLink) {
       <span class="spacer"></span>
       <span class="progress"><span>${esc(queue.scoped ? t.requestProgress : t.catalogProgress)}</span><span class="bar"><span></span></span><span class="mono count"></span></span>
       <span class="draft-state"><span class="dot"></span><span class="label"></span></span>
+      <div class="seg review-view" role="group" aria-label="${esc(t.level)}">
+        <button type="button" data-level="simple">${esc(t.simple)}</button>
+        <button type="button" data-level="full">${esc(t.full)}</button>
+      </div>
+      <span class="view-storage" role="status"></span>
       <button type="button" class="btn focus-toggle" data-act="focus" hidden aria-keyshortcuts="Shift+F" aria-pressed="false" title="${esc(t.focusHint)}">${esc(t.focusView)}</button>
       <button type="button" class="icon-btn" data-act="context" title="${esc(t.contextButton)}">${icon('info')}</button>
       <button type="button" class="icon-btn mono" data-act="help" title="${esc(t.shortcuts)}">?</button>
@@ -333,6 +343,20 @@ function startApp(model, t, manifestSha, boundLink) {
       <span class="round-switch-status" role="status"></span>
     </section>
     <div class="body">
+      <section class="quick-nav" hidden>
+        <div class="quick-steps">
+          <button type="button" data-quick="previous" class="btn" aria-label="${esc(t.prevItem)}" title="${esc(t.prevItem)}">‹</button>
+          <span class="quick-position mono"></span>
+          <button type="button" data-quick="next" class="btn" aria-label="${esc(t.nextItem)}" title="${esc(t.nextItem)}">›</button>
+          <select class="field" data-quick="items" aria-label="${esc(t.currentItem)}"></select>
+        </div>
+        <span class="view-brief"></span>
+        <div class="quick-versions">
+          <select class="field" data-quick="versions" aria-label="${esc(t.chooseCandidate)}"></select>
+          <button type="button" class="link-btn quick-check" data-quick="checks" aria-expanded="false" hidden></button>
+          <button type="button" class="btn" data-quick="hold" aria-pressed="false" hidden>${esc(t.holdReference)}</button>
+        </div>
+      </section>
       <aside class="queue">
         <button type="button" class="queue-toggle" aria-expanded="false" aria-controls="queue-content"><span>${esc(document.documentElement.lang.startsWith('zh') ? '审阅队列' : 'Review queue')} ▾</span><span class="queue-current"></span></button>
         <div id="queue-content" class="queue-content">
@@ -361,6 +385,7 @@ function startApp(model, t, manifestSha, boundLink) {
           <div class="stage-badge mono" hidden></div>
           <div class="comparison-labels" hidden></div>
           <div class="stage-message" hidden></div>
+          <div class="reference-preview" role="status" hidden></div>
         </div>
         <div class="timeline" hidden></div>
         <div class="versions" hidden></div>
@@ -420,6 +445,7 @@ function startApp(model, t, manifestSha, boundLink) {
     focusControl.textContent = on ? t.exitFocus : t.focusView;
     updateFocusTitle();
     if (ui.current) renderViewbar();
+    views.sync();
   }
 
   const viewer = createViewer(stage, {
@@ -677,7 +703,7 @@ function startApp(model, t, manifestSha, boundLink) {
     return verification;
   }
   function canEdit(item) {
-    if (readOnlySelection(item)) return false;
+    if (readOnlySelection(item) || views.peeking) return false;
     if (item.question) return matches(item);
     const verification = verificationFor(item);
     return Boolean(verification && verification.state !== 'failed' && matches(item));
@@ -809,10 +835,11 @@ function startApp(model, t, manifestSha, boundLink) {
 
   let paintQueued = false;
   function paintRows() {
-    if (paintQueued) return;
+    if (paintQueued || views.simple) return;
     paintQueued = true;
     requestAnimationFrame(() => {
       paintQueued = false;
+      if (views.simple) return;
       const queueFocused = list.contains(document.activeElement);
       const top = list.scrollTop - 200, bottom = list.scrollTop + list.clientHeight + 200;
       startThumbs('rows');
@@ -848,6 +875,7 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   function move(delta) {
+    if (views.simple) return views.step(delta);
     const visible = ui.rows.filter(r => r.type === 'item').map(r => r.item);
     if (!visible.length) return;
     const at = visible.indexOf(ui.current);
@@ -969,6 +997,7 @@ function startApp(model, t, manifestSha, boundLink) {
 
   let disposeQuestion = null;
   function renderStage() {
+    views.release();
     host._reviewImages = null;
     disposeQuestion?.();
     disposeQuestion = null;
@@ -1240,7 +1269,7 @@ function startApp(model, t, manifestSha, boundLink) {
   window.addEventListener('resize', () => { if (ui.current) renderVersions(); });
   function renderVersions() {
     const item = ui.current;
-    versions.hidden = item.candidates.length < 2;
+    versions.hidden = views.simple || item.candidates.length < 2;
     startThumbs('versions');
     if (versions.hidden) { finishThumbs(); return; }
     const changedOwner = versionOwner !== item;
@@ -1422,6 +1451,7 @@ function startApp(model, t, manifestSha, boundLink) {
   }
 
   function renderInspector() {
+    views.sync();
     const item = ui.current, candidate = candidateOf(item);
     if (item.question) return renderQuestionInspector(item);
     const media = candidate.media;
@@ -1509,6 +1539,7 @@ function startApp(model, t, manifestSha, boundLink) {
 
   function renderTopbar() {
     if (!inspector.isConnected) return;
+    if (views.simple && ui.current) views.sync();
     const subjects = queue.scoped ? queue.active : reviewable;
     const catalogOnly = !queue.scoped && items.length > 30;
     $('.progress .bar', app).hidden = catalogOnly || !subjects.length;
@@ -2026,6 +2057,7 @@ function startApp(model, t, manifestSha, boundLink) {
     }
     // The decision and undo actions belong to the visible inspector.
     if (focusLayout && ['a','e','x','u'].includes(key)) return;
+    if (views.simple && ['g','r','c'].includes(key)) return;
     const kind = item && !reading(item) ? candidateOf(item)?.media.kind : null;
     const act = {
       arrowdown: () => move(1), j: () => move(1), arrowup: () => move(-1), k: () => move(-1),
@@ -2432,6 +2464,45 @@ function startApp(model, t, manifestSha, boundLink) {
     } catch { /* Static kits have no round registry. */ }
   }
 
+  let savedView=null;
+  const views=reviewViews({app,t,model,settings,ui,queue,matches,select,previewCandidate,candidateOf,verificationFor,sourceValid,
+    verifyLabel:copy.verify, verifyCurrent:()=>{if (ui.current) void runChecks(ui.current,true);},
+    viewer,
+    onToggle(simple,applyLayout) {
+      if (ui.annotating) setAnnotating(false);
+      const pane=$('.inspector',app), body=$('.body',app);
+      if (simple) {
+        const {channel,grid,bounds,pivot,onion,token}=viewer.get();
+        savedView={item:ui.current, candidate:ui.current && candidateOf(ui.current),token,
+          overlays:{channel,grid,bounds,pivot,onion,compare:ui.compare},
+          scroll:list.scrollTop,pane:pane.scrollTop,versions:versions.scrollLeft};
+        ui.compare='off';
+        viewer.set({channel:'normal',grid:false,bounds:false,pivot:false,onion:false,compare:'off'});
+        startThumbs('rows'); finishThumbs();
+        startThumbs('versions'); finishThumbs();
+        spacerBox.replaceChildren();
+      } else if (savedView?.item && savedView.item===ui.current && savedView.candidate===candidateOf(ui.current) &&
+                 savedView.token===viewer.get().token) {
+        ui.compare=savedView.overlays.compare;
+        viewer.set(savedView.overlays);
+      } else viewer.set({pivot:true});
+      applyLayout();
+      body.scrollTop=0;
+      if (ui.current) {
+        renderVersions(); renderViewbar();
+        if (!simple) {
+          if (savedView?.item===ui.current) {
+            list.scrollTop=savedView.scroll;
+            pane.scrollTop=savedView.pane;
+            versions.scrollLeft=savedView.versions;
+          } else { reveal(ui.current); pane.scrollTop=0; }
+          paintRows();
+        } else pane.scrollTop=0;
+      }
+    }
+  });
+
+  if (views.simple) viewer.set({pivot:false});
   // ---------- start ----------
   void (async () => {
     if (await probeService()) { await Promise.all([loadRounds(), refreshReceiver(true)]); scheduleServiceProbe(); }
@@ -2474,7 +2545,7 @@ function startApp(model, t, manifestSha, boundLink) {
     }
     if (index >= 0) ui.candidate.set(declared.id, index);
   }
-  const first = linked.item || declared || queue.ordered[0];
+  const first = linked.item || declared || (views.simple && queue.active[0]) || queue.ordered[0];
   if (first) select(first);
   else {
     inspector.innerHTML = `<div class="empty">${esc(t.noItems)}</div>

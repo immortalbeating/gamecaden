@@ -208,20 +208,20 @@ export function createViewer(host, hooks = {}) {
       w, h, slotW, slotH, columns, stacked, z: state.zoom };
   }
 
-  function drawBackground(cw, ch) {
+  function drawBackground(cw, ch, painter=ctx) {
     if (state.bg === 'image' && state.backdrop) {
       const b = state.backdrop, k = Math.max(cw / b.width, ch / b.height);
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(b, (cw - b.width * k) / 2, (ch - b.height * k) / 2, b.width * k, b.height * k);
+      painter.imageSmoothingEnabled = true;
+      painter.drawImage(b, (cw - b.width * k) / 2, (ch - b.height * k) / 2, b.width * k, b.height * k);
     } else if (state.bg === 'checker') {
       const size = 8;
       for (let y = 0; y < ch; y += size) for (let x = 0; x < cw; x += size) {
-        ctx.fillStyle = ((x + y) / size) % 2 ? '#5a5a5a' : '#7a7a7a';
-        ctx.fillRect(x, y, size, size);
+        painter.fillStyle = ((x + y) / size) % 2 ? '#5a5a5a' : '#7a7a7a';
+        painter.fillRect(x, y, size, size);
       }
     } else {
-      ctx.fillStyle = BACKGROUNDS[state.bg] || BACKGROUNDS.neutral;
-      ctx.fillRect(0, 0, cw, ch);
+      painter.fillStyle = BACKGROUNDS[state.bg] || BACKGROUNDS.neutral;
+      painter.fillRect(0, 0, cw, ch);
     }
   }
 
@@ -464,6 +464,20 @@ export function createViewer(host, hooks = {}) {
     },
     set(options) { Object.assign(state, options); dirty = true; },
     get: () => state,
+    // A momentary comparison shares the live background, pan, device scale
+    // and zoom. Never replace the verified candidate or its annotation plane.
+    drawReference(target, bitmap, x, y, width, height) {
+      if (!ready()) throw Error('The current view is not ready');
+      const box=layout(), dpr=window.devicePixelRatio || 1;
+      target.width=Math.round(canvas.clientWidth*dpr);
+      target.height=Math.round(canvas.clientHeight*dpr);
+      const painter=target.getContext('2d');
+      painter.setTransform(dpr,0,0,dpr,0,0);
+      drawBackground(canvas.clientWidth,canvas.clientHeight,painter);
+      painter.imageSmoothingEnabled=false;
+      painter.drawImage(bitmap,x,y,width,height,
+        box.x+(box.w-width)*box.z/2,box.y+(box.h-height)*box.z/2,width*box.z,height*box.z);
+    },
     annotations(list, frames) { state.annotations = list; if (frames) state.computedFrames = frames; dirty = true; },
     highlight(index) {
       state.highlight = index;

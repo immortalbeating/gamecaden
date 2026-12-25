@@ -51,6 +51,14 @@ Keep previous review targets in the same declaration when adding a round. The se
 
 On continuation use `feedback --root <project> --report <report> --pending`. After updating the owning work, use `resolve --root <project> --report <report> --submission <id> --item <id> --result <outcome> --revision <receipt-revision>`, with `--work <work-reference>` when applicable. Use `@general` for the round note. Both commands run through the same review helper.
 
+## Simple and full review
+
+Newly prepared entries open in **Simple** by default. Existing entries and static copies without a default keep **Full**. Select the initial preference with `prepare --view simple` or `prepare --view full`. The prepared service associates the preference with the project using response headers. A static kit scopes it to the current review and page. Browser settings stay separate from manifests, answers and tool bindings.
+
+Simple opens the selected material without fetching queue or version-strip thumbnails. Use the item picker, previous and next controls, version selector and the same response fields as in Full. Existing links and the declared opening selection still take precedence. A new unlinked simple session starts at the first explicit request when one exists. Counts beside the arrows indicate position within the current filter. Read-only items stay available. The complete queue, detailed checks, group actions and display aids remain available in Full. The two views preserve the selection, filters, draft and loaded stage.
+
+Hold **Compare** on a supported image or sprite to inspect a temporary reference. Release the pointer, Space or Enter, or press Escape, to return. The preview labels its own version and does not change the opinion target. A reference with a mismatched declared digest cannot be previewed this way. Focus mode retains the current review guidance but leaves decision shortcuts inactive.
+
 ## Comparison versions
 
 In a media item with both current and historical versions, set `reviewPolicy: "reference"` on a comparison-only **candidate**. The first editable version is the default unless a link or an entry chooses another version. A comparison can be inspected but cannot receive a decision, annotation or submitted feedback. Switching to it leaves a draft on the original candidate intact. Mark the entire item read-only if all versions are references. Question choices still use the question's response contract; candidate policies are not supported on a question.

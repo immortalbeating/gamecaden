@@ -68,6 +68,7 @@ class ReviewQueue(ReviewBrowserFixture):
         page.locator('[data-act=defer]').click()
         self.choose('C')
         page.locator('[data-act=note]').fill('Keep this observation')
+        page.locator('[data-level=full]').click()
         page.locator('[data-act=search]').fill('Change')
         self.open_batch()
         self.assertEqual(self.dialog.locator('[data-choice]').count(), 2)
