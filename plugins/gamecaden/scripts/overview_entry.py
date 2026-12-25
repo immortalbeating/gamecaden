@@ -158,22 +158,33 @@ def prepare(args):
     checked(args.platform == CURRENT_PLATFORM, "Prepare the entry on its target platform.")
     root = Path(args.root).resolve(strict=True)
     entry_rel = relative_path(root, args.entry)
-    delivery_rel = relative_path(root, args.delivery_root)
     entry = project_path(root, entry_rel)
     checked(entry != root, "Choose a dedicated project entry directory.")
     package = PANEL.parents[1]
     stamp = project_tools.prepare_identity(root, package, "overview")
     checked(not entry.is_relative_to(package), "Prepare the launcher in the adopted project, outside the toolkit package.")
     checked(all((PANEL / file).is_file() for file, _ in STATIC.values()), "The installed package is missing the overview UI.")
+    config_file = project_path(root, entry_rel + "/" + CONFIG)
+    config_rev = file_revision(config_file)
+    previous = {}
+    if config_rev is not None:
+        previous = json_load(bounded_bytes(config_file, 65536).decode("utf-8"))
+        checked(isinstance(previous, dict) and previous.get("schema") == ENTRY_SCHEMA and previous.get("entry") == entry_rel
+                and previous.get("root") == str(root), "The destination contains an unrelated configuration.")
     selection = selected_mapping(args, root, entry)
+    view_only = bool(getattr(args, "view", None) and not selection and not args.workspace)
+    delivery_rel = relative_path(root, args.delivery_root or previous.get("delivery_root", "deliveries"))
     workspace_rel = (entry_rel + "/overview-sources.yaml" if selection else
-                     relative_path(root, args.workspace or "game-workflow/workspace.yaml"))
+                     relative_path(root, args.workspace or previous.get("workspace", "game-workflow/workspace.yaml")))
     mapping = project_path(root, workspace_rel)
     if not selection:
-        sources = OverviewSources(mapping, project_path(root, delivery_rel))
-        checked(sources.root == root, "The workspace belongs to another project.")
-    target_rel = relative_path(root, args.targets) if args.targets else None
+        OverviewSources(mapping, project_path(root, delivery_rel), project_root=root)
+    target = args.targets or (previous.get("targets") if view_only else None)
+    target_rel = relative_path(root, target) if target else None
     raw = bounded_bytes(project_path(root, target_rel)) if target_rel else None
+    if view_only and previous and not args.targets:
+        checked((revision(raw) if raw is not None else None) == previous.get("targets_revision"),
+                "The target declaration changed. Check it and pass --targets to bind it again.", "entry_changed")
     targets = read_targets(raw, root)
     if project_tools.pin(root):
         package_data = project_tools.inventory(package)
@@ -182,22 +193,17 @@ def prepare(args):
     config = {"schema": ENTRY_SCHEMA, "root": str(root), "entry": entry_rel, "workspace": workspace_rel,
               "delivery_root": delivery_rel, "targets": target_rel,
               "targets_revision": revision(raw) if raw is not None else None,
-              "language": args.language, "platform": args.platform}
+              "language": args.language or previous.get("language", "en"), "platform": args.platform}
+    checked(config["language"] in ("en", "zh-CN"), "Invalid overview language.")
     if stamp:
         config["toolkit"] = stamp
         config["launcherScript"] = str(Path(__file__).resolve())
     key = int(entry_key(root, entry_rel)[:8], 16)
     name = {"windows": "open-project.cmd", "macos": "open-project.command", "linux": "open-project.sh"}[args.platform]
     path = project_path(root, entry_rel + "/" + name)
-    config_file = project_path(root, entry_rel + "/" + CONFIG)
     launcher = launcher_text(args.platform, Path(__file__).resolve()).encode()
-    config_rev, launcher_rev = file_revision(config_file), file_revision(path)
+    launcher_rev = file_revision(path)
     desired_launcher_rev = revision(launcher)
-    previous = {}
-    if config_rev is not None:
-        previous = json_load(bounded_bytes(config_file, 65536).decode("utf-8"))
-        checked(isinstance(previous, dict) and previous.get("schema") == ENTRY_SCHEMA and previous.get("entry") == entry_rel
-                and previous.get("root") == str(root), "The destination contains an unrelated configuration.")
     if selection:
         checked(not previous or (previous.get("workspace") == workspace_rel and previous.get("targets") == target_rel),
                 "Preserve the existing overview. Choose a separate entry for the selection.")
@@ -258,8 +264,8 @@ class OverviewSession:
         targets = entry.targets()
         self.media_secret = secrets.token_bytes(32)
         self._parse_cache = ParsedDocumentCache()
-        self.sources = OverviewSources(entry.mapping, entry.delivery_root, targets.get("reports", ()), self.media_secret, self._parse_cache)
-        checked(self.sources.root == entry.root, "The workspace belongs to another project.")
+        self.sources = OverviewSources(entry.mapping, entry.delivery_root, targets.get("reports", ()),
+                                       self.media_secret, self._parse_cache, project_root=entry.root)
         self.actions = OverviewActions(entry.root, targets)
         if entry.pinned:
             self.actions.expected_toolkit = entry.toolkit
@@ -311,8 +317,8 @@ class OverviewSession:
 
     def refresh(self):
         self.entry.check_revision()
-        sources = OverviewSources(self.entry.mapping, self.entry.delivery_root, self.sources.registered_reports, self.media_secret, self._parse_cache)
-        checked(sources.root == self.entry.root, "The workspace belongs to another project.")
+        sources = OverviewSources(self.entry.mapping, self.entry.delivery_root, self.sources.registered_reports,
+                                  self.media_secret, self._parse_cache, project_root=self.entry.root)
         model = sources.summary()
         reports = {row["path"]: row for row in model["sections"]["deliveries"]}
         manifests = {}
@@ -702,14 +708,14 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     preparation = commands.add_parser("prepare")
     preparation.add_argument("--root", required=True)
-    preparation.add_argument("--workspace", help="Adopted mapping (default: game-workflow/workspace.yaml)")
+    preparation.add_argument("--workspace", help="Mapping (defaults to the saved selection or game-workflow/workspace.yaml)")
     preparation.add_argument("--document", action="append", help="Project document for a standalone selection (repeatable)")
     preparation.add_argument("--plan", action="append", help="Existing Markdown plan for the selection (repeatable)")
     preparation.add_argument("--ledger", action="append", help="Original ledger for the selection (repeatable)")
-    preparation.add_argument("--delivery-root", default="deliveries")
+    preparation.add_argument("--delivery-root", help="Delivery directory (new entries default to deliveries)")
     preparation.add_argument("--entry", default="deliveries/entries/overview")
     preparation.add_argument("--targets", help="Project-relative JSON declaration of prepared targets and retained reports")
-    preparation.add_argument("--language", choices=("en", "zh-CN"), default="en")
+    preparation.add_argument("--language", choices=("en", "zh-CN"), help="Panel language (new entries default to en)")
     preparation.add_argument("--platform", choices=("windows", "macos", "linux"), default=CURRENT_PLATFORM)
     preparation.add_argument("--port", type=int)
     preparation.add_argument("--view", choices=("simple", "full"),

@@ -2,6 +2,13 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## 0.8.10-dev.1 (unreleased)
+
+- Keep long goals expandable beside the next action. Preserve a prepared selection when changing the view and check its project path again before each read.
+- Include plain text in external collections. Keep unclassified catalog entries distinct from explicit requests and delegated feedback.
+- Give the review stage a neutral graphite background with selectable alternatives, a compact focus toolbar and a wider frame strip on small screens. Bring the selected version back into view when switching layouts.
+- Exercise late comparison responses, mixed project layouts, large catalogs, empty rounds and single-file verification in isolated fixtures.
+
 ## 0.8.9-dev.1 (unreleased)
 
 - Add independent simple and full review layouts with one selection, draft and filter state. Show the next requested judgment, navigate a filtered set, and hold a button to inspect another image without retargeting feedback.

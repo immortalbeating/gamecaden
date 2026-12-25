@@ -35,6 +35,17 @@ The suite opens prepared pages with isolated browser storage. It fails on skippe
 
 When changing an interactive component, reproduce its observable result through the browser. For an animation, hold the control across a real frame change, release it and observe subsequent frames. For a refresh or a delayed file, complete the request while a control is pressed or a draft is being edited. Check the selected target, focus, saved or exported value and the next action. Exercise cancellation or retry when that component supports it. Visual quality and physical-device acceptance need their own evidence.
 
+## Panel compatibility and loading checks
+
+Run both `--suite all` and `--suite panels` against the same source inventory. Use an isolated project and keep any visual records outside the package.
+
+- [Selected sources](../tests/test_workflow_overview_selection.py) exercise one entry with an independent formal workspace, explicit rebinding, a retained target declaration and multiple plans. [Entry checks](../tests/test_workflow_overview_entry.py) simulate a redirected mapping before a refresh and verify recovery of the prior snapshot.
+- [Parse reuse](../tests/test_workflow_overview_parse_cache.py) checks source changes and retention. To compare refresh costs, use the same registered files, compare a cold and warm session, then change one original. Verify the resulting revision and membership for each run. Separate parsing time from file reads.
+- [Short and full reviews](../tests/test_review_views_browser.py) exercise a 1,200-item catalog with a 500-version item. Record the distinct image requests before opening the queue. Check the highlighted version, filters, feedback destination and selected frame after switching layouts. [Thumbnail tests](../tests/test_review_thumbnails_browser.py) also cover scrolling, bounded decoding and eviction.
+- [Question review](../tests/test_review_questions_browser.py) covers a round with no items. [Document review](../tests/test_review_document_browser.py) checks explicit verification of a single streaming file. A stored draft, a submitted reply, approval and use in a game remain separate observations.
+
+If measuring memory, specify the browser, viewport, action sequence, process set and sample point. Retained cache limits do not bound temporary decodes, the active stage or total browser memory.
+
 ## Handoff behavior exercise
 
 Keep behavioral checks separate from the automated snapshot tests. Start independent sessions with the same synthetic checkout and request to resume one Task. Give one the original sources, a second the same sources with a progress recap, and a third the sources with a focused handoff. Include a job that finished after the snapshot, an invalid preview sample and unrelated edits. Compare the first action, files read, repeated work, protected edits and remaining acceptance. Record omissions as well as successes. One exercise does not measure typical savings.

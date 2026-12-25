@@ -196,6 +196,35 @@ class OverviewEntryTest(unittest.TestCase):
         with self.assertRaises(ActionError):
             project_path(self.root, ".game-workflow-io /data")
 
+    def test_recheck_mapping_before_opening_an_entry_or_refreshing_it(self):
+        session = self.prepared_session([])
+        original = session.overview()
+        mapping = session.entry.mapping
+        previous = session.sources
+        real_resolve, real_open = Path.resolve, Path.open
+        other = self.root.parent / "other.yaml"
+
+        def changed_location(path, *args, **kwargs):
+            return other if path == mapping else real_resolve(path, *args, **kwargs)
+
+        def watch_open(path, *args, **kwargs):
+            if path in (mapping, other):
+                self.fail("A redirected mapping must be rejected before any content read")
+            return real_open(path, *args, **kwargs)
+
+        with patch.object(Path, "resolve", changed_location), patch.object(Path, "open", watch_open):
+            for action in (lambda: OverviewSession(session.entry), session.refresh):
+                with self.assertRaisesRegex(ActionError, "registered project location"):
+                    action()
+        for method, target in (("is_symlink", mapping), ("is_junction", mapping.parent)):
+            check = getattr(Path, method)
+            with patch.object(Path, method, lambda path: path == target or check(path)), patch.object(Path, "open", watch_open):
+                with self.assertRaisesRegex(ActionError, "Linked project paths"):
+                    session.refresh()
+        self.assertIs(session.snapshot, original)
+        self.assertIs(session.sources, previous)
+        self.assertEqual(session.refresh()["revision"], original["revision"])
+
     def test_failed_refresh_keeps_the_previous_snapshot_and_source_guard(self):
         result = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
                                    delivery_root="deliveries", workspace="game-workflow/workspace.yaml",

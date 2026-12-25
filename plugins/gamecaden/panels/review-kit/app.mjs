@@ -1,6 +1,6 @@
 // Gamecaden review kit: a static page that renders a review manifest and records a browser draft of decisions.
 import { stringsFor } from './strings.mjs';
-import { createViewer, frameDuration } from './viewer.mjs';
+import { BACKGROUNDS, createViewer, frameDuration } from './viewer.mjs';
 import { createAudioView } from './audio-view.mjs';
 import { createVideoView } from './video-view.mjs';
 import { checkCandidate, cachedResult, loadImage, loadThumbnail, fileDigests } from './media.mjs';
@@ -13,7 +13,7 @@ import { reviewViews } from './review-views.mjs';
 import { createQueue, validateRequest, requestKind, sameBatch } from './review-queue.mjs';
 
 const SCHEMA = 'gamecaden.review-manifest.v1';
-const BACKGROUND_COLORS = { neutral: '#6b6b6b', dark: '#1a1a1a', light: '#d8d8d8', checker: '#6b6b6b', image: '#6b6b6b' };
+const BACKGROUND_COLORS = { ...BACKGROUNDS, checker: BACKGROUNDS.neutral, image: BACKGROUNDS.neutral };
 const FEEDBACK_SCHEMA = 'gamecaden.review-feedback.v1';
 const ROW = 52, HEAD = 36;
 const ICONS = {
@@ -1133,7 +1133,8 @@ function startApp(model, t, manifestSha, boundLink, settings) {
     viewbar.hidden = !visual(media.kind) && !['text', 'model'].includes(media.kind);
     if (viewbar.hidden) { viewbar.replaceChildren(); return; }
     const seg = (attr, options, current, title = '') => `<div class="seg"${title ? ` title="${esc(title)}"` : ''}>${options.map(([id, label]) => `<button type="button" data-${attr}="${esc(id)}" ${pressed(current === id)}>${esc(label)}</button>`).join('')}</div>`;
-    const colorSwatches = [['neutral', t.bgNeutral, '#6b6b6b'], ['dark', t.bgDark, '#1a1a1a'], ['light', t.bgLight, '#d8d8d8']];
+    const colorSwatches = Object.entries(BACKGROUNDS).map(([id,color])=>
+      [id,t['bg'+id[0].toUpperCase()+id.slice(1)],color]);
     if (media.kind === 'text') {
       updateSurface(viewbar, `<div class="viewbar-row"><span class="faint">${esc(t.textScale)}</span>${seg('text-scale', [['1', '1×'], ['2', '2×']], String(ui.textScale))}</div>`, candidate);
       return;
@@ -1229,7 +1230,8 @@ function startApp(model, t, manifestSha, boundLink, settings) {
       <div class="frames">${Array.from({ length: frames }, (_, i) => `<button type="button" data-frame="${i}" class="${markers.has(i) ? 'marked' : ''}" title="${esc(markers.get(i) || '')}">${i + 1}</button>`).join('')}</div>
       <span class="frame-label mono"></span>
       <div class="seg" title="${esc(t.speed)}">${[0.25, 0.5, 1].map(v => `<button type="button" data-speed="${v}">${v}×</button>`).join('')}</div>`;
-      ui.transport = { candidate, play: $('[data-time="play"]', timeline), label: $('.frame-label', timeline),
+      ui.transport = { candidate, strip: $('.frames', timeline),
+        play: $('[data-time="play"]', timeline), label: $('.frame-label', timeline),
         frames: Array.from(timeline.querySelectorAll('[data-frame]')), speeds: Array.from(timeline.querySelectorAll('[data-speed]')) };
     }
     const loaded = Boolean(viewer.get().a && !viewer.get().a.error);
@@ -1245,6 +1247,18 @@ function startApp(model, t, manifestSha, boundLink, settings) {
     }
   }
 
+  // Keep a selected frame visible after a resize or a step. Do not scroll
+  // under a pointer that is selecting a frame during playback.
+  function revealFrame() {
+    const transport=ui.transport, strip=transport?.strip;
+    const frame=transport?.frames[transport.frame];
+    if (!frame || !strip.clientWidth || strip.scrollWidth<=strip.clientWidth ||
+        strip.matches(':active') || (viewer.get().playing && strip.matches(':hover'))) return;
+    const box=strip.getBoundingClientRect(), selected=frame.getBoundingClientRect();
+    if (selected.left<box.left || selected.right>box.right)
+      strip.scrollLeft+=(selected.left+selected.right-box.left-box.right)/2;
+  }
+  new ResizeObserver(revealFrame).observe(timeline);
   function updateTransport() {
     const controls = ui.transport, s = viewer.get();
     if (!controls || !ui.current || candidateOf(ui.current) !== controls.candidate) return;
@@ -1260,25 +1274,36 @@ function startApp(model, t, manifestSha, boundLink, settings) {
       controls.frame = s.frame;
       controls.frames[s.frame]?.classList.add('on');
       controls.frames[s.frame]?.setAttribute('aria-current', 'true');
+      revealFrame();
       controls.label.textContent = `F${s.frame + 1}/${controls.frames.length} · ${Math.round(frameDuration(controls.candidate.media, s.frame))}ms`;
     }
   }
 
-  let versionOwner = null;
-  versions.addEventListener('scroll', () => renderVersions(), {passive:true});
-  window.addEventListener('resize', () => { if (ui.current) renderVersions(); });
+  let versionOwner = null, shownVersion = null, versionFrame = 0;
+  function scheduleVersions() {
+    if (!versionFrame) versionFrame=requestAnimationFrame(()=>{
+      versionFrame=0;
+      if (ui.current) renderVersions();
+    });
+  }
+  versions.addEventListener('scroll', scheduleVersions, {passive:true});
+  window.addEventListener('resize', scheduleVersions);
   function renderVersions() {
     const item = ui.current;
     versions.hidden = views.simple || item.candidates.length < 2;
     startThumbs('versions');
     if (versions.hidden) { finishThumbs(); return; }
-    const changedOwner = versionOwner !== item;
-    versionOwner = item;
-    const bounds = versions.getBoundingClientRect(), left = bounds.left - bounds.width, right = bounds.right + bounds.width;
-    const buttons = changedOwner ? [] : [...versions.querySelectorAll('[data-candidate]')];
-    const visible = i => { const rect = buttons[i]?.getBoundingClientRect(); return rect ? rect.right >= left && rect.left <= right : i < 16; };
-    if (changedOwner) requestAnimationFrame(() => { if (ui.current === item) renderVersions(); });
     const current = candidateOf(item), { entry, stale } = entryState(item);
+    const revealSelection=versionOwner!==item || shownVersion!==current;
+    versionOwner=item;
+    shownVersion=current;
+    const bounds=versions.getBoundingClientRect(), left=bounds.left-bounds.width, right=bounds.right+bounds.width;
+    const buttons=revealSelection ? [] : [...versions.querySelectorAll('[data-candidate]')];
+    const index=item.candidates.indexOf(current);
+    const visible = i => {
+      const rect=buttons[i]?.getBoundingClientRect();
+      return rect ? rect.right>=left && rect.left<=right : Math.abs(i-index)<9;
+    };
     const selected = new Set(!stale && entry?.answer?.kind === 'choice'
       ? (item.question.response?.choices || []).filter(x => entry.answer.ids.includes(x.id)).map(x => x.candidate) : []);
     updateSurface(versions, `<span class="faint" style="align-self:center">${esc(t.candidates)}</span>` + item.candidates.map((c, i) => `
@@ -1286,6 +1311,13 @@ function startApp(model, t, manifestSha, boundLink, settings) {
         ${visible(i) ? thumb(item, c) : '<div class="thumb"></div>'}<span>${esc(c.label || c.id)}${c.reviewPolicy === 'reference' ? ' · '+esc(t.filterReference) : ''}</span>${selected.has(c.id) ? `<span class="dot choice" title="${esc(copy.choose)}"></span>` : entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${esc(entry.decision)}"></span>` : ''}
       </button>`).join(''), item);
     finishThumbs();
+    if (revealSelection) {
+      const button=versions.querySelector('.version.on');
+      const rect=button?.getBoundingClientRect();
+      if (rect && (rect.left<bounds.left || rect.right>bounds.right))
+        versions.scrollLeft+=(rect.left+rect.right-bounds.left-bounds.right)/2;
+      scheduleVersions();
+    }
   }
 
   // Backdrops: manifest screenshots, or one image dropped on the stage for this session only.
@@ -1558,6 +1590,7 @@ function startApp(model, t, manifestSha, boundLink, settings) {
     const state = $('.draft-state', app);
     state.classList.toggle('unavailable', !storageOk || storageConflict);
     state.classList.toggle('conflict', storageConflict);
+    state.classList.toggle('has-content', Boolean(draft.general || Object.keys(draft.entries).length));
     $('.dot', state).className = `dot ${storageOk && !storageConflict ? 'info' : 'fail'}`;
     $('.label', state).textContent = !storageOk ? t.draftUnavailable : storageConflict ? t.draftConflict : t.draftOnly;
   }
@@ -2494,7 +2527,7 @@ function startApp(model, t, manifestSha, boundLink, settings) {
           if (savedView?.item===ui.current) {
             list.scrollTop=savedView.scroll;
             pane.scrollTop=savedView.pane;
-            versions.scrollLeft=savedView.versions;
+            if (savedView.candidate===candidateOf(ui.current)) versions.scrollLeft=savedView.versions;
           } else { reveal(ui.current); pane.scrollTop=0; }
           paintRows();
         } else pane.scrollTop=0;

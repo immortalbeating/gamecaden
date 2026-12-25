@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import posixpath
 from pathlib import Path
 import re
@@ -10,6 +11,7 @@ import secrets
 from contextlib import contextmanager
 from urllib.parse import unquote, urlsplit
 
+from overview_actions import checked, project_path
 from overview_links import DocumentLinks, evidence_bytes
 from review_report import source_lines
 from workflow_formats import WorkflowError, canonical, revision as content_revision, yaml_load
@@ -468,11 +470,22 @@ class SourceError(Exception):
 
 
 class OverviewSources:
-    def __init__(self, mapping: Path, delivery_root: Path, registered_reports=(), media_secret=None, parse_cache=None):
+    def __init__(self, mapping: Path, delivery_root: Path, registered_reports=(), media_secret=None,
+                 parse_cache=None, *, project_root=None):
         try:
-            mapping = Path(mapping).resolve(strict=True)
+            # A running entry can outlive its original mapping. Recheck each
+            # component before opening it, using the host's bound root.
+            if project_root is not None:
+                mapping = project_path(project_root, Path(mapping).relative_to(project_root).as_posix())
+            else:
+                mapping = Path(mapping).resolve(strict=True)
             doc = yaml_load(mapping.read_text(encoding="utf-8-sig"))
-            self.root = (mapping.parent / doc["project"]["root"]).resolve(strict=True)
+            declared = mapping.parent / doc["project"]["root"]
+            if project_root is not None:
+                checked(Path(os.path.abspath(declared)) == project_root, "The workspace belongs to another project.")
+                self.root = project_root
+            else:
+                self.root = declared.resolve(strict=True)
             self.model = WorkflowReadModel(self.root, workspace=mapping, parse_cache=parse_cache)
             self.delivery_root = self.model._project().path(delivery_root, self.root)
         except (WorkflowError, WorkflowReadError, OSError, KeyError, TypeError, ValueError) as exc:

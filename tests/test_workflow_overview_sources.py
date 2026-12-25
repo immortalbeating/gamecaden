@@ -32,6 +32,22 @@ class OverviewSourcesTests(unittest.TestCase):
                          (self.root / rows[0]["path"]).read_bytes().decode("utf-8-sig"))
         self.assertFalse(snapshot["coverage"]["complete"])
 
+    def test_plain_text_in_an_external_collection_is_original_material_only(self):
+        first = self.adapter.summary()
+        path = self.root / "legacy/.trellis/tasks/status.TXT"
+        path.write_text("Pending field work.", encoding="utf-8")
+        (self.root / "game-workflow/tasks/status.txt").write_text("Unregistered", encoding="utf-8")
+        snapshot = self.adapter.summary()
+        self.assertNotEqual(first["revision"], snapshot["revision"])
+        rows = [row for row in snapshot["sections"]["external_sources"] if row["path"].lower().endswith(".txt")]
+        self.assertEqual([row["title"] for row in rows], ["status.TXT"])
+        self.assertEqual(rows[0]["meta"]["role"], "task")
+        self.assertEqual(self.adapter.read(rows[0]["id"], snapshot["revision"])["text"], "Pending field work.")
+        self.assertEqual(first["sections"]["work"], snapshot["sections"]["work"])
+        path.write_text("Updated original.", encoding="utf-8")
+        with self.assertRaises(SourceError):
+            self.adapter.read(rows[0]["id"], snapshot["revision"])
+
     def test_sources_and_original_text(self):
         summary = self.adapter.summary()
         sections = summary["sections"]

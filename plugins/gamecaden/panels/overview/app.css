@@ -822,8 +822,8 @@ summary {
 .panel-view button:hover { background:#222e3f; }
 .panel-view button[aria-pressed=true] { background:#284566; color:#f1f6ff; }
 #extra-tools,#overview-pages { font-size:13px; min-height:30px; padding:4px 10px; }
-.simple-home { background:#10151c; }
-.simple-home .layout { min-height:calc(100dvh - 132px); }
+.simple-home { background:#10151c; min-height:100dvh; display:flex; flex-direction:column; }
+.simple-home .layout { min-height:0; flex:1 0 auto; }
 .simple-home main { width:min(100%,1180px); margin:0 auto; padding:clamp(18px,2.5vw,35px) clamp(20px,4vw,58px) 26px; }
 .daily-lead { display:grid; gap:22px 5%; align-items:center; padding:4px 0 clamp(20px,2vw,32px); }
 .daily-copy,.daily-description,.daily-label,.daily-links { min-width:0; }
@@ -831,8 +831,16 @@ summary {
 .daily-stage { color:var(--blue); font-size:14px; font-weight:600; }
 .daily-stage:before { content:""; width:7px; height:7px; margin-left:2px; transform:rotate(45deg); background:var(--blue); }
 .daily-stage .link { font:13px/1.55 ui-monospace,Consolas,monospace; padding:2px 8px; border:1px solid #395372; }
-.daily-copy h1 { margin:10px 0; font-size:clamp(23px,2.32vw,34px); font-weight:650; line-height:1.39; letter-spacing:-.02em; max-width:42ch; text-wrap:pretty; }
-.daily-next { color:#c3cedc; font-size:15px; line-height:1.8; max-width:68ch; }
+.daily-stage .daily-purpose { padding-right:12px; border-right:1px solid #40536a; }
+.daily-stage:has(.daily-purpose)::before { display:none; }
+.daily-stage .goal-disclosure { display:inline-flex; gap:6px; align-items:center; padding:3px 0; border-color:transparent; font:inherit; font-weight:500; }
+.goal-disclosure::before { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+.goal-disclosure[aria-expanded=true]::before { transform:rotate(45deg); }
+.daily-goal { border-left:2px solid #577baa; padding:4px 14px; margin:10px 0 14px; line-height:1.7; font-size:14px; color:#c8d2e0; white-space:pre-wrap; }
+.daily-description-line { display:flex; align-items:baseline; gap:10px; }
+.daily-next-label { flex:none; color:var(--blue); font-size:14px; font-weight:550; }
+.daily-copy h1 { margin:10px 0; font-size:clamp(23px,2.32vw,34px); font-weight:650; line-height:1.39; letter-spacing:-.02em; max-width:42ch; text-wrap:balance; }
+.daily-next { margin:0; color:#c3cedc; font-size:15px; line-height:1.8; max-width:68ch; }
 .daily-copy .actions { margin-top:18px; gap:10px 18px; }
 .daily-copy .primary { padding:10px 17px; color:#112642; background:#adcefc; border-color:#bfdaff; }
 .daily-copy .primary:hover { background:#c7defe; }
@@ -851,6 +859,13 @@ summary {
 .daily-lead .evidence-open { border-radius:8px; }
 .daily-lead .evidence-figure figcaption { font-size:12px; }
 .daily-lead .diagnostic { margin-top:10px; }
+@media (min-width:901px) and (max-height:780px) {
+  .simple-home main { padding-block:18px 12px; }
+  .daily-row { padding-block:13px; }
+  .daily-lead { padding-bottom:18px; }
+  .daily-copy .actions { margin-top:14px; }
+  .daily-more { padding-top:10px; }
+}
 .small-evidence { display:flex; flex-wrap:wrap; align-items:center; gap:12px; width:auto; background:transparent; border:0; aspect-ratio:auto; }
 .small-evidence .evidence-open,.small-evidence a { width:auto; height:auto; aspect-ratio:auto; padding:5px; }
 .small-evidence .evidence-open img,.delivery-image.small-evidence img { width:auto; height:auto; max-width:100%; max-height:128px; }
@@ -866,7 +881,13 @@ summary {
   .daily-links { max-width:180px; gap:2px 10px; }
   .daily-links button,.daily-more button,.daily-description p { font-size:13px; }
   .daily-next { font-size:14px; }
-  .daily-stage { font-size:13px; }
+  .daily-stage { font-size:13px; gap:4px 11px; }
+  .daily-stage .daily-purpose { padding-right:9px; }
+  .daily-stage .link { font-size:12px; }
+  .daily-copy .actions { margin-top:14px; }
+  .daily-copy h1 { font-size:22px; line-height:1.42; }
+  .daily-lead { gap:16px; }
+  .daily-description-line { gap:8px; }
   .display-tools { max-width:100%; gap:6px; }
   #overview-pages,.panel-view button { font-size:12px; padding:4px 9px; }
   .panel-view button { min-height:28px; }

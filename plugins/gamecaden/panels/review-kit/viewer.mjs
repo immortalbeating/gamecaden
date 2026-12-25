@@ -1,7 +1,7 @@
 // Canvas stage for sprite, image, layer and tilemap media: integer zoom, pan, frames, channels, comparison and region annotations.
 import { loadImage } from './media.mjs';
 
-const BACKGROUNDS = { neutral: '#6b6b6b', dark: '#1a1a1a', light: '#d8d8d8' };
+export const BACKGROUNDS = { graphite: '#292929', neutral: '#6b6b6b', dark: '#1a1a1a', light: '#d8d8d8' };
 const GAP = 24;
 
 function surface(width, height) {
@@ -101,7 +101,7 @@ export function createViewer(host, hooks = {}) {
   const ctx = canvas.getContext('2d');
   const state = {
     a: null, b: null, frame: 0, playing: false, speed: 1, zoom: 1, fitted: true, panX: 0, panY: 0,
-    grid: false, pivot: true, bounds: false, onion: false, channel: 'normal', bg: 'neutral',
+    grid: false, pivot: true, bounds: false, onion: false, channel: 'normal', bg: 'graphite',
     compare: 'off', wipe: 0.5, flickerB: false, parallax: 0, hiddenLayers: new Set(),
     annotating: false, annotations: [], computedFrames: [], highlight: null, drawing: null, token: 0,
     mode: 'single', light: null, flipY: false, slice: { x: 2, y: 1 }, sizes: [], palette: null, backdrop: null, content: null

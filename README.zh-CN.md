@@ -4,6 +4,8 @@
 
 维护与公开发行已统一到 [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden)。当前稳定版为 **0.8.0**。原账号地址保留 GitHub 兼容跳转。
 
+**开发预览 0.8.10-dev.1**　可从[现有文档](plugins/gamecaden/panels/overview/README.md#start-with-existing-documents)开始接入。[总览](plugins/gamecaden/panels/overview/README.md#simple-and-full-home-views)和[审阅](plugins/gamecaden/panels/review-kit/README.md#simple-and-full-review)可分别切换简明与完整视图。开发版尚未发布，已有项目入口保留各自的客户端版本。
+
 **0.8.0 面板更新**　可选[常驻总览与当前审核](plugins/gamecaden/panels/overview/README.md#keep-the-panels-running)，历史轮次按需打开。审核支持[确认、单选、多选、逐项判断和开放意见](plugins/gamecaden/panels/review-kit/README.md#response-modes-and-candidates)。对比候选时保留原选择，长文可定位批注，独立视频可分段预览。参见[五题示例](plugins/gamecaden/examples/v1/response-review/README.md)。
 
 **项目交接**　在已接入 Gamecaden 的项目中，“进行交接”通过 flow 生成一份[项目交接快照](plugins/gamecaden/skills/flow/references/handoff.md)。“在聊天里给下一位一段话”只回复摘要。“继续之前的工作”从原 Task 恢复。明确指定其他技能、交付形式或位置时按指定处理。也可直接说“用 Gamecaden flow 交接 T-012”。另见[返修复审与延伸审核](plugins/gamecaden/panels/review-kit/README.md#follow-up-reviews)、取消本次选择和[面板版本核对](plugins/gamecaden/INSTALL.md#pinned-project-entry)。

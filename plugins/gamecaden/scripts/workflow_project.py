@@ -312,6 +312,9 @@ class Project:
                         def walk_error(error):
                             raise WorkflowError("read_failed", "Registered collection could not be scanned",
                                                 {"path": str(path)}) from error
+                        suffixes = (".md", ".json", ".yaml", ".yml")
+                        if source.get("format") == "external":
+                            suffixes += (".txt",)
                         for directory, folders, names in os.walk(physical, followlinks=False, onerror=walk_error):
                             relative = Path(directory).relative_to(physical)
                             folders[:] = [name for name in folders if name not in (".git", STATE_NAME)
@@ -319,7 +322,7 @@ class Project:
                                           and not (Path(directory) / name).is_symlink()
                                           and not (Path(directory) / name).is_junction()]
                             entry["files"].extend(str(path / relative / name) for name in names
-                                                  if Path(name).suffix.lower() in (".md", ".json", ".yaml", ".yml"))
+                                                  if Path(name).suffix.lower() in suffixes)
                 elif self.mapping is not None or physical.exists():
                     entry["files"] = [str(path)]
                 entry["files"].sort()

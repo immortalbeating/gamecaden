@@ -159,6 +159,65 @@ class ReviewViews(ReviewBrowserFixture):
         expect(page.locator('[data-section=checks] [data-act=rerun]')).to_be_visible()
         expect(page.locator('[data-decision=accept]')).to_be_disabled()
 
+    def test_frame_strip_stays_usable_on_a_phone_and_keeps_its_selected_frame(self):
+        from playwright.sync_api import expect
+        self.manifest({'kind':'sprite','url':'image.png','frameWidth':1,'frameHeight':1,'frameCount':64,'fps':4})
+        page=self.page
+        self.opened()
+        page.locator('[data-level=simple]').click()
+        page.locator('[data-frame="58"]').click()
+        page.set_viewport_size({'width':360,'height':780})
+        page.wait_for_function("""() => {
+            const strip=document.querySelector('.frames').getBoundingClientRect();
+            const frame=document.querySelector('.frames button.on').getBoundingClientRect();
+            return strip.width>300 && strip.width<=innerWidth && frame.left>=strip.left && frame.right<=strip.right;
+        }""", timeout=5000)
+        expect(page.locator('.frames button.on')).to_have_text('59')
+        page.locator('[data-time=next]').click()
+        expect(page.locator('.frames button.on')).to_have_text('60')
+        expect(page.locator('[data-bg=graphite]')).to_have_attribute('aria-pressed','true')
+        page.locator('[data-bg=neutral]').click()
+        page.locator('[data-level=full]').click()
+        expect(page.locator('[data-bg=neutral]')).to_have_attribute('aria-pressed','true')
+        expect(page.locator('.frames button.on')).to_have_text('60')
+
+    def test_large_simple_review_only_fetches_the_chosen_media_and_reveals_its_version(self):
+        from playwright.sync_api import expect
+        page=self.page
+        page.set_default_timeout(10000)
+        manifest={'schema':'gamecaden.review-manifest.v1','review':{'id':'large','language':'en'},
+                  'items':[{'id':f'row-{i}','title':f'Asset {i}',
+                            'candidates':[{'id':'v','media':{'kind':'image','url':f'item-{i}.png'}}]}
+                           for i in range(1200)]}
+        row=manifest['items'][-1]
+        row['reviewRequest']={'kind':'recheck'}
+        row['candidates']=[{'id':f'v{i}','media':{'kind':'image','url':f'revision-{i}.png'}} for i in range(500)]
+        page.route('**/review-manifest.json',lambda route:route.fulfill(json=manifest,headers={
+            'X-Gamecaden-View':'simple','X-Gamecaden-Project':'e'*64}))
+        seen=set()
+        def respond(route):
+            seen.add(route.request.url.rsplit('/',1)[1])
+            route.fulfill(body=self.image,content_type='image/png')
+        page.route('**/*.png',respond)
+        self.opened()
+        self.assertIn('item=row-1199',page.url)
+        expect(page.locator('.view-brief')).to_contain_text('Recheck')
+        expect(page.locator('.progress .count')).to_have_text('0/1')
+        self.assertEqual(seen,{'revision-0.png'})
+        page.locator('[data-quick=versions]').select_option('499')
+        expect(page.locator('[data-decision=accept]')).to_be_enabled()
+        self.assertEqual(seen,{'revision-0.png','revision-499.png'})
+        page.locator('[data-level=full]').click()
+        expect(page.locator('.version.on')).to_have_attribute('data-candidate','499')
+        expect(page.locator('.version.on')).to_be_in_viewport()
+        self.assertLess(page.locator('.row').count(),30)
+        page.locator('[data-level=simple]').click()
+        page.locator('[data-quick=versions]').select_option('250')
+        page.locator('[data-level=full]').click()
+        expect(page.locator('.version.on')).to_have_attribute('data-candidate','250')
+        expect(page.locator('.version.on')).to_be_in_viewport()
+        self.assertLess(len(seen),120)
+
     def test_compact_review_is_navigable_on_a_narrow_screen_without_storage(self):
         from playwright.sync_api import expect
         self.page.set_viewport_size({'width':360,'height':740})

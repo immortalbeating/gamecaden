@@ -89,11 +89,18 @@ class RoundDeliveryBrowser(unittest.TestCase):
             try:
                 overview_page = browser.new_page()
                 overview_page.goto(f"http://127.0.0.1:{overview.server_port}/")
+                expect(overview_page.get_by_role("group", name="总览视图")).to_be_visible()
+                expect(overview_page.locator(".review-baseline")).to_contain_text("fixture-r1")
+                expect(overview_page.locator(".daily-row")).to_contain_text("1 个素材条目")
+                overview_page.locator("[data-level=full]").click()
                 expect(overview_page.locator(".check-heading small")).to_have_text("fixture-r1")
+                overview_page.locator("[data-level=simple]").click()
                 with overview_page.expect_popup() as opened:
                     overview_page.get_by_role("button", name="审阅本轮", exact=True).click()
                 review = opened.value
                 review.set_default_timeout(8000)
+                expect(review.locator('[data-level=simple]')).to_have_attribute('aria-pressed', 'true')
+                review.locator('[data-level=full]').click()
                 review.locator("[data-index]").filter(has_text="How should the two consumers be reported?").click()
                 choice = review.locator("[data-act=question-option]")
                 choice.first.check()

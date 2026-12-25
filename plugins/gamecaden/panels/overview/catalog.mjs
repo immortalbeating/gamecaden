@@ -15,7 +15,7 @@ const labels = {
   'zh-CN': {
     purpose:'全部用途', decision:'需要决定', experience:'需要体验', recheck:'需要复核', delegated:'已委托', catalog:'未分类',
     search:'搜索名称、编号或版本', group:'全部分组', kind:'全部类型', grid:'网格', list:'列表',
-    item:'审阅项', version:'版本与视图', groups:'分组', none:'没有匹配的素材。', reset:'清除筛选',
+    item:'素材条目', version:'版本与视图', groups:'分组', none:'没有匹配的素材。', reset:'清除筛选',
     previous:'上一页', next:'下一页', back:'返回素材目录', open:'审阅此版本', read:'打开参考资料',
     reference:'仅供参考', ungrouped:'未分组', choose:'选择视图或版本', linked:'关联台账',
     unavailable:'预览不可用，请核对登记文件或更新摘要。', noPreview:'在审阅器中查看', stale:'所选版本已经变化，请重新选择。',

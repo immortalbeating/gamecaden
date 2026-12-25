@@ -6,6 +6,9 @@ A local-first game development workflow for Codex, Claude Code, and compatible S
 
 The maintained public repository is [immortalbeating/gamecaden](https://github.com/immortalbeating/gamecaden). The stable release is **0.8.0**. The former address remains a GitHub compatibility redirect.
 
+**Development preview through 0.8.10-dev.1**
+Start with [existing documents](plugins/gamecaden/panels/overview/README.md#start-with-existing-documents). Use the [simple or full overview](plugins/gamecaden/panels/overview/README.md#simple-and-full-home-views) and switch the [review layout](plugins/gamecaden/panels/review-kit/README.md#simple-and-full-review) independently. These changes are unreleased. Existing project entries retain their own client versions.
+
 **New in 0.8.0.** [Keep the overview and current review available](plugins/gamecaden/panels/overview/README.md#keep-the-panels-running), open earlier rounds on demand and stop both panels from one entry. [Choose how to answer](plugins/gamecaden/panels/review-kit/README.md#response-modes-and-candidates), compare candidates, comment on paragraphs and preview standalone videos. Try the [five-question example](plugins/gamecaden/examples/v1/response-review/README.md).
 
 **Project handoff.** Ask to [hand over project work](plugins/gamecaden/skills/flow/references/handoff.md) for a focused snapshot, or request a brief in chat. Ordinary continuation starts with the original Task. See also the [follow-up reviews](plugins/gamecaden/panels/review-kit/README.md#follow-up-reviews), draft cancellation and [pinned panel tools](plugins/gamecaden/INSTALL.md#pinned-project-entry).

@@ -132,7 +132,7 @@ export function reviewViews({app,t,model,settings,ui,queue,matches,select,previe
     const topic=item.reviewCycle?.focus || item.reviewRequest?.blocks || item.description ||
       metadata || item.question?.position || item.reviewRequest?.topic || '';
     const type=item.reviewRequest?.kind;
-    const scope=type ? t.actions[type] : item.reviewPolicy==='reference' ? t.lookOnly : '';
+    const scope=readOnly(item,candidate) ? t.lookOnly : type ? t.actions[type] : !item.question ? t.noRequest : '';
     const tip=[...new Set([issue,focused && problem ? t.checkFailed : '',scope,topic].filter(Boolean))].join(' · ');
     brief.textContent=tip || (focused ? item.title || item.id : t.noRequest);
     brief.title=brief.textContent;

@@ -22,7 +22,7 @@ const homeWords = {
     otherStatus:'Other records', editDraft:'Edit draft', copyPath:'Copy relative path', pathCopied:'Relative path copied.',
     catalog:'Review materials', catalogLoading:'Reading registered versions…', catalogChanged:'Refresh the snapshot to check the current review registration.',
     catalogOnly:'Original ledger available. Its entries are not indexed here.', nativeAssets:'Ledger entries',
-    noCatalog:'No review catalog is linked. Browse the registered sources below.', itemCount:'review items',
+    noCatalog:'No review catalog is linked. Browse the registered sources below.', itemCount:'catalog entries',
     reviewMismatch:'Review client differs from the overview. Preview a client refresh before updating.',
     clientBlocked:'The review client does not match this project binding. Refresh the prepared client.',
     client:'Review client', differentBuild:'Different client build', unconfirmedUse:'Selection alone does not confirm in-game use.',
@@ -74,7 +74,7 @@ const homeWords = {
     otherStatus:'其他记录', editDraft:'编辑草稿', copyPath:'复制相对路径', pathCopied:'已复制相对路径。',
     catalog:'审阅材料', catalogLoading:'正在读取登记版本…', catalogChanged:'请更新摘要并核对当前审阅入口。',
     catalogOnly:'采用台账可读原文，尚未建立条目索引。', nativeAssets:'资产台账条目',
-    noCatalog:'尚未关联审阅目录，可查看已登记的原始资料。', itemCount:'个审阅项',
+    noCatalog:'尚未关联审阅目录，可查看已登记的原始资料。', itemCount:'个素材条目',
     reviewMismatch:'审阅客户端与总览版本不一致。更新前请先预检客户端。', clientBlocked:'审阅客户端与项目绑定不一致，请更新已准备的客户端。',
     client:'审阅客户端', differentBuild:'客户端构建不同', unconfirmedUse:'指定用途仍需通过实际游戏确认使用情况。',
     priority:'本轮重点', unclosed:'未结记录', outcomes:'已有成果', later:'后续安排', closed:'已关闭',
@@ -84,7 +84,7 @@ const homeWords = {
     taskCount:'任务', epicCount:'工作组', planCount:'计划', completedCriteria:'已满足的目标条件',
     noFeedback:'没有明确标为等待反馈的活动记录。', noOutcomes:'当前来源尚无已记录的成果。',
     noCriteria:'其余条件请查看原计划。', unclosedHint:'未结记录也包含后续计划和尚待验收的工作。',
-    participantLink:'无提示试玩链接', comparison:'对照版本',
+    participantLink:'给试玩者的链接（无提示）', comparison:'对照版本',
     unbound:'报告对应版本未确认', invalidBinding:'请核对报告开头的试玩版本标识。',
     reportBuild:'报告版本', registeredBuild:'登记版本',
     projectOverview: '项目总览', objective: '当前目标', conditions: '目标条件',
@@ -1073,11 +1073,12 @@ function requestSummary(catalog) {
   const kinds=catalog?.requestKinds;
   if (!kinds) return null;
   const marked=Object.entries(kinds).some(([kind,count])=>kind!=='catalog' && count>0);
-  const parts=marked ? [t('requestTotal')+' '+catalog.requested] : [t('scopeMissing')];
+  const parts=marked && (catalog.requested || !kinds.catalog) ?
+    [t('requestTotal')+' '+catalog.requested] : [t('scopeMissing')];
   if (kinds.reference) parts.push(t('referenceItems')+' '+kinds.reference);
   if (marked && kinds.catalog) parts.push(t('untyped')+' '+kinds.catalog);
   const note=el('p','request-summary',parts.join(' · '));
-  if (marked) note.append(el('small','muted',' '+t('requestHelp')));
+  if (catalog.requested) note.append(el('small','muted',' '+t('requestHelp')));
   return note;
 }
 function workStatus(row) {
@@ -1181,6 +1182,10 @@ function simpleOverview(main) {
     stage.append(button((row.meta?.id || row.title)+' ›',()=>showSource(row,true),'link'));
   }
   const source=factSource(objective?.next || objective);
+  const documents=section('design');
+  const singleDoc=!objective && !report && !narrative.parallel_tracks && documents.length===1 &&
+    !rawSources('design').length ? documents[0] : null;
+  let nextHeadline=false;
   let headline=objective?.text || report?.headline || (narrative.parallel_tracks ? t('parallel') :
     narrative.vision?.text || section('design')[0]?.title || data.project.name || t('projectOverview'));
   let next=objective?.next?.text || report?.playtest?.experience?.[0] || report?.summary || '';
@@ -1191,6 +1196,7 @@ function simpleOverview(main) {
     const lead=next.match(/^.*?(?:[。！？]|[.!?](?=\s|$)|$)/u)?.[0];
     if (lead && brief(lead)) {
       headline=lead;
+      nextHeadline=Boolean(objective?.next?.text);
       next=next.slice(lead.length).trim();
     } else {
       const short=category=>category?.match(/^.*?(?:[。！？]|[.!?](?=\s|$)|$)/u)?.[0];
@@ -1203,12 +1209,39 @@ function simpleOverview(main) {
       }
     }
   }
+  copy.append(stage);
+  // The action can lead the page without replacing the original goal.
+  if (objective?.text && objective.text!==headline && objective.text!==next) {
+    const original=el('p','daily-goal',objective.text);
+    original.id='daily-goal';
+    original.hidden=true;
+    const toggle=button(t('objective'),()=>{
+      original.hidden=!original.hidden;
+      toggle.setAttribute('aria-expanded',String(!original.hidden));
+    },'link goal-disclosure');
+    toggle.setAttribute('aria-expanded','false');
+    toggle.setAttribute('aria-controls',original.id);
+    stage.append(toggle);
+    copy.append(original);
+  }
   const title=el('h1','',headline);
-  copy.append(stage,title);
-  if (next && next!==headline) copy.append(el('p','daily-next',next));
+  if (nextHeadline) {
+    stage.prepend(el('span','daily-purpose',t('next')));
+    title.setAttribute('aria-describedby','daily-purpose');
+    stage.firstElementChild.id='daily-purpose';
+  }
+  copy.append(title);
+  if (next && next!==headline) {
+    const note=el('div','daily-description-line');
+    if (!nextHeadline && objective?.next?.text) note.append(el('strong','daily-next-label',t('next')));
+    note.append(el('p','daily-next',next));
+    copy.append(note);
+  }
+  if (singleDoc?.summary && singleDoc.summary!==headline && singleDoc.summary!==next)
+    copy.append(el('p','daily-next',singleDoc.summary));
   if (!objective && !narrative.parallel_tracks && !report) copy.append(el('p','muted',t('noObjective')));
   if (narrative.parallel_tracks && !objective)
-    for (const track of (narrative.tracks || []).slice(0,3)) copy.append(openingFact(track,''));
+    for (const track of (narrative.tracks || []).slice(0,3)) copy.append(openingFact(track,track.stage || ''));
   const actions=el('div','actions round-actions');
   if (play) {
     const launch=toolButton(t('playRound'),'play',play,'primary');
@@ -1218,8 +1251,16 @@ function simpleOverview(main) {
   }
   if (source) actions.append(button(t('source')+' ›',()=>showSource(source,true),'link'));
   if (report) actions.append(deliveryLink(report));
-  if (!actions.childElementCount && section('design').length)
-    actions.append(button(t('design')+' ›',()=>navigate('design'),'primary'));
+  let leadPage='';
+  if (!actions.childElementCount) {
+    const workAvailable=section('work').length || rawSources('work').length;
+    const designAvailable=documents.length || rawSources('design').length;
+    if (workAvailable && (narrative.parallel_tracks || !designAvailable)) leadPage='work';
+    else if (designAvailable) leadPage='design';
+    if (leadPage==='design' && singleDoc)
+      actions.append(button(t('source')+' ›',()=>showSource(singleDoc,true),'primary'));
+    else if (leadPage) actions.append(button(t(leadPage)+' ›',()=>navigate(leadPage),'primary'));
+  }
   if (actions.childElementCount) copy.append(actions);
   if (play) {
     const info=el('small','daily-binding',play.title+' · '+(report ? report.playBuild || play.baseline || report.title :
@@ -1275,11 +1316,19 @@ function simpleOverview(main) {
     const catalog=target?.catalog;
     const {description,links}=row('catalog',catalog?.count ? catalog.count+' '+t('itemCount') : '');
     if (target) {
-      description.append(el('p','',target.title));
+      const heading=el('p','',target.title);
+      if (target.baseline) heading.append(el('small','muted review-baseline',' · '+t('baseline')+' '+display(target.baseline)));
+      description.append(heading);
       const status=requestSummary(catalog);
       if (status) description.append(status);
       if (target.status==='unavailable') description.append(el('p','diagnostic',targetStatus(target)));
-      else links.append(toolButton(t(target.roundReview?'reviewItems':'review')+' ↗','review',target,'daily-open'));
+      else {
+        const open=toolButton(t(target.roundReview?'reviewItems':'review'),'review',target,'daily-open');
+        const arrow=el('span','',' ↗');
+        arrow.setAttribute('aria-hidden','true');
+        open.append(arrow);
+        links.append(open);
+      }
       clientNote(description,target);
     } else if (entries.length) {
       description.append(el('p','',t('chooseReview')+' · '+entries.length));
@@ -1289,6 +1338,7 @@ function simpleOverview(main) {
   }
   const more=el('div','daily-more');
   for (const key of ['design','work','deliveries']) {
+    if (key===leadPage) continue;
     if (!section(key).length && !rawSources(key).length && !(key==='deliveries' && tool('play').length)) continue;
     more.append(button(t(key)+' ›',()=>navigate(key),'link'));
   }
@@ -1392,7 +1442,7 @@ function overview(main) {
     const materials=el('section','details home-materials');
     heading(materials,t('catalog'),'assets');
     const totals=el('div','material-totals');
-    const labels=lang==='zh-CN' ? ['分组','审阅项','版本与视图'] : ['Groups','Review items','Versions & views'];
+    const labels=lang==='zh-CN' ? ['分组','素材条目','版本与视图'] : ['Groups','Catalog entries','Versions & views'];
     for (const [index,size] of [top.catalog.groups,top.catalog.count,top.catalog.versions].entries()) {
       if (!Number.isInteger(size)) continue;
       const metric=el('div');

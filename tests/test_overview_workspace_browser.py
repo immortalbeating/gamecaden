@@ -26,12 +26,13 @@ class WorkspaceBrowser(unittest.TestCase):
         self.targets = {"schema": "gamecaden.overview-targets.v1"}
         self.port = free_port()
 
-    def open_panel(self, language="en", page_name="overview", width=1280, view="full"):
+    def open_panel(self, language="en", page_name="overview", width=1280, view="full", selected=None):
         from playwright.sync_api import sync_playwright
         (self.root / "targets.json").write_text(json.dumps(self.targets), encoding="utf-8")
         result = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
-            delivery_root="deliveries", workspace="game-workflow/workspace.yaml", targets="targets.json",
-            port=self.port, language=language, platform=CURRENT_PLATFORM, view=view))
+            delivery_root="deliveries", workspace=None if selected else "game-workflow/workspace.yaml",
+            targets="targets.json", port=self.port, language=language, platform=CURRENT_PLATFORM, view=view,
+            **(selected or {})))
         self.session = OverviewSession(PreparedEntry(result["entry"]))
         server = OverviewServer(self.session)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -53,6 +54,18 @@ class WorkspaceBrowser(unittest.TestCase):
         page.locator("main h1").wait_for(timeout=7000)
         return page
 
+    def test_single_document_home_has_a_reading_path_without_a_duplicate_section(self):
+        from playwright.sync_api import expect
+        (self.root / "idea.md").write_text("# Ferry\n\nLight the east pier.", encoding="utf-8")
+        page=self.open_panel(width=390,view=None,selected={"document":["idea.md"]})
+        expect(page.locator(".daily-copy h1")).to_have_text("Ferry")
+        expect(page.locator(".daily-copy")).to_contain_text("Light the east pier.")
+        expect(page.locator(".daily-more button").filter(has_text="Design")).to_have_count(0)
+        expect(page.locator(".daily-lead [data-tool-action]")).to_have_count(0)
+        expect(page.locator("#refresh")).to_be_in_viewport()
+        page.locator(".daily-lead .primary").click()
+        expect(page.locator("main")).to_contain_text("Light the east pier.")
+
     def test_simple_home_reuses_sources_and_remembers_its_own_view(self):
         from playwright.sync_api import expect
         from test_workflow_overview_catalog import register_catalog
@@ -63,6 +76,8 @@ class WorkspaceBrowser(unittest.TestCase):
         page = self.open_panel(view=None)
         expect(page.locator('.daily-copy h1')).to_have_text('Find the pier.')
         expect(page.locator('.daily-next')).to_have_text('Try the ferry.')
+        expect(page.locator('.daily-next-label')).to_have_text('Next')
+        expect(page.locator('.goal-disclosure')).to_have_count(0)
         expect(page.locator('.daily-row').first).to_contain_text('Check navigation.')
         expect(page.locator('.daily-row .client-note')).to_contain_text('0.1.0')
         expect(page.locator('aside')).to_be_hidden()
@@ -96,6 +111,15 @@ class WorkspaceBrowser(unittest.TestCase):
         page=self.open_panel(view=None)
         expect(page.locator("main h1")).to_have_text("Test the entrance.")
         expect(page.locator(".daily-next")).to_have_text("Record the route.")
+        expect(page.locator(".daily-purpose")).to_have_text("Next")
+        goal=page.get_by_role("button",name="Current goal")
+        expect(goal).to_have_attribute("aria-expanded","false")
+        goal.press("Enter")
+        expect(page.locator(".daily-goal")).to_be_visible()
+        expect(page.locator(".daily-goal")).to_have_text("There are several kinds of material to inspect. "*4)
+        expect(page.locator("main h1")).to_have_text("Test the entrance.")
+        goal.press("Space")
+        expect(page.locator(".daily-goal")).to_be_hidden()
         for level in ("simple","full","simple"):
             page.locator(f'[data-level="{level}"]').click()
             expect(page.locator('[data-tool-action="play"]')).to_have_count(1)
@@ -217,6 +241,10 @@ class WorkspaceBrowser(unittest.TestCase):
         with page.expect_popup() as opened:
             page.get_by_role("button", name="Review this version").click()
         review = opened.value
+        expect(review.locator('[data-level=simple]')).to_have_attribute('aria-pressed','true')
+        expect(review.locator('[data-quick=items] option:checked')).to_have_text('Landing sign')
+        expect(review.locator('[data-quick=versions] option:checked')).to_have_text('After')
+        review.locator('[data-level=full]').click()
         expect(review.locator(".item-title")).to_have_text("Landing sign")
         expect(review.locator(".version.on")).to_contain_text("After")
         expect(review.locator(".round-switch-status")).to_contain_text("0.1.0")
@@ -449,6 +477,11 @@ class WorkspaceBrowser(unittest.TestCase):
             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
             if width<=390:
                 self.assertGreater(page.locator(".next-step span").bounding_box()["width"], width*.73)
+        page.locator('[data-level=simple]').click()
+        small=page.locator('.daily-lead .small-evidence img')
+        expect(small).to_be_visible()
+        self.assertEqual(small.evaluate('img=>[img.width,img.height]'), [1,1])
+        page.locator('[data-level=full]').click()
         page.locator(".goal-outcomes").click()
         expect(page.locator('.filters button[aria-pressed=true]')).to_contain_text("Outcomes")
         expect(page.locator(".outcome-links")).to_contain_text("Dock image")

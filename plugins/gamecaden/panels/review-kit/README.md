@@ -13,6 +13,7 @@ When using your own static server, serve the kit's `.mjs` and `.js` files with `
 | File | Role |
 |---|---|
 | `index.html`, `review-kit.css`, `app.mjs` | Page shell, styles, queue/inspector/export logic |
+| `review-views.mjs` | Presentation preferences, filtered navigation, checks and momentary comparison |
 | `review-queue.mjs`, `review-batch.mjs` | Filterable outline, request types and scoped group draft preflight |
 | `question-materials.mjs`, `question-materials.css` | On-demand local reading, playback and side-by-side document comparison |
 | `viewer.mjs` | Canvas stage: integer zoom, pan, frames, onion skin, pivot/bounds/grid, alpha/semi-transparent/off-palette views, tile/half-offset/normal-lighting/nine-slice/target-size image views, side/wipe/diff/flicker comparison, region annotations, backdrops |
@@ -58,6 +59,10 @@ Newly prepared entries open in **Simple** by default. Existing entries and stati
 Simple opens the selected material without fetching queue or version-strip thumbnails. Use the item picker, previous and next controls, version selector and the same response fields as in Full. Existing links and the declared opening selection still take precedence. A new unlinked simple session starts at the first explicit request when one exists. Counts beside the arrows indicate position within the current filter. Read-only items stay available. The complete queue, detailed checks, group actions and display aids remain available in Full. The two views preserve the selection, filters, draft and loaded stage.
 
 Hold **Compare** on a supported image or sprite to inspect a temporary reference. Release the pointer, Space or Enter, or press Escape, to return. The preview labels its own version and does not change the opinion target. A reference with a mismatched declared digest cannot be previewed this way. Focus mode retains the current review guidance but leaves decision shortcuts inactive.
+
+For streamed media, choose **Verify full file** before recording an answer. A failed check stays accessible on that item. Switch to Full for detailed controls. Returning to Full restores the previous comparison and display aids if their original stage and candidate are still loaded.
+
+The initial canvas uses a neutral graphite shade. The swatches also provide medium gray, dark, light and, for 2D work, a transparency checker. A narrow animation timeline keeps frame numbers on their own line. Resize or step to bring the current frame into view.
 
 ## Comparison versions
 

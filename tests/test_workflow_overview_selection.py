@@ -60,6 +60,31 @@ class SelectedSources(unittest.TestCase):
         with self.assertRaises(ActionError):
             prepare(self.args)
 
+    def test_view_only_preparation_keeps_the_saved_sources_and_targets(self):
+        import shutil
+        shutil.copytree(PACKAGE / 'examples/v1/project/game-workflow', self.root / 'game-workflow')
+        self.args.language = 'zh-CN'
+        self.args.delivery_root = 'builds'
+        self.args.targets = 'targets.json'
+        target = self.root / self.args.targets
+        target.write_text('{"schema":"gamecaden.overview-targets.v1"}', encoding='utf-8')
+        before = PreparedEntry(prepare(self.args)['entry'])
+        for name in ('plan', 'document', 'ledger', 'language', 'delivery_root', 'targets'):
+            setattr(self.args, name, None)
+        self.args.view = 'full'
+        after = PreparedEntry(prepare(self.args)['entry'])
+        for name in ('mapping', 'language', 'delivery_root', 'declaration', 'declaration_revision', 'port'):
+            self.assertEqual(getattr(before, name), getattr(after, name))
+        self.assertEqual(after.default_view, 'full')
+        self.assertEqual(OverviewSession(after).overview()['narrative']['objective']['text'], 'Check the route.')
+        target.write_bytes(target.read_bytes() + b'\n')
+        with self.assertRaisesRegex(ActionError, 'declaration changed'):
+            prepare(self.args)
+        self.assertEqual(PreparedEntry(after.path).config_revision, after.config_revision)
+        self.args.workspace = 'game-workflow/workspace.yaml'
+        rebound = PreparedEntry(prepare(self.args)['entry'])
+        self.assertEqual(rebound.mapping, self.root / self.args.workspace)
+
     def test_parallel_plans_and_preserved_mapping(self):
         self.args.plan.append('other.md')
         (self.root / 'other.md').write_text('## Current objective\nTry fishing.', encoding='utf-8')

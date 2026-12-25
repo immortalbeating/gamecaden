@@ -1,7 +1,7 @@
 // Per-project browser preferences. A picture is decoration, never an adoption decision.
 const translations = {
   en: {
-    view:'Overview view', simple:'Simple', full:'Full', pages:'Project pages',
+    level:'Overview view', simple:'Simple', full:'Full', pages:'Project pages',
     layout:'Overview layout', illustrated:'Illustrated', compact:'Compact',
     clear:'Remove header image', set:'Use as header image',
     saved:'Header image selected for this browser.', cleared:'Header image removed.',
@@ -10,7 +10,7 @@ const translations = {
     footage:'Video', still:'Image', view:'Open evidence', recorded:'Source material'
   },
   'zh-CN': {
-    view:'总览视图', simple:'简明', full:'完整', pages:'项目页面',
+    level:'总览视图', simple:'简明', full:'完整', pages:'项目页面',
     layout:'总览布局', illustrated:'图文总览', compact:'紧凑总览',
     clear:'移除页眉图', set:'设为项目页眉图',
     saved:'已在此浏览器设置项目页眉图。', cleared:'已移除页眉图。',
@@ -145,7 +145,7 @@ export function createDisplay({el, button, request, msg, render}) {
       option.textContent=label(option.dataset.level);
       option.setAttribute('aria-pressed',String((option.dataset.level==='simple')===simple));
     }
-    switcher.setAttribute('aria-label',label('view'));
+    switcher.setAttribute('aria-label',label('level'));
     pages.textContent=label('pages');
     if (translate) {
       control.setAttribute('aria-label',label('layout'));

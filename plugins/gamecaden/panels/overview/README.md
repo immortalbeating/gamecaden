@@ -12,6 +12,8 @@ One selected file is sufficient. Repeat an option for additional originals. A pl
 
 Use `--workspace` for an adopted mapping instead of the file options. A different selection cannot overwrite a customized mapping. Reuse the existing file with `--workspace` or choose another entry. Original-format collections remain readable by role, separate from structured totals. Competing explicit goals stay visible with their sources. They cannot determine the user's priority.
 
+A new entry without selected files looks for `game-workflow/workspace.yaml`. Re-preparing without a source choice keeps the entry's saved mapping. A view-only change also preserves the target declaration and rejects an unexpected change in its bytes. Pass `--targets` to bind a reviewed replacement explicitly. External collections can include plain-text originals. Ordinary native Task directories continue to use their registered formats.
+
 ### Reading plans and work
 
 **This round** shows the stated goal, the next step and work directly linked from that step or the current report. Link to the original Task or Epic document in a Next step / 下一步 paragraph. A Current stage / 当前阶段 heading above a goal can give it context. Related siblings and arbitrary open records stay in the full work list. An unambiguous lone active item may still provide context when there is no goal or report. An excerpt quotes a bounded portion of the original. It cannot change a record's status.
@@ -44,7 +46,7 @@ The home and asset summaries count explicitly requested decisions, experience ch
 
 The first preparation of a new overview entry defaults to **Simple**. Existing entries without a view setting keep **Full**. To choose an initial preference explicitly, use `prepare --view simple` or `prepare --view full`. Re-preparing an entry preserves its default unless explicitly changed. Switching views in the header is local to the browser and project. It neither rewrites the entry nor changes a review or a work record.
 
-Simple shows the stated priority, available play action, outcomes, pending work and registered material. Use **Project pages** for the source pages or **Full** for the complete lists and independent tools. The simple home does not request a catalog, decode a header image or open the review service. A report image or visible recorded outcome can still load in the illustrated layout. Compact omits that preview in either home view. Invalid sources, unavailable actions and version conflicts remain visible.
+Simple shows the stated priority, available play action, outcomes, pending work and registered material. If a long goal gives the headline to a complete sentence from the next step, use **Current goal** to expand the original text. Use **Project pages** for the source pages or **Full** for the complete lists and independent tools. The simple home does not request a catalog, decode a header image or open the review service. A report image or visible recorded outcome can still load in the illustrated layout. Compact omits that preview in either home view. Invalid sources, unavailable actions and version conflicts remain visible.
 
 ### Layout and project identity
 
