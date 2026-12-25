@@ -33,6 +33,7 @@ from overview_actions import (ActionError, CURRENT_PLATFORM, NO_WINDOW, Overview
 from overview_sources import OverviewSources, SourceError
 from workflow_formats import WorkflowError, json_load, revision, validate, yaml_dump
 from workflow_storage import atomic_write, file_revision
+from workflow_project import ParsedDocumentCache
 
 PANEL = Path(__file__).resolve().parents[1] / "panels" / "overview"
 ENTRY_SCHEMA = "gamecaden.overview-entry.v1"
@@ -251,7 +252,8 @@ class OverviewSession:
         self.entry = entry
         targets = entry.targets()
         self.media_secret = secrets.token_bytes(32)
-        self.sources = OverviewSources(entry.mapping, entry.delivery_root, targets.get("reports", ()), self.media_secret)
+        self._parse_cache = ParsedDocumentCache()
+        self.sources = OverviewSources(entry.mapping, entry.delivery_root, targets.get("reports", ()), self.media_secret, self._parse_cache)
         checked(self.sources.root == entry.root, "The workspace belongs to another project.")
         self.actions = OverviewActions(entry.root, targets)
         if entry.pinned:
@@ -304,7 +306,7 @@ class OverviewSession:
 
     def refresh(self):
         self.entry.check_revision()
-        sources = OverviewSources(self.entry.mapping, self.entry.delivery_root, self.sources.registered_reports, self.media_secret)
+        sources = OverviewSources(self.entry.mapping, self.entry.delivery_root, self.sources.registered_reports, self.media_secret, self._parse_cache)
         checked(sources.root == self.entry.root, "The workspace belongs to another project.")
         model = sources.summary()
         reports = {row["path"]: row for row in model["sections"]["deliveries"]}

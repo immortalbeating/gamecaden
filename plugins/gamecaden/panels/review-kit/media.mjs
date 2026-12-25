@@ -31,17 +31,155 @@ function pixels(bitmap) {
   return ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
 }
 
+// Image entries count decoded bitmap + RGBA pixels + retained encoded bytes. Eviction
+// releases the cache's ownership only: a viewer or an in-flight check may still use
+// the object. The bitmap's finalizer revokes its URL after the last user releases it.
+function limitConcurrency(limit) {
+  let active = 0;
+  const queue = [];
+  function pump() {
+    while (active < limit && queue.length) {
+      const job = queue.shift();
+      active++;
+      Promise.resolve().then(job.work).then(job.resolve, job.reject).finally(() => { active--; pump(); });
+    }
+  }
+  return work => new Promise((resolve, reject) => {
+    queue.push({ work, resolve, reject });
+    pump();
+  });
+}
+const runImage = limitConcurrency(2);
+const IMAGE_BUDGET = 128 * 1024 * 1024;
+const images = new Map();
+const observedImages = new Map();
+function observeImage(url, sha256) {
+  const previous=observedImages.get(url);
+  observedImages.set(url,sha256);
+  if (previous===sha256 || previous===undefined) return;
+  // A fresh decode after eviction can observe different bytes at the same URL.
+  for (const [key,result] of results) {
+    if (result.verification?.files?.some(file=>file.url===url && file.actualSha256!==sha256)) results.delete(key);
+  }
+}
+let imageBytes = 0;
+const imageFinalizer = typeof FinalizationRegistry === 'function'
+  ? new FinalizationRegistry(src => URL.revokeObjectURL(src)) : null;
+function forgetImage(key) {
+  const entry = images.get(key);
+  if (!entry) return;
+  images.delete(key);
+  imageBytes -= entry.size || 0;
+}
+function trimImages() {
+  while (imageBytes > IMAGE_BUDGET || images.size > CACHE_LIMIT) {
+    const victim = [...images].find(([, entry]) => entry.size);
+    if (!victim) break;
+    forgetImage(victim[0]);
+  }
+}
 export function loadImage(url) {
-  const key = 'img:' + url;
-  if (cache.has(key)) return remember(key, cache.get(key));
-  const promise = (async () => {
+  const existing = images.get(url);
+  if (existing) {
+    images.delete(url); images.set(url, existing);
+    return existing.promise;
+  }
+  const entry = { size: 0, promise: null };
+  images.set(url, entry);
+  entry.promise = runImage(async () => {
     const { buffer, sha256, type } = await fetchBytes(url);
-    const bitmap = await createImageBitmap(new Blob([buffer], { type }));
-    const src = URL.createObjectURL(new Blob([buffer], { type }));
-    return { bitmap, src, width: bitmap.width, height: bitmap.height, data: pixels(bitmap), sha256, bytes: buffer.byteLength };
-  })();
-  promise.catch(() => { if (cache.get(key) === promise) cache.delete(key); });
-  return remember(key, promise);
+    if (images.get(url)===entry) observeImage(url,sha256);
+    const blob = new Blob([buffer], { type });
+    const bitmap = await createImageBitmap(blob);
+    let src;
+    try {
+      const data = pixels(bitmap);
+      const image = { bitmap, width: bitmap.width, height: bitmap.height, data, sha256, bytes: buffer.byteLength,
+        // Ordinary canvas display and checks never need an object URL.
+        get src() {
+          if (!src) {
+            src = URL.createObjectURL(blob);
+            imageFinalizer?.register(bitmap, src);
+          }
+          return src;
+        }
+      };
+      if (images.get(url) === entry) {
+        entry.size = buffer.byteLength + bitmap.width * bitmap.height * 8;
+        imageBytes += entry.size;
+        trimImages();
+      }
+      return image;
+    } catch (error) {
+      bitmap.close();
+      if (src) URL.revokeObjectURL(src);
+      throw error;
+    }
+  });
+  entry.promise.catch(() => { if (images.get(url) === entry) forgetImage(url); });
+  return entry.promise;
+}
+
+// Thumbnails are independent small rasters, never full-image cache entries.
+// Limit the number of simultaneous full decodes even when a version strip is large.
+const runThumbnail = limitConcurrency(2);
+function thumbnailCanvas(width, height) {
+  return Object.assign(document.createElement('canvas'), {width, height});
+}
+export function loadThumbnail(url, media = null, current = () => true) {
+  return runThumbnail(async () => {
+    if (!current()) throw new Error('Thumbnail no longer needed');
+    const full = images.get(url);
+    let bitmap;
+    if (full) {
+      bitmap = (await full.promise).bitmap;
+    } else {
+      const response = await fetch(url, {cache:'no-cache'});
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      if (!current()) throw new Error('Thumbnail no longer needed');
+      bitmap = await createImageBitmap(blob);
+    }
+    try {
+      const {width, height} = bitmap;
+      const w = media?.frameWidth, h = media?.frameHeight, n = media?.frameCount;
+      const valid = media?.kind === 'sprite' && [w,h,n].every(v => Number.isSafeInteger(v) && v > 0) && n <= Math.floor(width/w)*Math.floor(height/h);
+      let rect = {x:0, y:0, w:width, h:height};
+      if (valid) {
+        const columns = Math.floor(width/w), step = Math.max(1, Math.ceil(Math.max(w,h)/160));
+        const sw = Math.ceil(w/step), sh = Math.ceil(h/step);
+        const sample = thumbnailCanvas(sw, sh), ctx = sample.getContext('2d', {willReadFrequently:true});
+        const poses = [Math.floor(n/2),0,Math.floor(n/4),Math.floor(n*3/4),n-1];
+        for (const frame of new Set(poses)) {
+          const x = frame%columns*w, y = Math.floor(frame/columns)*h;
+          ctx.clearRect(0,0,sw,sh); ctx.drawImage(bitmap,x,y,w,h,0,0,sw,sh);
+          const data = ctx.getImageData(0,0,sw,sh).data;
+          let left=sw, right=-1, top=sh, bottom=-1, translucent=false;
+          for (let row=0;row<sh;row++) for (let col=0;col<sw;col++) {
+            if (data[(row*sw+col)*4+3]<12) { translucent=true; continue; }
+            left=Math.min(left,col); right=Math.max(right,col); top=Math.min(top,row); bottom=Math.max(bottom,row);
+          }
+          if (right<left) continue;
+          if (!translucent) {
+            // Preserve the first tile on opaque sheets, unless the lead-in is empty.
+            ctx.clearRect(0,0,sw,sh); ctx.drawImage(bitmap,0,0,w,h,0,0,sw,sh);
+            rect = ctx.getImageData(0,0,1,1).data[3]>=12 ? {x:0,y:0,w,h} : {x,y,w,h};
+          } else {
+            const pad=1+Math.ceil(Math.max(right-left,bottom-top)*.065);
+            const l=Math.max(0,left-pad)*step, t=Math.max(0,top-pad)*step;
+            rect={x:x+l,y:y+t,w:Math.min(w,(right+pad+1)*step)-l,h:Math.min(h,(bottom+pad+1)*step)-t};
+          }
+          break;
+        }
+        if (rect.w===width && rect.h===height) rect={x:0,y:0,w,h};
+      }
+      const scale = Math.min(1, 96/Math.max(rect.w,rect.h));
+      const canvas = thumbnailCanvas(Math.max(1,Math.round(rect.w*scale)),Math.max(1,Math.round(rect.h*scale)));
+      const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = scale < 1;
+      ctx.drawImage(bitmap,rect.x,rect.y,rect.w,rect.h,0,0,canvas.width,canvas.height);
+      return {src:canvas.toDataURL('image/png'),width:canvas.width,height:canvas.height};
+    } finally { if (!full) bitmap.close(); }
+  });
 }
 
 // Parse ordinary uncompressed PCM WAV samples before browser resampling. Unsupported variants return null.
@@ -118,7 +256,7 @@ async function invalidateCandidate(key, media) {
   for (const [otherKey, result] of results) {
     if (result.verification?.files?.some(file => urls.has(file.url))) results.delete(otherKey);
   }
-  for (const url of urls) for (const prefix of ['img:', 'audio:', 'video:']) cache.delete(prefix + url);
+  for (const url of urls) { forgetImage(url); for (const prefix of ['audio:', 'video:']) cache.delete(prefix + url); }
   if (media.font?.url) { const { invalidateFont } = await import('./text-view.mjs'); invalidateFont(media.font.url); }
   if (media.kind === 'tilemap') { const { invalidateTilemap } = await import('./tilemap.mjs'); invalidateTilemap(media.url); }
   if (media.kind === 'model') {
@@ -238,7 +376,10 @@ export function checkCandidate(key, media, spec = {}, options = {}) {
     }
     const startRevision = revision;
     const result = await run();
-    if (result.verification?.files?.some(file => (invalidatedAt.get(file.url) || 0) > startRevision)) {
+    if (result.verification?.files?.some(file => (invalidatedAt.get(file.url) || 0) > startRevision ||
+        (observedImages.has(file.url) && observedImages.get(file.url)!==file.actualSha256 &&
+          (['layer','normal','data-image','poster'].includes(file.role) ||
+           (file.role==='media' && ['image','sprite'].includes(media.kind)))))) {
       result.verification = { ...result.verification, state: 'unbound', reason: 'A dependency was refreshed during this check; rerun it' };
     } else results.set(key, result);
     return result;

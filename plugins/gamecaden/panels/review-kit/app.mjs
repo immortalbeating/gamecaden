@@ -3,7 +3,7 @@ import { stringsFor } from './strings.mjs';
 import { createViewer, frameDuration } from './viewer.mjs';
 import { createAudioView } from './audio-view.mjs';
 import { createVideoView } from './video-view.mjs';
-import { checkCandidate, cachedResult, loadImage, fileDigests } from './media.mjs';
+import { checkCandidate, cachedResult, loadImage, loadThumbnail, fileDigests } from './media.mjs';
 import { sha256Hex, parsePalette } from './analysis.mjs';
 import { reviewDigest, draftState } from './review-identity.mjs';
 import { renderQuestion } from './question-materials.mjs';
@@ -655,8 +655,27 @@ function startApp(model, t, manifestSha, boundLink) {
   const checkKey = (item, candidate = candidateOf(item)) => JSON.stringify([item.id, candidate?.id]);
   const checkStatus = item => cachedResult(checkKey(item))?.status || null;
   // A shared dependency refresh can evict another candidate's result. Its old object cannot remain ready.
-  const verificationFor = (item, candidate = candidateOf(item)) =>
-    candidate?.checkResult && candidate.checkResult === cachedResult(checkKey(item, candidate)) ? candidate.verification : undefined;
+  function verificationFor(item, candidate = candidateOf(item)) {
+    if (!candidate?.checkResult || candidate.checkResult !== cachedResult(checkKey(item,candidate))) return;
+    const {media,verification} = candidate;
+    if (verification.state==='failed') return verification;
+    const same=(url,image)=>image && verification.files?.some(f=>f.url===url && f.actualSha256===image.sha256);
+    if (item===ui.current && candidate===candidateOf(item) && !ui.reading && media.kind==='data' && media.images?.length) {
+      const shown=host._reviewImages;
+      if (!shown) return;
+      if (!shown.every(({image,loaded})=>same(image.url,loaded))) return {...verification,state:'failed'};
+    }
+    if (item===ui.current && candidate===candidateOf(item) && !ui.reading &&
+        ['image','sprite','layers'].includes(media.kind)) {
+      const shown=viewer.get().a;
+      if (!shown || shown.key!==checkKey(item,candidate)) return;
+      const matches=media.kind==='layers'
+        ? media.layers.every((layer,i)=>same(layer.url,shown.images[i]))
+        : same(media.url,shown.images[0]) && (!media.normalUrl || same(media.normalUrl,shown.normal));
+      if (!matches) return {...verification,state:'failed'};
+    }
+    return verification;
+  }
   function canEdit(item) {
     if (readOnlySelection(item)) return false;
     if (item.question) return matches(item);
@@ -702,87 +721,71 @@ function startApp(model, t, manifestSha, boundLink) {
         <span class="mono">${count}</span></button>`;
   }
 
-  function validGrid(image, media) {
-    const {frameWidth:w,frameHeight:h,frameCount:n}=media;
-    return [w,h,n].every(value=>Number.isSafeInteger(value) && value>0) &&
-      n<=Math.floor(image.width/w)*Math.floor(image.height/h);
+  const THUMB_BUDGET = 8 * 1024 * 1024, THUMB_ENTRIES = 384;
+  let thumbBytes = 0;
+  const thumbKey = (url, media) => JSON.stringify([url, media?.kind === 'sprite' ? [media.frameWidth,media.frameHeight,media.frameCount] : null]);
+  function forgetThumb(key) {
+    const entry = ui.thumbs.get(key);
+    if (entry) { thumbBytes -= entry.bytes || 0; ui.thumbs.delete(key); }
   }
-  function frameKey(m) { return [m.frameWidth,m.frameHeight,m.frameCount].join('/'); }
-
-  // Trim the queue projection only. A large transparent margin is useful to
-  // the canvas but can make hundreds of motion thumbnails indistinguishable.
-  function thumbnailPose(image, media) {
-    if (!validGrid(image,media)) return null;
-    const {frameWidth:w,frameHeight:h,frameCount:n}=media;
-    const columns=Math.floor(image.width/w);
-    const step=Math.max(1,Math.ceil(Math.max(w,h)/160));
-    const first={x:0,y:0,w,h};
-    const poses=[Math.floor(n/2),0,Math.floor(n/4),Math.floor(n*3/4),n-1];
-    for (const frame of new Set(poses)) {
-      const x=frame%columns*w, y=Math.floor(frame/columns)*h;
-      let left=w, right=-1, top=h, bottom=-1, translucent=false;
-      for (let row=0;row<h;row+=step) {
-        const start=((y+row)*image.width+x)*4+3;
-        for (let col=0;col<w;col+=step) {
-          if (image.data[start+col*4]<12) { translucent=true; continue; }
-          left=Math.min(left,col); right=Math.max(right,col);
-          top=Math.min(top,row); bottom=Math.max(bottom,row);
-        }
-      }
-      if (right<left) continue;
-      // Preserve the first tile on opaque sheets. An empty lead-in must not
-      // replace a visible pose, even when the latter fills the entire frame.
-      if (!translucent) return image.data[3] >= 12 ? first : {x,y,w,h};
-      const pad=step+Math.ceil(Math.max(right-left,bottom-top)*.065);
-      left=Math.max(0,left-pad); top=Math.max(0,top-pad);
-      return {x:x+left,y:y+top,w:Math.min(w,right+pad+1)-left,h:Math.min(h,bottom+pad+1)-top};
+  function forgetThumbUrl(url) {
+    for (const [key, entry] of ui.thumbs) if (entry.url === url) forgetThumb(key);
+  }
+  function trimThumbs() {
+    while (thumbBytes > THUMB_BUDGET || ui.thumbs.size > THUMB_ENTRIES) forgetThumb(ui.thumbs.keys().next().value);
+  }
+  // Cancel queued work after a scroll or a selection change. Already decoded
+  // small previews can remain in the bounded LRU until another row needs room.
+  const visibleThumbs = {rows:new Set(),versions:new Set()};
+  let paintingThumbs;
+  function startThumbs(area) {
+    paintingThumbs=visibleThumbs[area];
+    paintingThumbs.clear();
+  }
+  function finishThumbs() {
+    paintingThumbs=null;
+    for (const [key,entry] of ui.thumbs) {
+      if (!entry.src && !entry.failed && !visibleThumbs.rows.has(key) && !visibleThumbs.versions.has(key)) forgetThumb(key);
     }
-    return first;
   }
   function thumbSource(url, media=null) {
     if (!url) return '';
-    if (!ui.thumbs.has(url)) {
-      const thumbnail = { src: '', layouts:new Map(), poses:new Map() };
-      ui.thumbs.set(url, thumbnail);
+    const key = thumbKey(url,media);
+    if (paintingThumbs) {
+      // Keep a pathological stack of many layers from thrashing visible previews.
+      if (paintingThumbs.size>=32 && !paintingThumbs.has(key)) return '';
+      paintingThumbs.add(key);
+    }
+    let thumbnail = ui.thumbs.get(key);
+    if (!thumbnail) {
+      thumbnail = {url, src:'', bytes:0};
+      ui.thumbs.set(key, thumbnail); trimThumbs();
       const repaint = () => { paintRows(); if (ui.current) renderVersions(); };
       const fetchThumb = retry => {
-        if (ui.thumbs.get(url) !== thumbnail) return;
-        loadImage(url).then(image => {
-          if (ui.thumbs.get(url) !== thumbnail) return;
+        if (ui.thumbs.get(key) !== thumbnail) return;
+        loadThumbnail(url,media,() => ui.thumbs.get(key) === thumbnail).then(image => {
+          if (ui.thumbs.get(key) !== thumbnail) return;
           thumbnail.src = image.src;
-          thumbnail.width = image.width;
-          thumbnail.height = image.height;
-          for (const [key,grid] of thumbnail.layouts) thumbnail.poses.set(key,thumbnailPose(image,grid));
-          thumbnail.layouts.clear();
+          thumbnail.bytes = image.src.length * 2 + image.width * image.height * 4;
+          thumbBytes += thumbnail.bytes; trimThumbs();
           repaint();
         }).catch(() => {
-          if (ui.thumbs.get(url) !== thumbnail) return;
+          if (ui.thumbs.get(key) !== thumbnail) return;
           if (retry) setTimeout(() => fetchThumb(false), 600);
           else { thumbnail.failed = true; repaint(); }
         });
       };
       fetchThumb(true);
-    }
-    const thumbnail=ui.thumbs.get(url);
-    if (!thumbnail.src && media?.kind==='sprite') thumbnail.layouts.set(frameKey(media),media);
+    } else { ui.thumbs.delete(key); ui.thumbs.set(key,thumbnail); }
     return thumbnail.src;
   }
   function thumb(item, candidate = candidateOf(item)) {
     if (item.question && !candidate) return `<div class="thumb">${icon('text')}</div>`;
     const m = candidate.media;
     const src = ['sprite', 'image'].includes(m.kind) ? thumbSource(m.url, m) : m.poster ? thumbSource(m.poster) : '';
-    if (['sprite', 'image'].includes(m.kind) && !src) return ui.thumbs.get(m.url)?.failed
+    if (['sprite', 'image'].includes(m.kind) && !src) return ui.thumbs.get(thumbKey(m.url,m))?.failed
       ? `<div class="thumb" title="${esc(t.mediaFailed)}">${icon('info')}</div>` : '<div class="thumb"></div>';
-    const decoded = ui.thumbs.get(m.url);
-    if (m.kind === 'sprite' && decoded && validGrid(decoded,m)) {
-      const rect = decoded.poses.get(frameKey(m)) || {x:0,y:0,w:m.frameWidth,h:m.frameHeight};
-      const scale = Math.max(rect.w,rect.h);
-      const unit = px => `calc(var(--thumb-size) * ${px/scale})`;
-      const render = scale > 40 ? 'image-rendering:auto;' : '';
-      const position = rect.x || rect.y ? `background-position:${unit(-rect.x)} ${unit(-rect.y)};` : '';
-      return `<div class="thumb"><div class="sheet" style="background-image:url(&quot;${esc(src)}&quot;);background-size:${unit(decoded.width)} ${unit(decoded.height)};${render}${position}width:${unit(rect.w)};height:${unit(rect.h)}"></div></div>`;
-    }
-    if (m.kind === 'sprite' || m.kind === 'image') return `<div class="thumb"><img src="${esc(src)}" alt=""></div>`;
+    if (m.kind === 'sprite' || m.kind === 'image') return `<div class="thumb"><img ${m.kind === 'sprite' ? 'style="width:100%;height:100%;object-fit:contain"' : ''} src="${esc(src)}" alt=""></div>`;
     if (m.kind === 'layers') return `<div class="thumb">${m.layers.map(l => { const source = thumbSource(l.url); return source ? `<img class="stack" src="${esc(source)}" alt="">` : ''; }).join('')}</div>`;
     if (m.kind === 'data') return `<div class="thumb">${icon('data')}</div>`;
     if (m.poster) return `<div class="thumb">${src ? `<img src="${esc(src)}" alt="">` : ''}</div>`;
@@ -812,7 +815,8 @@ function startApp(model, t, manifestSha, boundLink) {
       paintQueued = false;
       const queueFocused = list.contains(document.activeElement);
       const top = list.scrollTop - 200, bottom = list.scrollTop + list.clientHeight + 200;
-      if (!ui.rows.length) { updateSurface(spacerBox, `<div class="empty">${esc(t.noItems)}</div>`); return; }
+      startThumbs('rows');
+      if (!ui.rows.length) { finishThumbs(); updateSurface(spacerBox, `<div class="empty">${esc(t.noItems)}</div>`); return; }
       const rendered = ui.rows.filter(r => r.top + ROW >= top && r.top <= bottom);
       const viewport = rendered.filter(r => r.type === 'item' && r.top >= list.scrollTop && r.top < list.scrollTop + list.clientHeight);
       const focusedIndex = queueFocused ? document.activeElement.closest('[data-index]')?.dataset.index : null;
@@ -826,6 +830,7 @@ function startApp(model, t, manifestSha, boundLink) {
             <div style="min-width:0"><div class="name" title="${esc(r.item.title || r.item.id)}">${esc(r.item.title || r.item.id)}${isReference(r.item) ? ` · ${esc(t.filterReference)}` : ''}</div><div class="sub">${esc(r.item.subtitle || r.item.id)}</div></div>
             <div class="marks">${receiptMarks.has(r.item.id) ? `<span class="receipt-mark" title="${esc(receiptMarks.get(r.item.id))}">${esc(t.sent)}</span>` : ''}${marks(r.item)}</div>
           </div>`).join(''));
+      finishThumbs();
       if (queueFocused && !list.contains(document.activeElement)) $('.row[tabindex="0"]', list)?.focus({ preventScroll: true });
     });
   }
@@ -921,7 +926,7 @@ function startApp(model, t, manifestSha, boundLink) {
         renderViewbar();
         if (refresh) {
           for (const url of [candidate.media.url, candidate.media.poster, ...(candidate.media.layers || []).map(l => l.url),
-            ...(result.verification?.files || []).map(f => f.url)]) ui.thumbs.delete(url);
+            ...(result.verification?.files || []).map(f => f.url)]) forgetThumbUrl(url);
           renderStage();
         } else {
           viewer.annotations(currentAnnotations(), result.frames);
@@ -964,6 +969,7 @@ function startApp(model, t, manifestSha, boundLink) {
 
   let disposeQuestion = null;
   function renderStage() {
+    host._reviewImages = null;
     disposeQuestion?.();
     disposeQuestion = null;
     const item = ui.current, candidate = candidateOf(item);
@@ -1021,10 +1027,16 @@ function startApp(model, t, manifestSha, boundLink) {
         compare: other && ui.compare !== 'off' ? { key: checkKey(item, other), media: other.media } : null,
         annotations: currentAnnotations(), frames: cachedResult(checkKey(item, candidate))?.frames || [],
         palette: spec.palette?.length ? parsePalette(spec.palette) : null, sizes: (spec.previewSizes || []).map(Number).filter(n => n > 0)
-      }).then(() => { if (current()) { renderTimeline(); renderViewbar(); } }).catch(error => {
+      }).then(() => {
+        if (!current()) return;
+        if (candidate.checkResult && candidate.checkResult !== cachedResult(key)) checkPreview(item);
+        viewer.annotations(currentAnnotations(),cachedResult(key)?.frames);
+        renderTimeline(); renderViewbar(); renderInspector(); renderTopbar();
+      }).catch(error => {
         if (!current()) return;
         message.hidden = false;
         message.textContent = `${t.mediaFailed}: ${error.message || error}`;
+        renderInspector();
       });
     } else {
       viewer.clear();
@@ -1058,8 +1070,14 @@ function startApp(model, t, manifestSha, boundLink) {
         host.firstChild.append(frame);
       } else if (media.kind === 'data') {
         host.replaceChildren();
-        Promise.all((media.images || []).map(async image => ({ ...image, url: (await loadImage(image.url)).src })))
-          .then(images => { if (current()) host.innerHTML = dataView(item, { ...media, images }); }).catch(fail);
+        Promise.all((media.images || []).map(async image => ({ image, loaded: await loadImage(image.url) })))
+          .then(entries => {
+            if (!current()) return;
+            host._reviewImages = entries;
+            host.innerHTML = dataView(item, { ...media, images: entries.map(({image, loaded}) => ({...image, url:loaded.src})) });
+            if (candidate.checkResult && candidate.checkResult!==cachedResult(checkKey(item,candidate))) checkPreview(item);
+            renderInspector(); renderTopbar();
+          }).catch(fail);
       } else {
         message.hidden = false;
         message.textContent = t.noPreview;
@@ -1217,17 +1235,28 @@ function startApp(model, t, manifestSha, boundLink) {
     }
   }
 
+  let versionOwner = null;
+  versions.addEventListener('scroll', () => renderVersions(), {passive:true});
+  window.addEventListener('resize', () => { if (ui.current) renderVersions(); });
   function renderVersions() {
     const item = ui.current;
     versions.hidden = item.candidates.length < 2;
-    if (versions.hidden) return;
+    startThumbs('versions');
+    if (versions.hidden) { finishThumbs(); return; }
+    const changedOwner = versionOwner !== item;
+    versionOwner = item;
+    const bounds = versions.getBoundingClientRect(), left = bounds.left - bounds.width, right = bounds.right + bounds.width;
+    const buttons = changedOwner ? [] : [...versions.querySelectorAll('[data-candidate]')];
+    const visible = i => { const rect = buttons[i]?.getBoundingClientRect(); return rect ? rect.right >= left && rect.left <= right : i < 16; };
+    if (changedOwner) requestAnimationFrame(() => { if (ui.current === item) renderVersions(); });
     const current = candidateOf(item), { entry, stale } = entryState(item);
     const selected = new Set(!stale && entry?.answer?.kind === 'choice'
       ? (item.question.response?.choices || []).filter(x => entry.answer.ids.includes(x.id)).map(x => x.candidate) : []);
     updateSurface(versions, `<span class="faint" style="align-self:center">${esc(t.candidates)}</span>` + item.candidates.map((c, i) => `
       <button type="button" class="version${c === current && !reading(item) ? ' on' : ''}" data-candidate="${i}" ${pressed(c === current && !reading(item))}>
-        ${thumb(item, c)}<span>${esc(c.label || c.id)}${c.reviewPolicy === 'reference' ? ' · '+esc(t.filterReference) : ''}</span>${selected.has(c.id) ? `<span class="dot choice" title="${esc(copy.choose)}"></span>` : entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${esc(entry.decision)}"></span>` : ''}
+        ${visible(i) ? thumb(item, c) : '<div class="thumb"></div>'}<span>${esc(c.label || c.id)}${c.reviewPolicy === 'reference' ? ' · '+esc(t.filterReference) : ''}</span>${selected.has(c.id) ? `<span class="dot choice" title="${esc(copy.choose)}"></span>` : entry && !stale && entry.candidateId === c.id && entry.decision ? `<span class="dot ${esc(entry.decision)}"></span>` : ''}
       </button>`).join(''), item);
+    finishThumbs();
   }
 
   // Backdrops: manifest screenshots, or one image dropped on the stage for this session only.

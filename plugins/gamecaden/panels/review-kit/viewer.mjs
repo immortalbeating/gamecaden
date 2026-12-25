@@ -109,6 +109,9 @@ export function createViewer(host, hooks = {}) {
   // Layers are composited with parallax offsets and image modes other than single/lit repeat or resample, so neither keeps source geometry.
   const sourceGeometry = () => !state.a || (state.a.media.kind !== 'layers' && (state.a.media.kind !== 'image' || ['single', 'lit'].includes(state.mode)));
   const frameCache = new Map();
+  const frameBudget = 64 * 1024 * 1024;
+  let frameBytes = 0;
+  function clearFrames() { frameCache.clear(); frameBytes=0; }
   let dirty = true, last = performance.now(), elapsed = 0, flickerAt = 0, pointer = null, raf = 0;
 
   const ready = () => state.a && !state.a.error;
@@ -154,8 +157,16 @@ export function createViewer(host, hooks = {}) {
       }
       g.putImageData(data, 0, 0);
     }
-    frameCache.set(key, out);
-    if (frameCache.size > 96) frameCache.delete(frameCache.keys().next().value);
+    const bytes = out.width * out.height * 4;
+    if (bytes<=frameBudget) {
+      while (frameCache.size>=96 || frameBytes+bytes>frameBudget) {
+        const [id,frame]=frameCache.entries().next().value;
+        frameCache.delete(id);
+        frameBytes-=frame.width*frame.height*4;
+      }
+      frameCache.set(key, out);
+      frameBytes+=bytes;
+    }
     return out;
   }
 
@@ -428,7 +439,7 @@ export function createViewer(host, hooks = {}) {
     // keep: { frame, playing } re-applies the current playback position when the same candidate is shown again (e.g. a new compare mode).
     async show({ key, media, compare = null, annotations = [], frames = [], palette = null, sizes = [], keep = null }) {
       const token = ++state.token;
-      frameCache.clear();
+      clearFrames();
       Object.assign(state, { a: null, b: null, frame: 0, playing: false, fitted: true, panX: 0, panY: 0, annotations, computedFrames: frames, highlight: null, drawing: null,
         hiddenLayers: new Set(), parallax: 0, mode: 'single', light: null, content: null, palette, sizes,
         channel: state.channel === 'palette' && !palette ? 'normal' : state.channel });
@@ -460,7 +471,7 @@ export function createViewer(host, hooks = {}) {
       if (note && note.frame !== null && note.frame !== undefined) { state.frame = note.frame; state.playing = false; hooks.onPlay?.(false); hooks.onFrame?.(state.frame); }
       dirty = true;
     },
-    toggleLayer(id) { state.hiddenLayers.has(id) ? state.hiddenLayers.delete(id) : state.hiddenLayers.add(id); frameCache.clear(); dirty = true; },
+    toggleLayer(id) { state.hiddenLayers.has(id) ? state.hiddenLayers.delete(id) : state.hiddenLayers.add(id); clearFrames(); dirty = true; },
     play(on = !state.playing) {
       if (!ready() || state.a.frameCount < 2) return;
       if (on && state.a.media.loop === false && state.frame === state.a.frameCount - 1) state.frame = 0;
@@ -475,7 +486,7 @@ export function createViewer(host, hooks = {}) {
     seek(frame) { if (!ready()) return; state.frame = frame; state.playing = false; hooks.onPlay?.(false); hooks.onFrame?.(frame); dirty = true; },
     fit() { state.fitted = true; state.panX = 0; state.panY = 0; dirty = true; },
     zoomTo(z) { state.fitted = false; state.zoom = z; state.panX = 0; state.panY = 0; dirty = true; },
-    clear() { state.token++; state.a = null; state.b = null; dirty = true; },
+    clear() { state.token++; clearFrames(); state.a = null; state.b = null; dirty = true; },
     destroy() { cancelAnimationFrame(raf); }
   };
   return api;

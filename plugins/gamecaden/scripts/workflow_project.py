@@ -1,12 +1,15 @@
 """Source discovery, record resolution and semantic checks for a bound project."""
 from __future__ import annotations
 
+from collections import OrderedDict
 import copy
 import fnmatch
 import json
 import os
 from pathlib import Path
+import pickle
 import re
+from threading import RLock
 
 from workflow_formats import (Document, PREFIXES, Record, WorkflowError, canonical, normalized_id,
                               json_load, plain, require, revision, validate, walk_refs, yaml_load)
@@ -20,9 +23,58 @@ DEFAULTS = {"vision": ("file", "vision.md"), "spec": ("collection", "spec"),
             "development-plan": ("collection", "plans"), "notes": ("collection", "notes"), "parking-lot": ("file", "parking-lot.md")}
 
 
+class ParsedDocumentCache:
+    """Bounded, process-local parsed documents; callers always receive private copies."""
+    def __init__(self, max_entries=2048, max_bytes=32 * 1024 * 1024):
+        self.max_entries, self.max_bytes = max_entries, max_bytes
+        self._items, self._bytes, self._lock = OrderedDict(), 0, RLock()
+
+    def get(self, key):
+        with self._lock:
+            item = self._items.get(key)
+            if item is None:
+                return None
+            self._items.move_to_end(key)
+            payload = item[0]
+        # Never load a file, request payload or cross-session cache. The only
+        # producer is put(), below, on documents parsed in this process.
+        document, has_header = pickle.loads(payload)
+        if has_header:
+            from workflow_formats import FRONT
+            document.header = FRONT.match(document.text)
+        return document
+
+    def put(self, key, document):
+        # Regex match objects are not serializable; reconstruct the match from the
+        # saved text. Bytes give a concrete total bound and isolate each consumer.
+        if self.max_entries <= 0 or len(document.data) > min(self.max_bytes, 1024 * 1024):
+            return
+        saved = copy.copy(document)
+        has_header = getattr(saved, "header", None) is not None
+        if has_header:
+            saved.header = None
+        try:
+            payload = pickle.dumps((saved, has_header), protocol=pickle.HIGHEST_PROTOCOL)
+        except (pickle.PickleError, AttributeError, TypeError, RecursionError):
+            return  # Unusual parser metadata must never make an original unreadable.
+        size = len(payload) + len(repr(key).encode("utf-8"))
+        if size > self.max_bytes:
+            return
+        with self._lock:
+            old = self._items.pop(key, None)
+            if old:
+                self._bytes -= old[1]
+            while self._items and (len(self._items) >= self.max_entries or self._bytes + size > self.max_bytes):
+                _, (_, removed) = self._items.popitem(last=False)
+                self._bytes -= removed
+            self._items[key] = (payload, size)
+            self._bytes += size
+
+
 class Project:
-    def __init__(self, root, context, progress=None):
+    def __init__(self, root, context, progress=None, parse_cache=None):
         self.progress = progress
+        self._parse_cache = parse_cache
         self.root = Path(root).resolve(strict=True)
         require(filesystem_path(self.root).is_dir(), "invalid_scope", "Project root must be a directory")
         require(Path(context["project_root"]).is_absolute(), "invalid_scope", "project_root must be absolute")
@@ -190,7 +242,7 @@ class Project:
         require(matches or source_id is None, "invalid_scope", "Path does not belong to the qualified source")
         return matches[0] if matches else None
 
-    def document(self, path, source_id=None):
+    def document(self, path, source_id=None, *, reuse_parse=False):
         path = self.path(path)
         source = self.source_for(path, source_id)
         if path in self.documents:
@@ -216,8 +268,17 @@ class Project:
             if self.excluded_output(path, source):
                 self.documents[path] = Document(path, data, False, "attachment", source["id"], self.collection_root(source))
                 return self.documents[path]
-            if source and not source.get("format") and source.get("owner") in ("flow", "project"):
-                # Detect only a valid typed header/ledger, never infer old-system ownership from a filename.
+            detect_native = bool(source and not source.get("format") and source.get("owner") in ("flow", "project"))
+            cache_key = None
+            if reuse_parse and self._parse_cache is not None and (native or detect_native):
+                cache_key = (str(self.root), str(self.workspace), self.workspace_revision, str(path),
+                             self.observed[str(path)], canonical(source), str(self.collection_root(source)))
+                cached = self._parse_cache.get(cache_key)
+                if cached is not None:
+                    self.documents[path] = cached
+                    return cached
+            if detect_native:
+                # Detect only a valid typed header/ledger, never infer ownership from a filename.
                 try:
                     detected = Document(path, data, True, source["role"], source["id"], self.collection_root(source))
                     native = bool(detected.main.id or detected.main.kind == "asset-ledger")
@@ -226,6 +287,8 @@ class Project:
             try:
                 self.documents[path] = Document(path, data, native, source["role"] if source else "document",
                                                 source["id"] if source else None, self.collection_root(source))
+                if cache_key is not None and self.documents[path].native and self.documents[path].main.kind != "attachment":
+                    self._parse_cache.put(cache_key, self.documents[path])
             except WorkflowError as exc:
                 if exc.code == "invalid_record" and exc.target is None:
                     exc.target = {"path": str(path)}
@@ -331,7 +394,7 @@ class Project:
                             doc = Document(file, b"", False, role, source["id"], self.collection_root(source))
                             doc.main.body = None
                         else:
-                            doc = self.document(file, source["id"])
+                            doc = self.document(file, source["id"], reuse_parse=not retain_payloads)
                         if not retain_payloads and doc.main.kind == "attachment" and file.suffix.lower() != ".md":
                             # Read models keep identity/metadata, not producer payload copies.
                             # Direct reads use a fresh Project and retain the complete source.

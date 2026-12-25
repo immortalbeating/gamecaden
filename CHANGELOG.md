@@ -2,6 +2,11 @@
 
 Windows physical I/O uses extended paths for deep operation-receipt writes, reads, and replay, retaining logical paths, scope, guards, and CAS. Packages retain the licenses of their included components. Earlier release notes below remain in their original Chinese wording.
 
+## 0.8.7-dev.1 (unreleased)
+
+- Reuse previously parsed native records by content revision within a single overview session. Preserve membership checks, live source validation and recovery after a failed refresh.
+- Bound concurrent decodes and image, frame and thumbnail retention. Load nearby versions on demand and recheck the displayed bytes when a cached candidate has changed.
+
 ## 0.8.6-dev.1 (unreleased)
 
 - Show separately recorded implementation, technical checks, user confirmation and actual use, without changing the status of the work.

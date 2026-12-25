@@ -26,11 +26,12 @@ class WorkflowReadError(Exception):
 
 
 class WorkflowReadModel:
-    def __init__(self, root, *, workspace=None, external_sources=None, name=None, project_id=None):
+    def __init__(self, root, *, workspace=None, external_sources=None, name=None, project_id=None, parse_cache=None):
         self.root = Path(root).resolve(strict=True)
         if not self.root.is_dir():
             raise WorkflowReadError("invalid_scope", "Project root must be a directory")
         self.workspace = workspace
+        self._parse_cache = parse_cache
         self.name, self.project_id = name, project_id
         self.external_sources = list(external_sources or [])
         ids = set()
@@ -66,7 +67,7 @@ class WorkflowReadModel:
 
     def _project(self):
         try:
-            return Project(self.root, self._context())
+            return Project(self.root, self._context(), parse_cache=self._parse_cache)
         except WorkflowError as exc:
             raise WorkflowReadError(exc.code, str(exc)) from exc
 

@@ -38,21 +38,18 @@ class SpriteThumbnails(ReviewBrowserFixture):
         ]
         (self.root / 'review-manifest.json').write_text(json.dumps({'schema': 'gamecaden.review-manifest.v1', 'review': {'id': 'thumbs', 'language': 'en'}, 'items': items}), encoding='utf8')
         self.page.goto(self.origin)
-        queue = self.page.locator('[data-index="0"] .sheet')
-        queue.wait_for()
-        version = self.page.locator('[data-candidate="0"] .sheet')
-        version.wait_for()
-        for loc, size in [(queue, 40), (version, 32), (self.page.locator('[data-candidate="1"] .sheet'), 32)]:
-            data = loc.evaluate('e => { const r=e.getBoundingClientRect(), s=getComputedStyle(e); return {w:r.width,h:r.height,bg:s.backgroundSize,pos:s.backgroundPosition}; }')
-            self.assertEqual((data['w'], data['h']), (size, size))
-            self.assertEqual(data['bg'], f'{size * 3}px {size * 2}px')
-            self.assertEqual(data['pos'], '0% 0%')
-        self.assertEqual(self.page.locator('[data-candidate="2"] .thumb img').count(), 1)
-        rectangle = self.page.locator('[data-candidate="3"] .sheet')
-        rectangle.wait_for()
-        rect = rectangle.evaluate('e => {const r=e.getBoundingClientRect(); return [r.width, r.height, getComputedStyle(e).backgroundSize]}')
-        self.assertEqual(rect, [32, 16, '96px 64px'])
-        self.assertEqual(self.page.locator('[data-candidate="4"] .thumb img').count(), 1)
+        for selector, expected in [('[data-index="0"] .thumb img', [8,8]),
+                                   ('[data-candidate="0"] .thumb img', [8,8]),
+                                   ('[data-candidate="1"] .thumb img', [8,8]),
+                                   ('[data-candidate="2"] .thumb img', [24,16]),
+                                   ('[data-candidate="3"] .thumb img', [8,4]),
+                                   ('[data-candidate="4"] .thumb img', [24,16])]:
+            image = self.page.locator(selector)
+            image.wait_for()
+            self.assertEqual(image.evaluate('e => [e.naturalWidth,e.naturalHeight]'), expected)
+            self.assertTrue(image.get_attribute('src').startswith('data:image/png;base64,'))
+        queue = self.page.locator('[data-index="0"] .thumb img')
+        self.assertEqual(queue.evaluate("""e => { const c=document.createElement('canvas'); c.width=e.naturalWidth;c.height=e.naturalHeight;const g=c.getContext('2d');g.drawImage(e,0,0);return [...g.getImageData(0,0,1,1).data]; }"""), [240,30,20,255])
         self.page.locator('[data-index="1"] .thumb img').wait_for()
         self.page.locator('[data-index="2"] .thumb img.stack').wait_for()
         self.page.locator('[data-index="3"] .thumb[title]').wait_for(timeout=6000)
@@ -84,25 +81,90 @@ class SpriteThumbnails(ReviewBrowserFixture):
         self.page.goto(self.origin)
         self.page.locator('.timeline[aria-busy=false]').wait_for()
         self.page.locator('[data-frame="1"]').click()
-        for selector, tile, expected in [('.row.active .sheet', 40, 1),
-                ('[data-candidate="0"] .sheet', 32, 1), ('[data-candidate="1"] .sheet', 32, 2)]:
-            info = self.page.locator(selector).evaluate("""e => {
-                const style = getComputedStyle(e), rect = e.getBoundingClientRect();
-                const [bw, bh] = style.backgroundSize.split(' ').map(parseFloat);
-                const [x, y] = style.backgroundPosition.split(' ').map(parseFloat);
-                return {w:rect.width, h:rect.height, left:-x/bw*192, top:-y/bh*64,
-                        right:(rect.width-x)/bw*192, bottom:(rect.height-y)/bh*64};
-            }""")
-            self.assertEqual(info['h'], tile)
-            self.assertGreater(info['w'], tile * .6)
-            self.assertLess(info['w'], tile)
-            self.assertLessEqual(info['left'], expected*64 + 20)
-            self.assertGreater(info['left'], expected*64)
-            self.assertGreaterEqual(info['right'], expected*64 + 36)
-            self.assertLess(info['right'], (expected+1)*64)
-            self.assertLess(info['top'], 16)
-            self.assertGreater(info['bottom'], 40)
-        empty = self.page.locator('[data-candidate="2"] .sheet')
-        self.assertEqual(empty.evaluate("e=>getComputedStyle(e).backgroundSize"), '96px 32px')
+        for selector in ('.row.active .thumb img', '[data-candidate="0"] .thumb img', '[data-candidate="1"] .thumb img'):
+            image = self.page.locator(selector)
+            image.wait_for()
+            dims = image.evaluate('e=>[e.naturalWidth,e.naturalHeight]')
+            self.assertLess(dims[0], 64)
+            self.assertGreater(dims[0], 16)
+            self.assertLess(dims[1], 64)
+            self.assertGreater(dims[1], 24)
+            self.assertEqual(image.evaluate("""e => { const c=document.createElement('canvas');c.width=e.naturalWidth;c.height=e.naturalHeight;const g=c.getContext('2d');g.drawImage(e,0,0);return [...g.getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data]; }"""), [32,96,192,255])
+        empty = self.page.locator('[data-candidate="2"] .thumb img')
+        empty.wait_for()
+        self.assertEqual(empty.evaluate('e=>[e.naturalWidth,e.naturalHeight]'), [64,64])
         self.assertIn('64×64', self.page.locator('.stage-badge').text_content())
         self.assertEqual(self.page.locator('[data-frame].on').get_attribute('data-frame'), '1')
+
+    def test_large_sheet_bounded_thumbnail_work_and_live_image_survives_eviction(self):
+        self.manifest({'kind': 'image', 'url': 'image.png'})
+        self.opened()
+        result = self.page.evaluate("""async () => {
+          const m = await import('./media.mjs');
+          const canvas=document.createElement('canvas'); canvas.width=4096; canvas.height=4096;
+          const g=canvas.getContext('2d'); g.fillStyle='#2174bb'; g.fillRect(0,0,4096,4096);
+          const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+          const fetch0=window.fetch, bitmap0=window.createImageBitmap;
+          let active=0, peak=0, calls=0;
+          window.fetch=async url => String(url).includes('/synthetic-') ? (calls++,new Response(blob,{headers:{'content-type':'image/png'}})) : fetch0(url);
+          window.createImageBitmap=async (...args) => { active++; peak=Math.max(peak,active); try { await new Promise(r=>setTimeout(r,25)); return await bitmap0(...args); } finally { active--; } };
+          const thumbs=await Promise.all(Array.from({length:5},(_,i)=>m.loadThumbnail(location.origin+'/synthetic-thumb-'+i,{kind:'sprite',frameWidth:512,frameHeight:512,frameCount:64})));
+          const thumbCalls=calls;
+          const one=await m.loadImage(location.origin+'/synthetic-full-a');
+          const two=await m.loadImage(location.origin+'/synthetic-full-b');
+          const afterTwo=calls;
+          const again=await m.loadImage(location.origin+'/synthetic-full-a');
+          const test=document.createElement('canvas');test.width=test.height=1;
+          test.getContext('2d').drawImage(one.bitmap,0,0,1,1);
+          const pixel=[...test.getContext('2d').getImageData(0,0,1,1).data];
+          const same=one===again;
+          const src=await fetch(one.src).then(r=>r.ok);
+          window.fetch=fetch0;window.createImageBitmap=bitmap0;
+          return {peak,thumbCalls,thumbs:thumbs.map(x=>[x.width,x.height,x.src.length]),afterTwo,calls,pixel,same,src,two:two.width};
+        }""")
+        self.assertLessEqual(result['peak'], 2)
+        self.assertEqual(result['thumbCalls'], 5)
+        self.assertTrue(all(w <= 128 and h <= 128 and size < 100000 for w,h,size in result['thumbs']))
+        self.assertEqual(result['calls'], result['afterTwo'] + 1)
+        self.assertFalse(result['same'])
+        self.assertTrue(result['src'])
+        self.assertEqual(result['pixel'], [33,116,187,255])
+        self.assertEqual(result['two'], 4096)
+        self.assertEqual(self.page.locator('.stage canvas').count(), 1)
+
+    def test_long_version_strip_loads_visible_thumbnails_on_scroll(self):
+        candidates = [{'id': 'v' + str(i), 'media': {'kind':'image', 'url':'version-' + str(i) + '.png'}} for i in range(500)]
+        doc = {'schema':'gamecaden.review-manifest.v1','review':{'id':'long','language':'en'},
+               'items':[{'id':'one','candidates':candidates}]}
+        (self.root / 'review-manifest.json').write_text(json.dumps(doc),encoding='utf8')
+        requests = []
+        def respond(route):
+            requests.append(route.request.url)
+            route.fulfill(body=self.image,content_type='image/png')
+        self.page.route('**/version-*.png',respond)
+        self.page.goto(self.origin)
+        self.page.locator('[data-candidate="0"] .thumb img').wait_for()
+        self.page.wait_for_timeout(500)
+        self.assertLess(len(requests), 100)
+        self.page.locator('.versions').evaluate('e=>e.scrollLeft=e.scrollWidth')
+        self.page.locator('[data-candidate="499"] .thumb img').wait_for(timeout=10000)
+        self.assertLess(len(requests), 150)
+
+    def test_full_image_decodes_are_limited_and_deduplicated(self):
+        self.manifest({'kind':'image','url':'image.png'})
+        self.opened()
+        info = self.page.evaluate("""async () => {
+          const {loadImage}=await import('./media.mjs');
+          const fetch0=window.fetch, bitmap0=window.createImageBitmap;
+          const blob=await fetch0('/image.png').then(r=>r.blob());
+          let active=0,peak=0,fetches=0;
+          window.fetch=async u=>String(u).includes('/parallel-') ? (fetches++,new Response(blob,{headers:{'content-type':'image/png'}})) : fetch0(u);
+          window.createImageBitmap=async (...args)=>{active++;peak=Math.max(peak,active);try {await new Promise(r=>setTimeout(r,30));return await bitmap0(...args);}finally{active--;}};
+          const urls=Array.from({length:6},(_,i)=>location.origin+'/parallel-'+i);
+          const values=await Promise.all([...urls.map(loadImage),loadImage(urls[0])]);
+          window.fetch=fetch0;window.createImageBitmap=bitmap0;
+          return {peak,fetches,same:values[0]===values[6]};
+        }""")
+        self.assertLessEqual(info['peak'],2)
+        self.assertEqual(info['fetches'],6)
+        self.assertTrue(info['same'])

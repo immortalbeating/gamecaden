@@ -2,6 +2,46 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reviewDigest, draftState } from '../plugins/gamecaden/panels/review-kit/review-identity.mjs';
 
+test('a replaced image cannot finish a pending gallery check against old pixels', async () => {
+  const {checkCandidate, loadImage, cachedResult} = await import('../plugins/gamecaden/panels/review-kit/media.mjs?eviction');
+  const originals = new Map(['fetch','createImageBitmap','OffscreenCanvas'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  let bytes='first', notify, resume;
+  const started=new Promise(r=>notify=r), released=new Promise(r=>resume=r);
+  const media={kind:'data',images:[{url:'image.png'},{url:'second.png'}]};
+  try {
+    globalThis.fetch=async url=>{
+      if (url==='second.png') { notify(); await released; return new Response('second'); }
+      return new Response(bytes);
+    };
+    // Exercise the budget without allocating a real 4096 x 4096 surface.
+    globalThis.createImageBitmap=async()=>({width:4096,height:4096,close(){}});
+    globalThis.OffscreenCanvas=class {
+      getContext() { return {drawImage(){},getImageData:()=>({data:new Uint8ClampedArray([0,0,0,255])})}; }
+    };
+    const first=checkCandidate('gallery',media);
+    await started;
+    bytes='replacement';
+    const shown=await loadImage('image.png');
+    resume();
+    const old=await first;
+    assert.notEqual(shown.sha256,old.verification.files[0].actualSha256);
+    assert.notEqual(old.verification.state,'bound');
+    assert.equal(cachedResult('gallery'),null);
+    const fresh=await checkCandidate('gallery',media);
+    assert.equal(fresh.verification.files[0].actualSha256,shown.sha256);
+    assert.equal(cachedResult('gallery'),fresh);
+    bytes='third';
+    await loadImage('image.png');
+    assert.equal(cachedResult('gallery'),null);
+  } finally {
+    resume();
+    for (const [key,descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis,key,descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 const candidate = { id: 'v1', media: { kind: 'sprite', url: 'sprite.png', frameWidth: 32, frameHeight: 32, frameCount: 4, fps: 6 } };
 const verified = { state: 'bound', files: [{ role: 'primary', url: 'sprite.png', actualSha256: 'a'.repeat(64) }] };
 test('review decisions expire when animation interpretation or effective criteria change', async () => {

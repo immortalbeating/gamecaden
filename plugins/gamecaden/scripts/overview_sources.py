@@ -468,12 +468,12 @@ class SourceError(Exception):
 
 
 class OverviewSources:
-    def __init__(self, mapping: Path, delivery_root: Path, registered_reports=(), media_secret=None):
+    def __init__(self, mapping: Path, delivery_root: Path, registered_reports=(), media_secret=None, parse_cache=None):
         try:
             mapping = Path(mapping).resolve(strict=True)
             doc = yaml_load(mapping.read_text(encoding="utf-8-sig"))
             self.root = (mapping.parent / doc["project"]["root"]).resolve(strict=True)
-            self.model = WorkflowReadModel(self.root, workspace=mapping)
+            self.model = WorkflowReadModel(self.root, workspace=mapping, parse_cache=parse_cache)
             self.delivery_root = self.model._project().path(delivery_root, self.root)
         except (WorkflowError, WorkflowReadError, OSError, KeyError, TypeError, ValueError) as exc:
             raise SourceError(getattr(exc, "code", "invalid_scope"), str(exc)) from exc
@@ -601,7 +601,7 @@ class OverviewSources:
 
     def summary(self):
         try:
-            model = WorkflowReadModel(self.root, workspace=self.model.workspace)
+            model = WorkflowReadModel(self.root, workspace=self.model.workspace, parse_cache=self.model._parse_cache)
             with model._collect_snapshot(include_records=True) as (snapshot, scanned):
                 guard = model._project()
                 work_bodies = {(str(r.path), r.id): r.body for r in scanned if r.kind in ("task", "epic")}

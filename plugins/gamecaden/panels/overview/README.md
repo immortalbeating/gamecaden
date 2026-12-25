@@ -74,6 +74,8 @@ When adopting an overview or investigating a slow refresh, check the registered 
 
 Measure the first collection, reopening with the same service, a new service process, and a refresh after one Task changes. Count all file reads, including revision hashes and operation receipts. Use those results to decide whether further caching would improve the actual bottleneck. Current refresh reads registered bytes and validates them again before publication.
 
+The running overview can reuse the parse of an unchanged native document across refreshes. Each entry is bound to the project, workspace version, registration, path and content digest. The in-memory cache holds at most 2,048 entries and 32 MiB of serialized data including key estimates. Large originals, raw files and attachments bypass it. No shared cache files are created. A new process starts cold. Membership, content revisions and pending operations are still checked before publication.
+
 ## Prepare on the target machine
 
 From the installed Gamecaden package, use a ready runtime. The following command uses the default workspace and delivery locations. Set `--workspace`, `--delivery-root`, or `--entry` when the project already uses other locations.
