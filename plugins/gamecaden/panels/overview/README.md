@@ -40,6 +40,12 @@ A Task or Epic can record independent, explicit progress facts in `extensions.ga
 
 The home and asset summaries count explicitly requested decisions, experience checks and rechecks across the registered review, including questions. They do not subtract drafts or receipts. Unmarked material has no implied pending count. The purpose filter on Assets covers the items with media only. Read-only versions remain available as comparisons.
 
+### Simple and full home views
+
+The first preparation of a new overview entry defaults to **Simple**. Existing entries without a view setting keep **Full**. To choose an initial preference explicitly, use `prepare --view simple` or `prepare --view full`. Re-preparing an entry preserves its default unless explicitly changed. Switching views in the header is local to the browser and project. It neither rewrites the entry nor changes a review or a work record.
+
+Simple shows the stated priority, available play action, outcomes, pending work and registered material. Use **Project pages** for the source pages or **Full** for the complete lists and independent tools. The simple home does not request a catalog, decode a header image or open the review service. A report image or visible recorded outcome can still load in the illustrated layout. Compact omits that preview in either home view. Invalid sources, unavailable actions and version conflicts remain visible.
+
 ### Layout and project identity
 
 The illustrated overview pairs the play action with a registered report image when available. An unbound workspace may instead show a clip or still linked from a recorded outcome's evidence cell. This material is labeled with the outcome it documents. It makes no claim about the live build. A preview of an explicitly selected review candidate is a further fallback. Video previews stay paused. **Compact** omits the home preview while retaining the original links.

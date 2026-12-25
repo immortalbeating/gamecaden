@@ -33,14 +33,20 @@
     <div class="brand"><svg aria-hidden="true" class="icon"><use href="#icon-layers"></use></svg> Gamecaden <span id="project"></span></div>
     <span id="revision" hidden></span>
     <div class="display-tools">
+      <button type="button" id="extra-tools" aria-controls="overview-tools" aria-expanded="false" hidden></button>
+      <button type="button" id="overview-pages" aria-controls="nav" aria-expanded="false" hidden></button>
       <button type="button" id="clear-cover" hidden></button>
       <select id="overview-layout" hidden></select>
+      <div class="panel-view" id="overview-view" role="group" hidden>
+        <button type="button" data-level="simple"></button>
+        <button type="button" data-level="full"></button>
+      </div>
     </div>
   </header>
   <nav id="nav" aria-label="Project pages"></nav>
   <div class="layout no-tools">
     <main id="main" tabindex="-1"><p class="empty" role="status">Loading project sources…</p></main>
-    <aside hidden>
+    <aside id="overview-tools" hidden>
       <div class="aside-title">
         <strong id="tools-title"></strong>
         <small id="tools-caption"></small>

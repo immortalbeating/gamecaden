@@ -879,6 +879,9 @@ function reportFigure(report) {
   link.href = '/api/media?' + new URLSearchParams({id: report.image.id, revision: data.revision});
   const image = el('img');
   image.alt = report.image.label || t('picture');
+  image.addEventListener('load',()=> {
+    if (Math.max(image.naturalWidth,image.naturalHeight)<220) figure.classList.add('small-evidence');
+  });
   image.addEventListener('error', () => figure.remove(), {once: true});
   image.src = link.href;
   link.append(image);
@@ -985,6 +988,7 @@ function delivery(parent, objective) {
     open.prepend(icon('layers'));
     open.title = review.title;
     actions.append(open);
+    clientNote(focus,review);
   }
   const others = tool('play').filter(item => item !== target);
   if (others.length) {
@@ -1161,6 +1165,173 @@ function goalSummary(main, objective, narrative) {
       missing.append(button(t('work') + ' ›', () => navigate('work'), 'link'));
     main.append(missing);
     for (const track of narrative.tracks || []) main.append(openingFact(track,''));
+  }
+}
+// The short home uses the same snapshot, source readers, launchers and draft keys.
+// Deliberately skip the full work lists, catalog, tool rail and header image.
+function simpleOverview(main) {
+  const {objective,narrative,focus,waiting}=workContext();
+  const play=currentTarget();
+  const review=tool('review').find(row=>row.current);
+  const report=play ? reportFor(play) : review && reportFor(review);
+  const hero=el('section','daily-lead'), copy=el('div','daily-copy');
+  const stage=el('div','daily-stage',objective?.stage || (report ? t('current') : t('projectOverview')));
+  if (focus.length===1) {
+    const row=focus[0];
+    stage.append(button((row.meta?.id || row.title)+' ›',()=>showSource(row,true),'link'));
+  }
+  const source=factSource(objective?.next || objective);
+  let headline=objective?.text || report?.headline || (narrative.parallel_tracks ? t('parallel') :
+    narrative.vision?.text || section('design')[0]?.title || data.project.name || t('projectOverview'));
+  let next=objective?.next?.text || report?.playtest?.experience?.[0] || report?.summary || '';
+  // Use whole sentences from the named source. Avoid truncating a qualification
+  // or turning the end of an instruction into a separate recommendation.
+  const brief=text=>text.replace(/[^\x00-\x7f]/g,'xx').length<=92;
+  if (!brief(headline)) {
+    const lead=next.match(/^.*?(?:[。！？]|[.!?](?=\s|$)|$)/u)?.[0];
+    if (lead && brief(lead)) {
+      headline=lead;
+      next=next.slice(lead.length).trim();
+    } else {
+      const short=category=>category?.match(/^.*?(?:[。！？]|[.!?](?=\s|$)|$)/u)?.[0];
+      const first=short(headline);
+      if (first && brief(first)) headline=first;
+      else {
+        if (!next) next=headline;
+        headline=objective?.stage || report?.title || t('projectOverview');
+        stage.firstChild.textContent=objective?.text ? t('objective') : t('projectOverview');
+      }
+    }
+  }
+  const title=el('h1','',headline);
+  copy.append(stage,title);
+  if (next && next!==headline) copy.append(el('p','daily-next',next));
+  if (!objective && !narrative.parallel_tracks && !report) copy.append(el('p','muted',t('noObjective')));
+  if (narrative.parallel_tracks && !objective)
+    for (const track of (narrative.tracks || []).slice(0,3)) copy.append(openingFact(track,''));
+  const actions=el('div','actions round-actions');
+  if (play) {
+    const launch=toolButton(t('playRound'),'play',play,'primary');
+    launch.prepend(icon('launch'));
+    launch.title=play.title;
+    actions.append(launch,feedbackSlot(play));
+  }
+  if (source) actions.append(button(t('source')+' ›',()=>showSource(source,true),'link'));
+  if (report) actions.append(deliveryLink(report));
+  if (!actions.childElementCount && section('design').length)
+    actions.append(button(t('design')+' ›',()=>navigate('design'),'primary'));
+  if (actions.childElementCount) copy.append(actions);
+  if (play) {
+    const info=el('small','daily-binding',play.title+' · '+(report ? report.playBuild || play.baseline || report.title :
+      play.report ? deliveryWords[lang].missing : t('noRound')));
+    copy.append(info);
+    if (play.status==='unavailable' || play.code) copy.append(el('p','diagnostic',targetStatus(play)));
+  }
+  hero.append(copy);
+  if (!displayOptions.compact) {
+    const figure=report?.image ? reportFigure(report) :
+      (!report && !play?.report && !review?.report && displayOptions.evidence(data,openEvidence));
+    if (figure) hero.append(figure);
+  }
+  main.append(hero);
+  const row=(key,summary='')=>{
+    const item=el('section','daily-row'), label=el('div','daily-label'), description=el('div','daily-description');
+    const links=el('div','daily-links');
+    label.append(el('h2','',t(key)));
+    if (summary) label.append(el('small','muted',summary));
+    item.append(label,description,links);
+    main.append(item);
+    return {description,links,label};
+  };
+  const count=objective?.condition_count || 0;
+  const records=(narrative.systems || []).filter(r=>r.kind==='record');
+  if (count || records.length || narrative.assessment?.length) {
+    const done=objective?.conditions_met || 0;
+    const {description,links,label}=row(count?'conditions':'outcomes',count ? done+' / '+count : '');
+    if (count) {
+      const meter=el('meter','goal-meter'); meter.max=count; meter.value=done;
+      meter.setAttribute('aria-label',t('conditions')); label.append(meter);
+    }
+    const outstanding=(objective?.conditions || []).filter(c=>!c.checked);
+    if (count>done) {
+      const first=outstanding[0]?.text;
+      description.append(el('p','',first || t('noCriteria')));
+      links.append(button(t('followUp')+' · '+(count-done)+' ›',()=>{issueFilter='followUp';navigate('issues');},'link'));
+    }
+    const result=records.slice(0,3).map(r=>r.title).join(' · ') || objective?.conditions?.find(c=>c.checked)?.text || narrative.assessment?.[0]?.text;
+    if (result) description.append(el('p',count>done?'muted':'',t('outcomes')+' · '+result));
+    if (done || records.length || narrative.assessment?.length) links.append(button(t('outcomes')+' ›',()=>{workFilter='outcomes'; workKind=''; navigate('work');},'link'));
+  }
+  const issues=section('issues').filter(isCurrent), drafts=projectDrafts();
+  if (waiting.length || issues.length || drafts.length) {
+    const {description,links}=row('attention');
+    if (waiting.length) links.append(workLink('waitFeedback',waiting.length));
+    description.append(el('p','',waiting[0]?.title || issues[0]?.title || t('drafts')));
+    if (issues.length || drafts.length) links.append(button(t('issues')+' ›',()=>{issueFilter='all';navigate('issues');},'link'));
+  }
+  const entries=tool('review'), hasAssets=section('assets').length || originalLedgers().length || catalogTargets().length;
+  if (entries.length || hasAssets) {
+    const target=review || (entries.length===1 ? entries[0] : null);
+    const catalog=target?.catalog;
+    const {description,links}=row('catalog',catalog?.count ? catalog.count+' '+t('itemCount') : '');
+    if (target) {
+      description.append(el('p','',target.title));
+      const status=requestSummary(catalog);
+      if (status) description.append(status);
+      if (target.status==='unavailable') description.append(el('p','diagnostic',targetStatus(target)));
+      else links.append(toolButton(t(target.roundReview?'reviewItems':'review')+' ↗','review',target,'daily-open'));
+      clientNote(description,target);
+    } else if (entries.length) {
+      description.append(el('p','',t('chooseReview')+' · '+entries.length));
+      links.append(button(t('chooseReview')+' ›',()=>switchFull('review'),'link'));
+    } else description.append(el('p','',originalLedgers().length ? t('missingCatalog') : t('nativeAssets')));
+    if (hasAssets) links.append(button(t('assets')+' ›',()=>navigate('assets'),'link'));
+  }
+  const more=el('div','daily-more');
+  for (const key of ['design','work','deliveries']) {
+    if (!section(key).length && !rawSources(key).length && !(key==='deliveries' && tool('play').length)) continue;
+    more.append(button(t(key)+' ›',()=>navigate(key),'link'));
+  }
+  if (tool('graph').length || tool('play').length>1 || entries.length>1)
+    more.append(button(t('tools')+' ›',()=>switchFull('tools'),'link'));
+  if (more.childElementCount) main.append(more);
+}
+function switchFull(destination) {
+  document.querySelector('#overview-view [data-level="full"]').click();
+  const picker=document.querySelector('.review-picker');
+  if (destination==='review' && picker) picker.open=true;
+  const extra=$('#extra-tools');
+  if (!extra.hidden && !toolsExpanded) extra.click();
+  (destination==='review' && picker?.querySelector('summary') || $('#tools button') || $('#main')).focus();
+}
+
+let toolsExpanded=false;
+function finishHome(main) {
+  const aside=document.querySelector('aside');
+  const controls=$('#tools');
+  if (aside.hidden) return;
+  for (const kind of ['play','review']) {
+    if (tool(kind).length!==1) continue;
+    const inline=main.querySelector('[data-tool-action="'+kind+'"]');
+    const extra=controls.querySelector('[data-tool-action="'+kind+'"]');
+    if (inline && extra && extra.dataset.toolKey===inline.dataset.toolKey)
+      extra.closest('.tool-entry')?.remove();
+  }
+  if (!controls.childElementCount) {
+    aside.hidden=true;
+    $('.layout').classList.add('no-tools');
+  } else if (tool('graph').length && controls.childElementCount===1 && controls.querySelector('[data-tool-action="graph"]')) {
+    // A single less-used tool can live above the workspace without a permanent rail.
+    const opener=$('#extra-tools');
+    opener.hidden=false;
+    opener.textContent=t('graph');
+    const sync=()=>{
+      aside.hidden=!toolsExpanded;
+      opener.setAttribute('aria-expanded',String(toolsExpanded));
+      $('.layout').classList.toggle('no-tools',!toolsExpanded);
+    };
+    opener.onclick=()=>{toolsExpanded=!toolsExpanded;sync();};
+    sync();
   }
 }
 function overview(main) {
@@ -1755,8 +1926,15 @@ function showDrafts(main) {
   main.append(box);
 }
 function renderChrome() {
-  nav(); renderTools();
-  displayOptions.sync(data,lang,page==='overview' && !detail,catalogTargets());
+  nav();
+  const home=page==='overview' && !detail;
+  $('#extra-tools').hidden=true;
+  displayOptions.sync(data,lang,home,catalogTargets());
+  if (home && displayOptions.simple) {
+    $('#tools').replaceChildren();
+    document.querySelector('aside').hidden=true;
+    $('.layout').classList.add('no-tools');
+  } else renderTools();
   if (toolFailures.size) queueMicrotask(restoreFailures);
   $('#project').textContent = data.project?.name || data.project?.id || '';
   const snapshotTime = data.generated_at ? new Date(data.generated_at).toLocaleString(lang) : '';
@@ -1782,7 +1960,11 @@ function render() {
   if (detail?.type === 'delivery') return deliveryView(main,detail.row);
   if (detail?.type === 'draft') return draftView(main,detail.target);
   sourceDiagnostics(main);
-  if (page === 'overview') return overview(main);
+  if (page === 'overview') {
+    if (displayOptions.simple) return simpleOverview(main);
+    overview(main);
+    return finishHome(main);
+  }
   main.append(el('h1','',t(page)));
   if (page === 'work') workPage(main);
   else if (page === 'issues') issuesPage(main);

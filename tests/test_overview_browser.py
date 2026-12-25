@@ -79,7 +79,7 @@ class OverviewHomeBrowser(unittest.TestCase):
         (root / "targets.json").write_text(json.dumps(declaration), encoding="utf-8")
         result = prepare(Namespace(root=root, entry="deliveries/entries/overview", delivery_root="deliveries",
                                    workspace="game-workflow/workspace.yaml", targets="targets.json",
-                                   port=free_port(), language="en", platform=CURRENT_PLATFORM))
+                                   port=free_port(), language="en", platform=CURRENT_PLATFORM, view="full"))
         server = OverviewServer(OverviewSession(PreparedEntry(result["entry"])))
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -551,7 +551,8 @@ class OverviewHomeBrowser(unittest.TestCase):
                 notice = page.locator("#notice")
                 expect(notice).to_contain_text("未能打开新标签：第一轮")
                 expect(notice.get_by_role("link", name="打开请求的页面")).to_have_attribute("href", "http://gamecaden.test/review#r1")
-                page.get_by_role("button", name="试玩 · 试玩版").click()
+                expect(page.locator('[data-tool-action="play"]')).to_have_count(1)
+                page.get_by_role("button", name="启动试玩").click()
                 expect(notice).to_contain_text("仍在运行：试玩版。")
                 page.get_by_role("button", name="代码图谱 · 图谱").click()
                 expect(notice).to_contain_text("部分登记路径已变化")

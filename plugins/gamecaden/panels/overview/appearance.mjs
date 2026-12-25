@@ -1,6 +1,7 @@
 // Per-project browser preferences. A picture is decoration, never an adoption decision.
 const translations = {
   en: {
+    view:'Overview view', simple:'Simple', full:'Full', pages:'Project pages',
     layout:'Overview layout', illustrated:'Illustrated', compact:'Compact',
     clear:'Remove header image', set:'Use as header image',
     saved:'Header image selected for this browser.', cleared:'Header image removed.',
@@ -9,6 +10,7 @@ const translations = {
     footage:'Video', still:'Image', view:'Open evidence', recorded:'Source material'
   },
   'zh-CN': {
+    view:'总览视图', simple:'简明', full:'完整', pages:'项目页面',
     layout:'总览布局', illustrated:'图文总览', compact:'紧凑总览',
     clear:'移除页眉图', set:'设为项目页眉图',
     saved:'已在此浏览器设置项目页眉图。', cleared:'已移除页眉图。',
@@ -21,6 +23,22 @@ const translations = {
 export function createDisplay({el, button, request, msg, render}) {
   const control = document.querySelector('#overview-layout');
   const clear = document.querySelector('#clear-cover');
+  const switcher = document.querySelector('#overview-view');
+  const pages = document.querySelector('#overview-pages');
+  const nav = document.querySelector('#nav');
+  let simple=false;
+  pages.addEventListener('click',()=>{
+    nav.hidden=!nav.hidden;
+    pages.setAttribute('aria-expanded',String(!nav.hidden));
+  });
+  for (const option of switcher.querySelectorAll('button')) option.addEventListener('click',()=>{
+    const next=option.dataset.level==='simple';
+    if (simple===next) return;
+    simple=next;
+    save('level');
+    render();
+    option.focus({preventScroll:true});
+  });
   const banner = document.querySelector('#project-art');
   let lang, key, cover, compact=false, rendered, generation=0, observer=null;
   const label = name=>translations[lang][name];
@@ -29,18 +47,22 @@ export function createDisplay({el, button, request, msg, render}) {
     try {
       if (!key) throw Error();
       // A second tab may change the other preference while this tab is open.
-      if (field==='layout') localStorage.setItem(key+'.compact',String(compact));
+      if (field==='level') localStorage.setItem(key+'.view',simple?'simple':'full');
+      else if (field==='layout') localStorage.setItem(key+'.compact',String(compact));
       else if (cover) localStorage.setItem(key,JSON.stringify({cover}));
       else localStorage.removeItem(key);
       if (notice) msg(notice);
     } catch { msg(label('temporary')); }
   }
-  function read(project) {
+  function read(project,initial) {
     const next = project?.key ? 'gamecaden-overview-display-v1.' + project.key : '';
     if (key===next) return;
     key=next;
     compact=false; cover=null; rendered=null;
+    simple=initial==='simple';
     try {
+      const preference=key && localStorage.getItem(key+'.view');
+      if (['simple','full'].includes(preference)) simple=preference==='simple';
       const stored = key && JSON.parse(localStorage.getItem(key) || '{}');
       compact = Boolean(key && localStorage.getItem(key+'.compact')==='true');
       if (stored?.cover && ['key','client','item','version'].every(k=>typeof stored.cover[k]==='string' && stored.cover[k]))
@@ -113,7 +135,18 @@ export function createDisplay({el, button, request, msg, render}) {
     observer=null;
     const translate=lang!==language;
     lang=language;
-    read(snapshot.project);
+    read(snapshot.project,snapshot.defaultView);
+    switcher.hidden=!home;
+    pages.hidden=!home || !simple || nav.childElementCount<2;
+    if (pages.hidden) pages.setAttribute('aria-expanded','false');
+    nav.hidden=home && simple && pages.getAttribute('aria-expanded')!=='true';
+    document.body.classList.toggle('simple-home',home && simple);
+    for (const option of switcher.querySelectorAll('button')) {
+      option.textContent=label(option.dataset.level);
+      option.setAttribute('aria-pressed',String((option.dataset.level==='simple')===simple));
+    }
+    switcher.setAttribute('aria-label',label('view'));
+    pages.textContent=label('pages');
     if (translate) {
       control.setAttribute('aria-label',label('layout'));
       control.replaceChildren(new Option(label('illustrated'),'illustrated'),new Option(label('compact'),'compact'));
@@ -122,6 +155,11 @@ export function createDisplay({el, button, request, msg, render}) {
     control.value=compact ? 'compact' : 'illustrated';
     control.hidden=!home;
     document.body.classList.toggle('compact-home',home && compact);
+    if (home && simple) {
+      if (rendered) { generation++; rendered=null; banner.replaceChildren(); }
+      clear.hidden=true;
+      return;
+    }
     if (rendered!==snapshot) {
       rendered=snapshot;
       refreshCover(snapshot,targets);
@@ -182,7 +220,12 @@ export function createDisplay({el, button, request, msg, render}) {
         duration.textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');
       });
       trigger.append(el('span','clip-open','▶'), duration);
-    } else media.alt='';
+    } else {
+      media.alt='';
+      media.addEventListener('load',()=> {
+        if (Math.max(media.naturalWidth,media.naturalHeight)<220) figure.classList.add('small-evidence');
+      });
+    }
     media.addEventListener('error',()=>figure.remove(),{once:true});
     trigger.prepend(media);
     const caption=el('figcaption');
@@ -200,5 +243,5 @@ export function createDisplay({el, button, request, msg, render}) {
     } else media.src=src;
     return figure;
   }
-  return {sync,coverButton,evidence,get compact() { return compact; }};
+  return {sync,coverButton,evidence,get compact() { return compact; },get simple() { return simple; }};
 }

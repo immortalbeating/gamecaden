@@ -75,6 +75,8 @@ class PreparedEntry:
         self.mapping = project_path(self.root, config["workspace"])
         self.delivery_root = project_path(self.root, config["delivery_root"])
         self.language = config["language"]
+        self.default_view = config.get("defaultView", "full")
+        checked(self.default_view in ("simple", "full"), "Invalid default overview view.")
         self.port = config["port"]
         self.keep_running = config.get("keepRunning", False)
         checked(type(self.keep_running) is bool, "Invalid overview lifetime setting.")
@@ -201,6 +203,9 @@ def prepare(args):
                 "Preserve the existing overview. Choose a separate entry for the selection.")
         checked(file_revision(mapping) in (None, revision(selection)),
                 "The selection differs. Reuse the entry mapping with --workspace or choose a different entry.")
+    previous_view = previous.get("defaultView", "full" if previous else "simple")
+    config["defaultView"] = getattr(args, "view", None) or previous_view
+    checked(config["defaultView"] in ("simple", "full"), "Invalid default overview view.")
     config["port"] = args.port if args.port is not None else previous.get("port", 35000 + key % 20000)
     checked(type(config["port"]) is int and 1024 <= config["port"] <= 65535,
             "Choose a local port in the range 1024–65535.")
@@ -330,7 +335,7 @@ class OverviewSession:
                 target["playtestKey"] = hashlib.sha256(encode([project["key"], target["fingerprint"]])).hexdigest()
         snapshot = {**model, "project": project, "language": self.entry.language,
                     "token": self.token, "entryKey": self.entry.key, "entryIdentity": self.entry.identity,
-                    "toolkit": self.entry.toolkit, "tools": tools,
+                    "toolkit": self.entry.toolkit, "tools": tools, "defaultView": self.entry.default_view,
                     "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         self.entry.check_revision()
         self.sources = sources
@@ -707,6 +712,8 @@ def main():
     preparation.add_argument("--language", choices=("en", "zh-CN"), default="en")
     preparation.add_argument("--platform", choices=("windows", "macos", "linux"), default=CURRENT_PLATFORM)
     preparation.add_argument("--port", type=int)
+    preparation.add_argument("--view", choices=("simple", "full"),
+                             help="Default home view for a browser without a saved preference")
     preparation.add_argument("--keep-running", action=argparse.BooleanOptionalAction, default=None,
                              help="Keep the overview and current review running when opened")
     opener = commands.add_parser("open")

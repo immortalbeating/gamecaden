@@ -26,12 +26,12 @@ class WorkspaceBrowser(unittest.TestCase):
         self.targets = {"schema": "gamecaden.overview-targets.v1"}
         self.port = free_port()
 
-    def open_panel(self, language="en", page_name="overview", width=1280):
+    def open_panel(self, language="en", page_name="overview", width=1280, view="full"):
         from playwright.sync_api import sync_playwright
         (self.root / "targets.json").write_text(json.dumps(self.targets), encoding="utf-8")
         result = prepare(Namespace(root=self.root, entry="deliveries/entries/overview",
             delivery_root="deliveries", workspace="game-workflow/workspace.yaml", targets="targets.json",
-            port=self.port, language=language, platform=CURRENT_PLATFORM))
+            port=self.port, language=language, platform=CURRENT_PLATFORM, view=view))
         self.session = OverviewSession(PreparedEntry(result["entry"]))
         server = OverviewServer(self.session)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -52,6 +52,56 @@ class WorkspaceBrowser(unittest.TestCase):
         page.goto(f"http://127.0.0.1:{self.port}/?page={page_name}")
         page.locator("main h1").wait_for(timeout=7000)
         return page
+
+    def test_simple_home_reuses_sources_and_remembers_its_own_view(self):
+        from playwright.sync_api import expect
+        from test_workflow_overview_catalog import register_catalog
+        register_catalog(self.root, self.targets, older=True)
+        (self.wf / 'roadmap.md').write_text(
+            '# Demo\n## Current stage · Port\n### Current goal\nFind the pier.\n'
+            '- [x] Two boats.\n- [ ] Check navigation.\n### Next step\nTry the ferry.\n', encoding='utf-8')
+        page = self.open_panel(view=None)
+        expect(page.locator('.daily-copy h1')).to_have_text('Find the pier.')
+        expect(page.locator('.daily-next')).to_have_text('Try the ferry.')
+        expect(page.locator('.daily-row').first).to_contain_text('Check navigation.')
+        expect(page.locator('.daily-row .client-note')).to_contain_text('0.1.0')
+        expect(page.locator('aside')).to_be_hidden()
+        expect(page.locator('#nav')).to_be_hidden()
+        self.assertFalse(page.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('/api/catalog'))"))
+        page.locator('#overview-pages').click()
+        expect(page.locator('#nav')).to_be_visible()
+        page.locator('[data-level="full"]').click()
+        expect(page.locator('.columns')).to_be_visible()
+        page.reload()
+        expect(page.locator('[data-level="full"]')).to_have_attribute('aria-pressed','true')
+        page.locator('[data-level="simple"]').click()
+        page.set_viewport_size({'width':390,'height':844})
+        expect(page.locator('.daily-lead')).to_be_visible()
+        self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+        page.reload()
+        expect(page.locator('.daily-lead')).to_be_visible()
+        page.locator('#overview-pages').click()
+        page.get_by_role('navigation').get_by_text('Assets').click()
+        expect(page.locator('.catalog-item')).to_have_count(2)
+        page.go_back()
+        expect(page.locator('.daily-lead')).to_be_visible()
+
+    def test_simple_long_goal_uses_whole_next_sentence_and_deduplicates_actions(self):
+        from playwright.sync_api import expect
+        (self.wf / "roadmap.md").write_text("# Plan\n## Current stage · Trial\n### Current objective\n"
+            + "There are several kinds of material to inspect. "*4 +
+            "\n### Next step\nTest the entrance. Record the route.\n", encoding="utf-8")
+        self.targets["play"] = [{"id":"play","kind":"web","title":"Live prototype","current":True,
+                                 "url":"http://127.0.0.1:4173/test/","baseline":"sample"}]
+        page=self.open_panel(view=None)
+        expect(page.locator("main h1")).to_have_text("Test the entrance.")
+        expect(page.locator(".daily-next")).to_have_text("Record the route.")
+        for level in ("simple","full","simple"):
+            page.locator(f'[data-level="{level}"]').click()
+            expect(page.locator('[data-tool-action="play"]')).to_have_count(1)
+            expect(page.locator("aside")).to_be_hidden()
+        page.locator(".daily-copy .link").last.click()
+        expect(page.locator("main")).to_contain_text("several kinds of material")
 
     def test_originals_and_parallel_stages_remain_accessible(self):
         from playwright.sync_api import expect

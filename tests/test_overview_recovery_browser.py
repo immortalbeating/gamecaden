@@ -36,7 +36,7 @@ class OverviewRecoveryBrowser(unittest.TestCase):
              'url': 'http://127.0.0.1:4173/b'}]}), encoding='utf-8')
         result = prepare(Namespace(root=self.root, entry='deliveries/entries/overview',
             delivery_root='deliveries', workspace='game-workflow/workspace.yaml', targets='targets.json',
-            port=self.port, language='en', platform=CURRENT_PLATFORM))
+            port=self.port, language='en', platform=CURRENT_PLATFORM, view='full'))
         self.entry = result['entry']
         self.server = None
         self.start_server()

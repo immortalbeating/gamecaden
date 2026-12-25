@@ -45,6 +45,21 @@ class SelectedSources(unittest.TestCase):
             session.source(row['id'], summary['revision'])
         self.assertNotEqual(summary['revision'], session.refresh()['revision'])
 
+    def test_initial_view_and_preference_compatibility(self):
+        import json
+        entry = PreparedEntry(prepare(self.args)['entry'])
+        self.assertEqual(OverviewSession(entry).overview()['defaultView'], 'simple')
+        config = json.loads(entry.config_file.read_bytes())
+        del config['defaultView']
+        entry.config_file.write_text(json.dumps(config), encoding='utf-8')
+        self.assertEqual(PreparedEntry(entry.path).default_view, 'full')
+        self.assertEqual(PreparedEntry(prepare(self.args)['entry']).default_view, 'full')
+        self.args.view = 'simple'
+        self.assertEqual(PreparedEntry(prepare(self.args)['entry']).default_view, 'simple')
+        self.args.view = 'unknown'
+        with self.assertRaises(ActionError):
+            prepare(self.args)
+
     def test_parallel_plans_and_preserved_mapping(self):
         self.args.plan.append('other.md')
         (self.root / 'other.md').write_text('## Current objective\nTry fishing.', encoding='utf-8')
