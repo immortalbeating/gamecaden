@@ -1,5 +1,17 @@
 # Local Project Overview
 
+### Start with existing documents
+
+For a small or legacy project without an adopted workspace, select existing files explicitly. For example, run this from the package, replacing the example paths.
+
+```sh
+python scripts/overview_entry.py prepare --root /path/to/project --document README.md --plan docs/roadmap.md --ledger docs/art.md
+```
+
+One selected file is sufficient. Repeat an option for additional originals. A plan is Markdown. Markdown documents use the specification reader. Other documents and original ledgers support UTF-8 text, JSON and YAML, with Markdown available for ledgers too. A selection creates a portable `overview-sources.yaml` beside the launcher. It points to originals without migrating them, creating Tasks or requiring a build, review service or index. Normal delivery discovery and the bounded evidence reader still apply.
+
+Use `--workspace` for an adopted mapping instead of the file options. A different selection cannot overwrite a customized mapping. Reuse the existing file with `--workspace` or choose another entry. Original-format collections remain readable by role, separate from structured totals. Competing explicit goals stay visible with their sources. They cannot determine the user's priority.
+
 ### Reading plans and work
 
 **This round** shows the stated goal, the next step and work directly linked from that step or the current report. Link to the original Task or Epic document in a Next step / 下一步 paragraph. A Current stage / 当前阶段 heading above a goal can give it context. Related siblings and arbitrary open records stay in the full work list. An unambiguous lone active item may still provide context when there is no goal or report. An excerpt quotes a bounded portion of the original. It cannot change a record's status.

@@ -41,6 +41,8 @@ const homeWords = {
     playRound: 'Play this build', reviewRound: 'Review this round', reviewItems: 'Review this round', roundDetails: 'Delivery details',
     chooseReview: 'Choose a review', currentRound: 'Current round', scopeEmpty: 'System outcomes have not been recorded.',
     invalidRecords: 'Records omitted', fieldLimit: 'More issues in the original', waitFeedback: 'Awaiting feedback',
+    parallel:'Several active directions. No single priority has been selected.',
+    inspectSources:'Registered sources', missingCatalog:'To preview versions, register a review manifest. The number of materials is unknown.',
     noObjective: 'No confirmed current goal.', sourceOnly: 'Original documents are available. Structured coverage is partial.',
     graphScope: 'Sample only. Verify important dependencies in the source.',
     activeEmpty: 'No current work recorded.', issuesEmpty: 'No open issues recorded.',
@@ -87,6 +89,8 @@ const homeWords = {
     playRound: '启动试玩', reviewRound: '审阅本轮素材', reviewItems: '审阅本轮', roundDetails: '交付详情',
     chooseReview: '选择审阅轮次', currentRound: '本轮', scopeEmpty: '暂无已登记的系统成果。',
     invalidRecords: '未载入的记录', fieldLimit: '其余问题请核对原文', waitFeedback: '待反馈',
+    parallel:'存在并行方向，尚未指定唯一重点。', inspectSources:'已登记资料',
+    missingCatalog:'登记审阅清单后可预览版本。目前无法从台账推算素材数量。',
     noObjective: '尚无可确认的当前目标。', sourceOnly: '原文可查，部分资料未做结构化解析。',
     graphScope: '仅抽查登记路径。关键依赖请回查源码。',
     activeEmpty: '暂无在办工作。', issuesEmpty: '暂无已登记的未结问题。',
@@ -421,7 +425,7 @@ function nav() {
     const hasAdditional = (key === 'issues' && (projectDrafts().length || pendingConditions())) ||
       (key === 'deliveries' && (currentTarget() || tool('review').some(row=>row.current))) ||
       (key === 'assets' && (originalLedgers().length || catalogTargets().length || tool('review').some(x=>x.status==='unavailable')));
-    if (key !== 'overview' && key !== page && !section(key).length && !hasAdditional) continue;
+    if (key !== 'overview' && key !== page && !section(key).length && !hasAdditional && !rawSources(key).length) continue;
     const item = button(t(key), () => navigate(key));
     if (page === key) item.setAttribute('aria-current', 'page');
     root.append(item);
@@ -784,9 +788,22 @@ function sourceView(main, row) {
     }
   });
 }
+function rawSources(key) {
+  const roles = {design:['vision','spec','notes','decision','evidence'],work:['task','epic','roadmap','development-plan','parking-lot']};
+  return section('external_sources').filter(row=>roles[key]?.includes(row.meta?.role));
+}
+function rawSection(main, key) {
+  const items=rawSources(key);
+  if (!items.length) return;
+  const box=el('details','original-group');
+  box.append(el('summary','',t('originalSources')+' · '+items.length),originalSourceList(items));
+  box.open=!section(key).length;
+  main.append(box);
+}
 function designPage(main) {
   const docs=section('design');
-  if (!docs.length) { main.append(el('p','empty',t('empty'))); return; }
+  rawSection(main,'design');
+  if (!docs.length) { if (!rawSources('design').length) main.append(el('p','empty',t('empty'))); return; }
   const list=el('div','document-list');
   for (const doc of docs) {
     const row=el('div','document-record');
@@ -1063,7 +1080,7 @@ function workContext() {
   const uncertain = data.diagnostics?.some(issue => !['incomplete', 'unsupported_format'].includes(issue.code)
     || issue.category === 'unreadable');
   const hasBinding = [...tool('play'),...tool('review')].some(item=>item.current && item.report);
-  const single = !hasBinding && !uncertain && !narrative.parallel_tracks && open.length === 1 && underway.length === 1 ? underway[0] : null;
+  const single = !hasBinding && !uncertain && !rawSources('work').length && !narrative.parallel_tracks && open.length === 1 && underway.length === 1 ? underway[0] : null;
   const current = boundWork || (!narrative.objective && !narrative.progress && single);
   const objective = narrative.objective || narrative.progress || (current && {text:current.title, source_id:current.id});
   const related = (objective?.work_ids || []).map(id => underway.find(row => row.id === id)).filter(Boolean);
@@ -1112,9 +1129,11 @@ function goalSummary(main, objective, narrative) {
     }
     main.append(line);
   } else {
-    const missing = el('p', 'muted', t('noObjective') + ' ');
-    if (page !== 'work') missing.append(button(t('work') + ' ›', () => navigate('work'), 'link'));
+    const missing = el('p', 'muted', t(narrative.parallel_tracks ? 'parallel' : 'noObjective') + ' ');
+    if (page !== 'work' && (section('work').length || rawSources('work').length))
+      missing.append(button(t('work') + ' ›', () => navigate('work'), 'link'));
     main.append(missing);
+    for (const track of narrative.tracks || []) main.append(openingFact(track,''));
   }
 }
 function overview(main) {
@@ -1122,6 +1141,17 @@ function overview(main) {
   main.append(el('h1', '', objective?.stage || t('projectOverview')));
   goalSummary(main, objective, narrative);
   const showingChecks = delivery(main,objective);
+  if (!objective && !showingChecks && !focus.length && !narrative.systems?.length && !narrative.vision &&
+      !narrative.assessment?.length && !waiting.length && !section('issues').length && !projectDrafts().length && !catalogTargets().length) {
+    const sources=el('section','details project-sources');
+    heading(sources,t('inspectSources'));
+    for (const doc of section('design').slice(0,4)) sources.append(button(doc.title+' ›',()=>showSource(doc,true),'link'));
+    if (section('design').length>4) sources.append(button(t('design')+' ›',()=>navigate('design'),'link'));
+    for (const key of ['design','work']) if (rawSources(key).length) sources.append(button(t(key)+' ›',()=>navigate(key),'link'));
+    if (originalLedgers().length || section('assets').length) sources.append(button(t('assets')+' ›',()=>navigate('assets'),'link'));
+    if (open.length) sources.append(workLink('unclosed',open.length));
+    if (sources.childElementCount>1) { main.append(sources); return; }
+  }
   const cols = el('div','columns'), left = el('section'), right = el('section');
   heading(left,t('scope'),'design');
   if (narrative.vision?.text) left.append(openingFact(narrative.vision, t('vision')));
@@ -1223,6 +1253,8 @@ function workList(main, rows) {
 }
 function workPage(main) {
   const {rows, plans, open, waiting, narrative, focus, objective} = workContext();
+  rawSection(main,'work');
+  if (!rows.length && !plans.length && rawSources('work').length) return;
   if (objective?.stage) main.append(el('h2','stage-heading',objective.stage));
   goalSummary(main,objective,narrative);
   if (plans.length) {
@@ -1416,7 +1448,7 @@ function assetsPage(main) {
       openCatalog(region,target);
     } else region.replaceChildren(el('p','diagnostic',t('reviewChanged')));
   } else if (ledgers.length) {
-    main.append(el('p','muted',t('noCatalog')));
+    main.append(el('p','muted',t('noCatalog')+' '+t('missingCatalog')));
   }
   const failures = new Set(tool('review').filter(x=>x.status==='unavailable').map(target=>
     target.title+' · '+(target.code==='review_incompatible' ? t('clientBlocked') : t('reviewChanged'))));

@@ -814,6 +814,10 @@ summary {
   color:var(--blue);
 }
 
+.original-group { margin: 10px 0 20px; }
+.project-sources { display:grid; justify-items:start; gap:8px; }
+.project-sources button, .original-group button { text-align:start; overflow-wrap:anywhere; }
+
 @media (max-width:480px) {
   nav { flex-wrap:wrap; gap:0; overflow:visible; }
   nav button { padding:8px 10px; font-size:14px; }

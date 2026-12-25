@@ -53,6 +53,20 @@ class WorkspaceBrowser(unittest.TestCase):
         page.locator("main h1").wait_for(timeout=7000)
         return page
 
+    def test_originals_and_parallel_stages_remain_accessible(self):
+        from playwright.sync_api import expect
+        (self.wf / "roadmap.md").write_text(
+            "# Plan\n## Current stage · Islands\n### Current goal\nTry sailing.\n"
+            "## Current stage · Landing\n### Current goal\nTry fishing.\n", encoding="utf-8")
+        page = self.open_panel()
+        expect(page.locator("main")).to_contain_text("Several active directions")
+        expect(page.locator("main")).to_contain_text("Islands")
+        expect(page.locator("main")).to_contain_text("Landing")
+        page.goto(f"http://127.0.0.1:{self.port}/?page=work")
+        page.locator(".original-group summary").click()
+        page.locator(".original-group button").first.click()
+        expect(page.locator("main")).to_contain_text("Legacy example, unchanged format")
+
     def test_current_round_is_not_the_backlog(self):
         from playwright.sync_api import expect
         (self.wf / "roadmap.md").write_text(

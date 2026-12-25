@@ -31,7 +31,7 @@ from overview_panels import Endpoint, ReviewHeartbeat, current_review, inspect_p
 from overview_actions import (ActionError, CURRENT_PLATFORM, NO_WINDOW, OverviewActions, bounded_bytes,
                               checked, loopback_port_available, project_path, read_targets, report_path)
 from overview_sources import OverviewSources, SourceError
-from workflow_formats import WorkflowError, json_load, revision
+from workflow_formats import WorkflowError, json_load, revision, validate, yaml_dump
 from workflow_storage import atomic_write, file_revision
 
 PANEL = Path(__file__).resolve().parents[1] / "panels" / "overview"
@@ -124,20 +124,51 @@ def launcher_text(platform, script, command="open"):
             shlex.quote(str(script)) + ' ' + command + ' --entry "$(dirname "$0")"\n')
 
 
+def selected_mapping(args, root, entry):
+    """Build an entry-local, portable mapping only for an explicit selection."""
+    groups = (("plan", "roadmap"), ("document", "spec"), ("ledger", "asset-ledger"))
+    if not any(getattr(args, key, None) for key, _ in groups):
+        return None
+    checked(not args.workspace, "Choose an adopted workspace or selected files, not both.")
+    sources, seen = [], set()
+    for key, role in groups:
+        for index, value in enumerate(getattr(args, key, ()) or (), 1):
+            path = project_path(root, relative_path(root, value))
+            suffix = path.suffix.lower()
+            allowed = {".md"} if key == "plan" else {".md", ".txt", ".json", ".yaml", ".yml"}
+            checked(path.is_file() and suffix in allowed and not path.is_relative_to(entry),
+                    f"Select an existing project {key} outside the entry ({', '.join(sorted(allowed))}).")
+            checked(path not in seen, "Register each selected file only once.")
+            seen.add(path)
+            native = key != "ledger" and suffix == ".md"
+            sources.append({"id": f"{key}-{index}", "role": role, "owner": "project", "kind": "file",
+                            "path": Path(os.path.relpath(path, entry)).as_posix(),
+                            "format": "native-markdown-v1" if native else "external"})
+    mapping = {"schema_version": 1, "project": {"id": "overview-selection", "name": root.name or "Project",
+               "root": Path(os.path.relpath(root, entry)).as_posix()}, "runtime_roots": [], "sources": sources,
+               "default_task_source": None, "default_epic_source": None, "rule_sources": []}
+    validate("Workspace", mapping)
+    return yaml_dump(mapping).encode("utf-8")
+
+
 def prepare(args):
     checked(args.platform == CURRENT_PLATFORM, "Prepare the entry on its target platform.")
     root = Path(args.root).resolve(strict=True)
     entry_rel = relative_path(root, args.entry)
     delivery_rel = relative_path(root, args.delivery_root)
-    workspace_rel = relative_path(root, args.workspace)
     entry = project_path(root, entry_rel)
     checked(entry != root, "Choose a dedicated project entry directory.")
     package = PANEL.parents[1]
     stamp = project_tools.prepare_identity(root, package, "overview")
     checked(not entry.is_relative_to(package), "Prepare the launcher in the adopted project, outside the toolkit package.")
     checked(all((PANEL / file).is_file() for file, _ in STATIC.values()), "The installed package is missing the overview UI.")
-    sources = OverviewSources(project_path(root, workspace_rel), project_path(root, delivery_rel))
-    checked(sources.root == root, "The workspace belongs to another project.")
+    selection = selected_mapping(args, root, entry)
+    workspace_rel = (entry_rel + "/overview-sources.yaml" if selection else
+                     relative_path(root, args.workspace or "game-workflow/workspace.yaml"))
+    mapping = project_path(root, workspace_rel)
+    if not selection:
+        sources = OverviewSources(mapping, project_path(root, delivery_rel))
+        checked(sources.root == root, "The workspace belongs to another project.")
     target_rel = relative_path(root, args.targets) if args.targets else None
     raw = bounded_bytes(project_path(root, target_rel)) if target_rel else None
     targets = read_targets(raw, root)
@@ -164,6 +195,11 @@ def prepare(args):
         previous = json_load(bounded_bytes(config_file, 65536).decode("utf-8"))
         checked(isinstance(previous, dict) and previous.get("schema") == ENTRY_SCHEMA and previous.get("entry") == entry_rel
                 and previous.get("root") == str(root), "The destination contains an unrelated configuration.")
+    if selection:
+        checked(not previous or (previous.get("workspace") == workspace_rel and previous.get("targets") == target_rel),
+                "Preserve the existing overview. Choose a separate entry for the selection.")
+        checked(file_revision(mapping) in (None, revision(selection)),
+                "The selection differs. Reuse the entry mapping with --workspace or choose a different entry.")
     config["port"] = args.port if args.port is not None else previous.get("port", 35000 + key % 20000)
     checked(type(config["port"]) is int and 1024 <= config["port"] <= 65535,
             "Choose a local port in the range 1024–65535.")
@@ -199,6 +235,8 @@ def prepare(args):
             launchers.append((extra, data, old_rev))
             extras[extra.name] = revision(data)
         config["panelLaunchers"] = extras
+    if selection and file_revision(mapping) != revision(selection):
+        atomic_write(mapping, selection, None, guard)
     for destination, data, old_rev in launchers:
         if revision(data) != old_rev:
             atomic_write(destination, data, old_rev, guard)
@@ -657,7 +695,10 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     preparation = commands.add_parser("prepare")
     preparation.add_argument("--root", required=True)
-    preparation.add_argument("--workspace", default="game-workflow/workspace.yaml")
+    preparation.add_argument("--workspace", help="Adopted mapping (default: game-workflow/workspace.yaml)")
+    preparation.add_argument("--document", action="append", help="Project document for a standalone selection (repeatable)")
+    preparation.add_argument("--plan", action="append", help="Existing Markdown plan for the selection (repeatable)")
+    preparation.add_argument("--ledger", action="append", help="Original ledger for the selection (repeatable)")
     preparation.add_argument("--delivery-root", default="deliveries")
     preparation.add_argument("--entry", default="deliveries/entries/overview")
     preparation.add_argument("--targets", help="Project-relative JSON declaration of prepared targets and retained reports")

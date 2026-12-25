@@ -612,35 +612,37 @@ class OverviewSources:
                 rows = {}
                 previews = 0
                 narrative_candidates = []
-                external_by_path, external_paths, external_all = {}, set(), {}
-                first_owner = {}
-                for registered, entry in zip(guard.sources, guard.source_inventory()):
+                external_paths, external_all = set(), {}
+                # Explicit raw collections are reading links. A Task or Epic role
+                # on their directory does not turn their files into native rows.
+                seen_paths = set()
+                for source, entry in zip(guard.sources, guard.source_inventory()):
                     for name in entry.get("files", ()):
-                        first_owner.setdefault(name, registered["id"])
-                for source in guard.sources:
-                    if source.get("format") != "external" or source.get("kind") != "file":
-                        continue
-                    try:
-                        path = guard.path(source["path"], guard.home)
-                        if first_owner.get(str(path), source["id"]) != source["id"]:
+                        if name in seen_paths:
                             continue
-                        external_paths.add(str(path))
-                        reason = ("missing" if not path.is_file() else "unsupported_type" if path.suffix.lower() not in (".md", ".txt", ".json", ".yaml", ".yml") else "too_large" if path.stat().st_size > MAX_EXTERNAL_BYTES else None)
-                        external_all[str(path)] = (source, reason)
-                        if reason is None:
-                            external_by_path[str(path)] = source
-                    except (WorkflowError, OSError, ValueError):
-                        continue
+                        seen_paths.add(name)
+                        if source.get("format") != "external":
+                            continue
+                        try:
+                            path = guard.path(name)
+                            external_paths.add(name)
+                            reason = ("missing" if not path.is_file() else "unsupported_type"
+                                      if path.suffix.lower() not in (".md", ".txt", ".json", ".yaml", ".yml")
+                                      else "too_large" if path.stat().st_size > MAX_EXTERNAL_BYTES else None)
+                            external_all[name] = (source, reason)
+                        except (WorkflowError, OSError, ValueError):
+                            continue
                 external_ids = {}
                 for record in snapshot["records"]:
-                    source = external_by_path.get(record["path"])
+                    source, reason = external_all.get(record["path"], (None, None))
                     if source and record.get("interpretation") == "raw":
-                        reason = (record.get("external_status") or {}).get("reason")
+                        reason = reason or (record.get("external_status") or {}).get("reason")
                         if reason:
                             external_all[record["path"]] = (source, reason)
                             continue
                         identity = record["key"]
-                        row = {"id": identity, "title": source.get("id") or record["title"], "status": "",
+                        title = Path(record["path"]).name if source["kind"] == "collection" else source.get("id")
+                        row = {"id": identity, "title": title or record["title"], "status": "",
                                "path": Path(record["path"]).relative_to(self.root).as_posix(), "kind": "external",
                                "meta": {"role": source.get("role", ""), "scope": source.get("scope", ""), "readable": True, "unavailable_reason": None}}
                         sections["external_sources"].append(row)
@@ -768,35 +770,41 @@ class OverviewSources:
                     raise SourceError("revision_conflict", "Reviews changed during discovery", 409)
                 digest = content_revision(canonical(material).encode("utf-8"))
                 narrative = {"vision": None, "objective": None, "systems": [], "assessment": []}
-                progress = []
-                if any(sum(bool(STAGE.fullmatch(clean_text(line))) for line in current_lines(body)
-                           if re.match(r"^ {0,3}#{1,6}\s", line)) > 1
-                       for kind, _, _, body in narrative_candidates if kind in ("roadmap", "development-plan")):
-                    narrative["parallel_tracks"] = True
+                progress, objectives, tracks = [], [], []
                 narrative_candidates.sort(key=lambda item: {"vision": 0, "spec": 1, "roadmap": 2, "development-plan": 3}.get(item[0], 4))
                 for kind, identity, lines, data in narrative_candidates:
+                    if kind == "vision" and lines and narrative["vision"] is None:
+                        narrative["vision"] = {"text": lines[0][1], "source_id": identity}
+                    if kind not in ("roadmap", "development-plan"):
+                        continue
+                    headings = [clean_text(line) for line in current_lines(data)
+                                if re.match(r"^ {0,3}#{1,6}\s", line)]
+                    stages = [match[1][:120] for title in headings if (match := STAGE.fullmatch(title))]
+                    if len(stages) > 1 or sum(bool(CURRENT_GOAL.fullmatch(title)) for title in headings) > 1:
+                        for label in stages or [rows[identity][0]["title"]]:
+                            tracks.append({"text": label, "source_id": identity})
+                        continue
                     for section, value in lines:
-                        item = {"text": value, "source_id": identity}
-                        if kind == "vision" and narrative["vision"] is None:
-                            narrative["vision"] = item
-                        if narrative["objective"] is not None or kind not in ("roadmap", "development-plan"):
-                            continue
                         label, *description = re.split(r"[:：]", value, maxsplit=1)
                         if (description and description[0].strip() and CURRENT_PROGRESS.fullmatch(section)
                                 and label.strip().casefold() in ("进行中", "in progress")):
                             progress.append({"text": description[0].strip(), "source_id": identity})
                         if description and CURRENT_GOAL.fullmatch(label.strip()) and description[0].strip():
-                            item["text"] = description[0].strip()
+                            value = description[0].strip()
                         elif not (CURRENT_GOAL.fullmatch(section) or
                                   re.match(r"^(?:本轮交付|当前交付|this delivery\b|current delivery\b)", value, re.I)):
                             continue
-                        narrative["objective"] = {**item, **objective_details(data, identity)}
-                link_work(narrative, sections, rows)
-                # Preserve an explicit progress note without promoting an active
-                # task, a past milestone, or one of several parallel tracks to a goal.
-                if len(progress) > 1:
+                        objectives.append({"text": value, "source_id": identity, **objective_details(data, identity)})
+                        break
+                if len(objectives) == 1 and not tracks:
+                    narrative["objective"] = objectives[0]
+                    link_work(narrative, sections, rows)
+                elif tracks or len(objectives) > 1 or len(progress) > 1:
                     narrative["parallel_tracks"] = True
-                if narrative["objective"] is None and len(progress) == 1 and not narrative.get("parallel_tracks"):
+                    candidates = tracks + (objectives or progress)
+                    narrative["tracks"] = [{k: item[k] for k in ("text", "source_id")} for item in candidates[:8]]
+                    narrative["track_count"] = len(candidates)
+                elif progress:
                     narrative["progress"] = progress[0]
                 for kind, identity, lines, data in narrative_candidates:
                     if kind == "roadmap":
@@ -851,7 +859,11 @@ class OverviewSources:
             diagnostics = diagnostics + review_diagnostics
             if not snapshot["complete"]:
                 diagnostics.append({"code": "incomplete", "message": "Structured source coverage is incomplete"})
-            return {"project": {k: snapshot["project"][k] for k in ("id", "name")},
+            coverage = {"structured": sum(r.get("interpretation") != "raw" for r in snapshot["records"]),
+                        "originals": sum(r["meta"]["readable"] for r in sections["external_sources"]),
+                        "unavailable": sum(not r["meta"]["readable"] for r in sections["external_sources"]),
+                        "complete": bool(snapshot["complete"] and not diagnostics)}
+            return {"project": {k: snapshot["project"][k] for k in ("id", "name")}, "coverage": coverage,
                     "revision": digest, "sections": sections, "narrative": narrative, "diagnostics": diagnostics}
         except SourceError:
             raise

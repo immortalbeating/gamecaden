@@ -22,6 +22,16 @@ class OverviewSourcesTests(unittest.TestCase):
         self.root = self.root.resolve(strict=True)
         self.adapter = OverviewSources(self.root / "game-workflow/workspace.yaml", self.root / "deliveries")
 
+    def test_original_collection_is_readable_outside_work_totals(self):
+        snapshot = self.adapter.summary()
+        rows = [r for r in snapshot["sections"]["external_sources"] if r["meta"]["role"] == "task"]
+        self.assertTrue(rows)
+        self.assertTrue(all(r["meta"]["readable"] for r in rows))
+        self.assertFalse({r["id"] for r in rows}.intersection(r["id"] for r in snapshot["sections"]["work"]))
+        self.assertEqual(self.adapter.read(rows[0]["id"], snapshot["revision"])["text"],
+                         (self.root / rows[0]["path"]).read_bytes().decode("utf-8-sig"))
+        self.assertFalse(snapshot["coverage"]["complete"])
+
     def test_sources_and_original_text(self):
         summary = self.adapter.summary()
         sections = summary["sections"]
